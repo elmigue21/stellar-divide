@@ -288,8 +288,8 @@ class Clansman(Dwarf):
         self.quilt("Body", lambda p: barrel(p) - 0.004, 200)
         # Breastplate in two broad halves, a gorget, and a plated belly
         for s in (1, -1):
-            self.plate("Body", lambda p, s=s: turned(p, (0.205, 0.805, s * 0.135), 0, -s * 28, -8), (0.066, 0.130, 0.140), 0.050, (0, -0.10), tris=110)
-            self.plate("Body", lambda p, s=s: turned(p, (0.255, 0.600, s * 0.135), 0, -s * 32, 6), (0.050, 0.060, 0.125), 0.030, (0, -0.10), trim=0.010, tris=70)
+            self.plate("Body", lambda p, s=s: turned(p, (0.178, 0.805, s * 0.140), 0, -s * 28, -8), (0.066, 0.130, 0.140), 0.050, (0, -0.10), tris=110)
+            self.plate("Body", lambda p, s=s: turned(p, (0.225, 0.600, s * 0.140), 0, -s * 32, 6), (0.050, 0.060, 0.125), 0.030, (0, -0.10), trim=0.010, tris=70)
         self.plate("Body", lambda p: turned(p, (-0.190, 0.800, 0), rz=6), (0.070, 0.160, 0.220), 0.060, (0, -0.10), tris=90)
         ring = lambda p: smax((length((p[:, [0, 2]] - T(0.01, 0)) / T(0.165, 0.185)) - 1).abs() * 0.16 - 0.018, (p[:, 1] - 0.968).abs() - 0.034, 0.008)
         self.m.part("Body", "Main", ring, lambda c: (weathered(c, PLATE, 0.6, "9aa0a6"), over(c, step(0.984, 0.987, c.p[:, 1]), gilt)), 160)
@@ -345,15 +345,15 @@ class Clansman(Dwarf):
         locks = []
         for k in range(17):
             a = (k - 8) / 8
-            locks.append(spline([(0.120 - 0.05 * a * a, 1.000 - 0.01 * abs(a), a * 0.108, 0.034), (0.222 - 0.085 * a * a, 0.900, a * 0.165, 0.042),
-                                 (0.292 - 0.080 * a * a, 0.760, a * 0.150 + 0.008 * (-1) ** k, 0.038), (0.322 - 0.060 * a * a, 0.620 + 0.06 * abs(a), a * 0.085 + 0.008 * (-1) ** k, 0.026),
-                                 (0.334 - 0.050 * a * a, 0.500 + 0.16 * abs(a), a * 0.030, 0.005)], 3))
+            locks.append(spline([(0.120 - 0.05 * a * a, 1.000 - 0.01 * abs(a), a * 0.108, 0.034), (0.250 - 0.060 * a * a, 0.900, a * 0.160, 0.042),
+                                 (0.328 - 0.040 * a * a, 0.760, a * 0.140 + 0.008 * (-1) ** k, 0.038), (0.350 - 0.030 * a * a, 0.620 + 0.06 * abs(a), a * 0.085 + 0.008 * (-1) ** k, 0.026),
+                                 (0.356 - 0.030 * a * a, 0.500 + 0.16 * abs(a), a * 0.030, 0.005)], 3))
         for s in (1, -1):
             locks.append(spline([(0.196, 0.990, s * 0.012, 0.021), (0.222, 0.968, s * 0.070, 0.027), (0.190, 0.915, s * 0.135, 0.021), (0.196, 0.850, s * 0.172, 0.005)]))
         beard = tubes(locks, 0.012)
-        swing = hanging((0.215, 0.90, 0), (0.336, 0.495, 0), wide=0.30)
+        swing = hanging((0.215, 0.90, 0), (0.358, 0.495, 0), wide=0.30)
         self.m.hang("Loose_Beard_1", (0.215, 0.90, 0))
-        self.m.part("Loose_Beard_1", "Main", beard, lambda c: hair(c, ORANGE, beard(c.p, True)[1] * T(0.55, 0.2, 0.55)), 640, lambda p: 0.007 * noise(beard(p, True)[1] * T(1, 0.35, 1), 75), 150, 1.15, swing)
+        self.m.part("Loose_Beard_1", "Main", beard, lambda c: hair(c, ORANGE, beard(c.p, True)[1] * T(0.75, 0.10, 0.75)), 640, lambda p: 0.007 * noise(beard(p, True)[1] * T(1, 0.35, 1), 75), 150, 1.15, swing)
 
     def arm(self, node, s, elbow, hand, pivot=True):
         shoulder = (0, 0.90, s * 0.370)
