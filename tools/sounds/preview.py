@@ -77,7 +77,7 @@ def write(data, folder):
             if name in WALKERS or name in ROLLS:
                 files.append(walk(data, name, folder))
             rows.append(dict(takes=entry["takes"], new=any(f.name in fresh for f in files), group=entry["group"], id=name, title=entry["title"], when=entry["when"], db=entry.get("db", 0), long=entry["kind"] in make.LOOPS, files=files, bus=kind["bus"]))
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(1) as pool:
         audio = {f.name: text for f, text in zip([f for row in rows for f in row["files"]],
                  pool.map(lambda job: squeezed(*job), [(f, row["long"]) for row in rows for f in row["files"]]))}
     body = []
