@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from .elf_thornling import painted
-from .sculpt import (SIZE, SMOOTHING, T, bump, cells, cylinder, ellipsoid, finish, hexa, length, mix, noise, over, rbox, sculpture,
+from .sculpt import (SIZE, SMOOTHING, T, bump, cells, cylinder, ellipsoid, finish, hanging, hexa, length, mix, noise, over, rbox, sculpture,
                      shine, smax, smin, spline, step, tubes, turned)
 
 BARK, STONE, MOSS, GLOW, GOLDEN = hexa("a5713f"), hexa("c9c3ad"), hexa("7fb03a"), hexa("8dff7a"), hexa("ffd98a")
@@ -241,7 +241,10 @@ def elf_elderheart(m):
         a, r = k * 2.4 + 0.5, 1.10 + 0.35 * ((k * 5) % 7) / 7
         x, z, low = -0.2 + r * cos(a), r * sin(a), 1.55 + 0.5 * ((k * 3) % 5) / 5
         vines.append(spline([(x, 2.75, z, 0.016), (x + 0.04 * sin(k), 2.35, z + 0.03, 0.014), (x - 0.03, 0.5 * (low + 2.35), z, 0.012), (x + 0.02, low, z + 0.02, 0.005)], 3))
-    m.part("Body", "Main", tubes(vines, 0.004), lambda c: painted(c, MOSS), 420, grid=190)
+    swing = hanging((-0.2, 2.35, 0), (-0.2, 1.55, 0), wide=3.0)
+    m.hang("Loose_Vine_1", (-0.2, 2.35, 0))
+    m.swings["Loose_Vine_1"] = swing
+    m.part("Loose_Vine_1", "Main", tubes(vines, 0.004), lambda c: painted(c, MOSS), 420, grid=190, sway=swing)
 
     # Leaves: hundreds of painted sprigs on the crown; the lower ones are painted darker
     leaf_sheet(m)
@@ -261,7 +264,7 @@ def elf_elderheart(m):
     for vine in vines:
         for x, y, z, _ in vine[4::3]:
             away = np.array([x + 0.2, 0.15, z]) / np.hypot(x + 0.2, z)
-            m.cards.append(("Body", "Blossom", *card(np.array([x, y, z]) + away * 0.03, away, 0.15, y * 9, whole)))
+            m.cards.append(("Loose_Vine_1", "Blossom", *card(np.array([x, y, z]) + away * 0.03, away, 0.15, y * 9, whole)))
     for a, r, y in ((0.30, 1.30, 0.14), (0.95, 1.62, 0.12), (1.9, 1.35, 0.15), (2.8, 1.60, 0.12), (3.7, 1.35, 0.15), (4.6, 1.6, 0.12), (5.6, 1.30, 0.14)):
         for j in range(4):
             at = np.array([r * cos(a) + 0.13 * cos(j * 1.9), y + 0.012 * j, r * sin(a) + 0.13 * sin(j * 1.9)])

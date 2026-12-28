@@ -6,7 +6,7 @@ from math import cos, pi, sin
 import torch
 
 from .orc_gorefang import HIDE, RED, TEAM, Orc, flesh, meat, muscle, old_bone, rag, trunk
-from .sculpt import (T, along, block, bloody, bump, cape, cylinder, ellipsoid, hexa, leather, length, metal, mix, noise, over, rust,
+from .sculpt import (T, along, block, bloody, bump, cylinder, drape, ellipsoid, hanging, hexa, leather, length, metal, mix, noise, over, rust,
                      sculpture, shine, smax, smin, spline, step, tubes, turned, weathered)
 
 EMBER = hexa("ff7a1e")
@@ -185,8 +185,10 @@ def orc_gretchin_raider(m):
         m.part("Body", "Main", lambda p, f=ear: flap(f(p)), lambda c: flesh(c, 0.26), 130, muscle)
     hood = lambda p: smax(ellipsoid(p, (0.09, 0.995, 0), (0.148, 0.150, 0.142)), torch.maximum(1.045 - p[:, 1] - 0.4 * (0.05 - p[:, 0]), p[:, 0] - 0.185), 0.01)
     m.part("Body", "Team", hood, lambda c: rag(c, 0.24), 160, lambda p: 0.006 * noise(p, 30, 2))
-    m.part("Body", "Team", lambda p: cape(p * T(-1, 1, 1), 0.52, 0.20, (0.13, 0.16), (-0.13, -0.17), 0.10, 8, 0.014, lambda u: 0.06 * torch.sin(u * 13).abs()), lambda c: rag(c, 0.30), 140)
-    m.part("Body", "Team", lambda p: cape(p, 0.86, 0.22, (0.15, 0.24), (-0.09, -0.24), 0.10, 9, 0.022, lambda u: 0.09 * torch.sin(u * 11).abs()), lambda c: rag(c, 0.28), 280)
+    for name, cloth, gore in (("Loose_Loincloth_1", drape(0.52, 0.20, (0.13, 0.16), (-0.13, -0.17), 0.10, 8, 0.014, lambda u: 0.06 * torch.sin(u * 13).abs(), True, 5, 8), 0.30),
+                              ("Loose_Cape_1", drape(0.86, 0.22, (0.15, 0.24), (-0.09, -0.24), 0.10, 9, 0.022, lambda u: 0.09 * torch.sin(u * 11).abs(), cols=10), 0.28)):
+        m.hang(name, cloth.pivot)
+        m.part(name, "Team", cloth.shape, lambda c, gore=gore: rag(c, gore), 0, sway=cloth.sway, sheet=cloth.sheet)
     m.part("Body", "Main", lambda p: smax(body(p) - 0.022, (p[:, 1] - 0.50).abs() - 0.030, 0.008), lambda c: leather(c, HIDE), 100, lambda p: 0.006 * noise(p, 40, 2))
     o.skull((0.150, 0.500, 0.09), -30, 0, 0.75)
     o.plate("Body", at(0.0, 0.850, -0.175, rx=24), (0.105, 0.035, 0.080), 0.02, (0.4, 0.4), True, tris=60)
@@ -214,7 +216,7 @@ def orc_warbrute(m):
     o.head()
     o.helmet()
     o.belt()
-    o.banner(0.30, 0.26, -0.34, 260)
+    o.banner(0.30, 0.26, -0.34)
     for s in (1, -1):
         o.shoulder(s)
     o.plate("Body", at(0.215, 0.985, 0.0, rz=-16), (0.026, 0.085, 0.215), 0.02, (0, 0.1), tris=80)
@@ -245,7 +247,7 @@ def orc_scrapshot(m):
     o.crown()
     o.shoulder(1)
     o.belt()
-    o.banner(0.28, 0.26, -0.33, 260)
+    o.banner(0.28, 0.26, -0.33)
     o.stump(pivot=True)
     o.gun("ArmR", (0.72, 0.700, 0.440), (0.16, 0.690, 0.475), 0.032, 3, 90)
     drum = at(0.30, 0.600, 0.475)
@@ -264,7 +266,7 @@ def orc_boomshoota(m):
     o.head()
     o.goggles(True)
     o.belt()
-    o.banner(0.24, 0.27, -0.35, 260)
+    o.banner(0.24, 0.27, -0.35)
     o.plate("Body", at(0.0, 1.13, 0.40, rx=-28), (0.145, 0.042, 0.105), 0.03, (0.5, 0.4), tris=60)
     m.node("Turret", (-0.05, 1.20, -0.16))
     o.plate("Turret", at(-0.05, 1.335, -0.21, rz=8), (0.235, 0.115, 0.165), 0.02, team=True, tris=110)
@@ -294,7 +296,7 @@ def orc_deadeye(m):
     hood = lambda p: smax(ellipsoid(p, (0.185, 1.225, 0), (0.158, 0.135, 0.132)), p[:, 0] - 0.265 + 0.8 * (1.24 - p[:, 1]), 0.01)
     m.part("Body", "Team", hood, lambda c: rag(c, 0.26), 180, lambda p: 0.006 * noise(p, 28, 2))
     o.belt()
-    o.banner(0.12, 0.33, -0.40, 420)
+    o.banner(0.12, 0.33, -0.40)
     o.plate("Body", at(0.0, 1.13, -0.39, rx=28), (0.140, 0.040, 0.100), 0.03, (0.5, 0.4), tris=60)
     o.stump()
     o.gun("ArmR", (0.88, 0.755, 0.330), (0.10, 0.690, 0.475), 0.036, 1, 150)
@@ -317,7 +319,7 @@ def orc_crusher(m):
     o.head()
     o.crown()
     o.belt()
-    o.banner(0.30, 0.26, -0.34, 240)
+    o.banner(0.30, 0.26, -0.34)
     for s in (1, -1):
         o.shoulder(s)
     o.pipe("Body", (-0.25, 1.42, 0.09), (-0.16, 1.02, 0.08), 0.045, tris=90)
@@ -435,7 +437,8 @@ def orc_dreadmaw(m):
     m.part("Body", "Main", lambda p: smax(beast(p), -wound(p), 0.02), lambda c: (flesh(c, 0.30 + 0.4 * step(0.10, 0.0, wound(c.p))), over(c, step(0.010, 0.0, wound(c.p)), meat)), 620, muscle, 140)
     m.part("Body", "Main", tubes([spline([(-0.10 + 0.055 * k, 0.775, 0.215, 0.012), (-0.10 + 0.058 * k, 0.70, 0.262, 0.014), (-0.09 + 0.055 * k, 0.625, 0.222, 0.012)]) for k in range(4)]), old_bone(0.5), 170)
     tail = tubes([spline([(-0.30, 0.61, 0, 0.085), (-0.40, 0.56, 0.02, 0.055), (-0.475, 0.58, 0.05, 0.026), (-0.52, 0.65, 0.07, 0.003)])])
-    m.part("Body", "Main", tail, lambda c: flesh(c, 0.26), 130, muscle)
+    m.hang("Loose_Tail_1", (-0.31, 0.61, 0))
+    m.part("Loose_Tail_1", "Main", tail, lambda c: flesh(c, 0.26), 160, muscle, sway=hanging((-0.31, 0.61, 0), (-0.52, 0.63, 0.05), wide=0.17))
     # Head: two thirds of it is jaw
     upper = tubes([spline([(0.24, 0.90, 0, 0.120), (0.36, 0.935, 0, 0.115), (0.50, 0.905, 0, 0.085)]), [(0.34, 0.90, 0.075, 0.070), (0.50, 0.880, 0.050, 0.055)], [(0.34, 0.90, -0.075, 0.070), (0.50, 0.880, -0.050, 0.055)]], 0.03)
     lower = tubes([spline([(0.24, 0.76, 0, 0.095), (0.36, 0.665, 0, 0.080), (0.505, 0.655, 0, 0.060)]), [(0.34, 0.680, 0.075, 0.055), (0.49, 0.670, 0.050, 0.045)], [(0.34, 0.680, -0.075, 0.055), (0.49, 0.670, -0.050, 0.045)]], 0.03)

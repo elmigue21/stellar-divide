@@ -6,7 +6,7 @@ from math import cos, pi, sin
 
 import torch
 
-from .sculpt import (T, bump, cells, ellipsoid, hexa, length, mix, noise, over, sculpture, shine, smax, smin, spline, step, tubes, turned)
+from .sculpt import (T, bump, cells, ellipsoid, hanging, hexa, length, mix, noise, over, sculpture, shine, smax, smin, spline, step, tubes, turned)
 
 CRYSTAL = hexa("5fd2ff")
 SHELL, UNDER, SAC = hexa("4a2b5e"), hexa("b98a93"), hexa("c8ff3a")
@@ -120,8 +120,10 @@ def alien_small(m):
     for s in (1, -1):
         m.part("Body", "Main", tubes([[(-0.13, 0.555, s * 0.115, 0.058), (-0.05, 0.560, s * 0.120, 0.050)]]), sac, 70, lambda p: 0.006 * noise(p, 24, 2))
     tail = tubes([spline([(-0.28, 0.57, 0, 0.048), (-0.40, 0.66, 0.02, 0.034), (-0.42, 0.83, 0.03, 0.024), (-0.33, 0.95, 0.02, 0.015)])])
-    m.part("Body", "Main", tail, chitin, 150, lambda p: 0.007 * torch.sin((p[:, 1] - p[:, 0]) * 110))
-    m.part("Body", "Main", tubes([spline([(-0.345, 0.935, 0.02, 0.026), (-0.27, 0.985, 0.02, 0.022), (-0.18, 0.955, 0.02, 0.002)])]), claw, 50)
+    lash = hanging((-0.29, 0.58, 0), (-0.33, 0.98, 0.02), wide=0.12)
+    m.hang("Loose_Tail_1", (-0.29, 0.58, 0))
+    m.part("Loose_Tail_1", "Main", tail, chitin, 150, lambda p: 0.007 * torch.sin((p[:, 1] - p[:, 0]) * 110), sway=lash)
+    m.part("Loose_Tail_1", "Main", tubes([spline([(-0.345, 0.935, 0.02, 0.026), (-0.27, 0.985, 0.02, 0.022), (-0.18, 0.955, 0.02, 0.002)])]), claw, 50, sway=lash)
     # Head: a long blind shield that splits into three jaws
     crest = lambda p: turned(p, (0.265, 0.900, 0), rz=-18)
     hood = lambda p: smax(ellipsoid(crest(p), (-0.02, 0, 0), (0.225, 0.070, 0.098)), -0.012 - crest(p)[:, 1], 0.006)
