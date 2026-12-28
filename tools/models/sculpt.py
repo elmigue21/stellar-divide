@@ -141,13 +141,15 @@ def scatter(*v):
     return (torch.sin(total) * 4375.8545) % 1.0
 
 
-def panels(q, half, size, seed=0.0):
+def panels(q, half, size, seed=0.0, uneven=False):
     """Splits the faces of a block into riveted plates. Gives the seams, a random number per plate and the rivets."""
     near = (q.abs() / T(*half)).argmax(1)
     u = torch.where(near == 0, q[:, 2], q[:, 0])
     v = torch.where(near == 1, q[:, 2], q[:, 1])
+    if uneven:  # plates of all heights, some running the whole width
+        v = v + 0.42 * size * torch.sin(v / size * 2.3 + seed + near)
     row = torch.floor(v / size + 0.5)
-    wide = size * (1.2 + 1.3 * scatter(row, near + seed))
+    wide = size * (1.2 + 1.3 * scatter(row, near + seed)) * (1 + uneven * 2.5 * (scatter(row + 3, near + seed) > 0.45))
     slide = u / wide + scatter(row + 7, near + seed)
     column = torch.floor(slide)
     du = (0.5 - (slide - column - 0.5).abs()) * wide
@@ -373,10 +375,11 @@ def _normals(verts, faces):
 
 
 def _split_edges(verts, normals, uv, faces):
-    """Triangles on a knife edge that face away from their smooth normals get corners and a normal of their own."""
+    """Triangles on a knife edge, that face away from their smooth normals or have none, get corners and a normal of their own."""
     a, b, c = (verts[faces[:, k]] for k in range(3))
     face = _unit(np.cross(b - a, c - a))
-    bad = np.flatnonzero((face * normals[faces].sum(1)).sum(1) <= 0)
+    lost = (np.linalg.norm(normals[faces], axis=2) < 0.5).any(1)
+    bad = np.flatnonzero(lost | ((face * normals[faces].sum(1)).sum(1) <= 0))
     old = faces[bad].reshape(-1)
     faces = faces.copy()
     faces[bad] = len(verts) + np.arange(len(old)).reshape(-1, 3)
@@ -446,6 +449,8 @@ class Sculpture:
         lo, hi = self.bounds
         for part in self.parts:
             part.verts, part.faces = _surface(part.shape, lo, hi, part.grid)
+            if not len(part.faces):
+                raise ValueError(f"{self.name}: part {self.parts.index(part)} has no surface")
         done = _godot("simplify", [(p.verts, _normals(p.verts, p.faces), p.faces[:, ::-1], round(p.tris * self.thrift)) for p in self.parts])
         for part in self.parts:
             faces = _read(done, np.int32, 1).reshape(-1, 3)[:, ::-1]
@@ -476,7 +481,12 @@ class Sculpture:
                 if other is not part and other.node == part.node:
                     hidden |= other.shape(v) < -0.006 * self.reach
             return hidden.numpy()
-        return ~(buried(torch.tensor(part.verts))[faces].all(1) & buried(torch.tensor(part.verts[faces].mean(1))))
+        hidden = buried(torch.tensor(part.verts))[faces].all(1)
+        for x in range(7):  # all over the ones whose corners are hidden
+            for y in range(7 - x):
+                left = np.flatnonzero(hidden)
+                hidden[left] = buried(torch.tensor(np.einsum("fcx,c->fx", part.verts[faces[left]], np.float32((x / 6, y / 6, 1 - (x + y) / 6)))))
+        return ~hidden
 
     def _measure_space(self, lo, hi):
         """Distance to the nearest part on a grid, for soft shadows in and around everything."""
@@ -512,12 +522,12 @@ class Sculpture:
                    * p.density ** 2 for p in parts)
         # Unwrapped at half size, so that pieces end up two texels apart.
         texel = (area / 0.66) ** 0.5 / (SIZE / 2)
-        for _ in range(16):
+        for _ in range(32):
             done = _godot("unwrap", [(p.verts * p.density, _normals(p.verts, p.faces), p.faces[:, ::-1], 0) for p in parts], texel)
             width, height = struct.unpack("<II", done.read(8))
             if max(width, height) <= SIZE / 2:
                 break
-            texel *= 1.05
+            texel *= 1.06
         else:
             raise ValueError(f"{self.name}: {material} doesn't fit its texture")
         meshes = []
@@ -791,3 +801,25 @@ def shine(c, colour, strength=1.0):
     c.albedo = (colour * 0.5).expand(len(c.p), 3)
     c.glow = (colour * strength).expand(len(c.p), 3).clone()
     c.rough, c.metal = torch.full((len(c.p),), 0.3), torch.zeros(len(c.p))
+
+
+class Placed:
+    """Adds parts to a model as if they were made somewhere else: moved, turned, resized or mirrored.
+
+    local takes points of the model to where the parts are made; size is how much smaller they end up."""
+
+    def __init__(self, m, local, size=1.0, node=None, share=1.0, density=1.0):
+        self.m, self.local, self.size, self.into, self.share, self.density = m, local, size, node, share, density
+
+    def node(self, name, pivot):
+        pass
+
+    def part(self, node, material, shape, paint, tris, detail=None, grid=110, density=1.0):
+        local, size = self.local, self.size
+
+        def painted(c):
+            outside, c.p = c.p, local(c.p)
+            paint(c)
+            c.p = outside
+        self.m.part(self.into or node, material, lambda p: shape(local(p)) * size, painted, max(24, round(tris * self.share)),
+                    detail and (lambda p: detail(local(p)) * size), grid, density * self.density)
