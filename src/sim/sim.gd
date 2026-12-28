@@ -5,6 +5,8 @@ extends RefCounted
 const DT := 0.05
 const UNIT_CELL := 2.0
 const STRUCTURE_CELL := 8.0
+const CROWD_CELL := 4.0
+const MIXED := -2
 const LARGEST_HALF_WIDTH := 2.0
 
 var defs: Defs
@@ -15,12 +17,16 @@ var entities: Dictionary[int, Entity] = {}
 var units: Array[Entity] = []
 var structures: Array[Entity] = []
 var flags: Array[Entity] = []
+var vision: Vision
 var tick := 0
-## Things that happened since the reader last cleared this.
-var events: Array[Dictionary] = []
+## The team that has won, or -1 while the match is on.
+var winner_team := -1
 
 var _next_id := 1
 var _unit_cells: Dictionary[Vector2i, Array] = {}
+## Units in larger cells, and the one team in each cell (or MIXED), for finding enemies fast.
+var _crowd_cells: Dictionary[Vector2i, Array] = {}
+var _crowd_teams: Dictionary[Vector2i, int] = {}
 var _structure_cells: Dictionary[Vector2i, Array] = {}
 
 
@@ -29,6 +35,7 @@ func _init(defs_: Defs, map_: MapData, sides_: Array[Side]) -> void:
 	map = map_
 	sides = sides_
 	nav = NavGrid.new(map)
+	vision = Vision.new(self)
 	for pos in map.deposits:
 		spawn_deposit(pos)
 	for i in sides.size():
@@ -40,14 +47,19 @@ func _init(defs_: Defs, map_: MapData, sides_: Array[Side]) -> void:
 
 
 func step() -> void:
+	if winner_team != -1:
+		return
 	tick += 1
 	_index_units()
 	for e in units:
 		if (tick + e.id) % 5 == 0:
 			e.flagged = flag_bonus(e)
+	Combat.step(self)
 	Movement.step(self)
 	Construction.step(self)
 	Production.step(self)
+	vision.step(self)
+	Victory.step(self)
 
 
 ## Carries out a player's order. Returns why it was refused, or "" if accepted.
@@ -80,6 +92,9 @@ func spawn(def_id: StringName, side_id: int, pos: Vector2, finished := true) -> 
 		e.speed = e.def.speed
 	e.max_hp = e.def.hp
 	e.hp = e.max_hp
+	if e.def.get("effect") == "shield":
+		e.max_shield = e.max_hp * 0.3
+		e.shield = e.max_shield
 	_add(e)
 	return e
 
@@ -144,8 +159,30 @@ func has_town_hall(side_id: int, include_sites := true) -> bool:
 		return e.side == side_id and e.def.get("role") == "town_hall" and (e.finished or include_sites))
 
 
-func is_visible(_side_id: int, _pos: Vector2) -> bool:
-	return true
+func is_visible(side_id: int, pos: Vector2) -> bool:
+	return sees_all(side_id) or vision.level(sides[side_id].team, pos) == 2
+
+
+func is_explored(side_id: int, pos: Vector2) -> bool:
+	return sees_all(side_id) or vision.level(sides[side_id].team, pos) > 0
+
+
+## Players whose whole team is out watch the rest of the match without fog.
+func sees_all(side_id: int) -> bool:
+	return not sides[side_id].alive and not Victory.living_teams(self).has(sides[side_id].team)
+
+
+func can_see(side_id: int, e: Entity) -> bool:
+	if e.side < 0 or e.team == sides[side_id].team or is_visible(side_id, e.pos):
+		return true
+	if e.kind != Entity.Kind.BUILDING:
+		return false
+	if sides[e.side].revealed:
+		return true
+	for corner: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+		if is_visible(side_id, e.pos + corner * (e.radius - 0.1)):
+			return true
+	return false
 
 
 func remove(id: int) -> void:
@@ -161,12 +198,17 @@ func remove(id: int) -> void:
 			nav.set_rect(NavGrid.corner(e.pos, int(e.def.size)), int(e.def.size), false)
 	else:
 		units.erase(e)
-	events.append({type = &"died", id = id})
 
 
 ## Everything whose edge is within `radius` of `pos`.
 func near(pos: Vector2, radius: float) -> Array[Entity]:
 	var found := units_near(pos, radius)
+	found.append_array(structures_near(pos, radius))
+	return found
+
+
+func structures_near(pos: Vector2, radius: float) -> Array[Entity]:
+	var found: Array[Entity] = []
 	var low := _cell(pos - Vector2.ONE * (radius + LARGEST_HALF_WIDTH), STRUCTURE_CELL)
 	var high := _cell(pos + Vector2.ONE * (radius + LARGEST_HALF_WIDTH), STRUCTURE_CELL)
 	for y in range(low.y, high.y + 1):
@@ -190,19 +232,48 @@ func units_near(pos: Vector2, radius: float) -> Array[Entity]:
 	return found
 
 
+## Units of other teams whose edge is within `radius` of `pos`. Skips ground held only by `team`.
+func enemy_units_near(team: int, pos: Vector2, radius: float) -> Array[Entity]:
+	var found: Array[Entity] = []
+	var low := _cell(pos - Vector2.ONE * (radius + 1.0), CROWD_CELL)
+	var high := _cell(pos + Vector2.ONE * (radius + 1.0), CROWD_CELL)
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			var cell := Vector2i(x, y)
+			if _crowd_teams.get(cell, team) == team:
+				continue
+			for e: Entity in _crowd_cells[cell]:
+				if e.team != team and e.pos.distance_to(pos) - e.radius <= radius and entities.has(e.id):
+					found.append(e)
+	return found
+
+
 func _add(e: Entity) -> void:
 	entities[e.id] = e
+	if e.side >= 0:
+		vision.reveal(e.team, e.pos, e.sight)
 	if e.is_structure():
 		structures.append(e)
 		_structure_cells.get_or_add(_cell(e.pos, STRUCTURE_CELL), []).append(e)
 	else:
 		units.append(e)
+		_index_unit(e)
 
 
 func _index_units() -> void:
 	_unit_cells.clear()
+	_crowd_cells.clear()
+	_crowd_teams.clear()
 	for e in units:
-		_unit_cells.get_or_add(_cell(e.pos, UNIT_CELL), []).append(e)
+		_index_unit(e)
+
+
+func _index_unit(e: Entity) -> void:
+	_unit_cells.get_or_add(_cell(e.pos, UNIT_CELL), []).append(e)
+	var crowd := _cell(e.pos, CROWD_CELL)
+	_crowd_cells.get_or_add(crowd, []).append(e)
+	if _crowd_teams.get_or_add(crowd, e.team) != e.team:
+		_crowd_teams[crowd] = MIXED
 
 
 static func _cell(pos: Vector2, cell_size: float) -> Vector2i:

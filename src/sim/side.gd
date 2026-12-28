@@ -9,6 +9,19 @@ var name := ""
 var minerals := 300.0
 var upgrades: Dictionary[StringName, bool] = {}
 var alive := true
+## Seconds since it last had a finished town hall, and whether that has exposed it.
+var without_hall := 0.0
+var revealed := false
+
+
+## The combined amount of every researched upgrade with this effect.
+func upgrade_total(sim: Sim, effect: String) -> float:
+	var total := 0.0
+	for id in upgrades:
+		var def := sim.defs.upgrade(id)
+		if def.get("effect") == effect:
+			total += def.amount
+	return total
 
 
 ## Army units standing or in training.

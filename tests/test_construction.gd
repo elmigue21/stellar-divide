@@ -58,6 +58,7 @@ func test_site_health_grows(t: T) -> void:
 
 func test_refusals(t: T) -> void:
 	var sim := World.make()
+	sim.spawn(&"human_vanguard", 0, SPOT + Vector2(6, 0))
 	var crew := World.ids(World.of(sim, 0, &"human_worker"))
 	var build := func(def_id: StringName, pos: Vector2) -> String:
 		return sim.issue(0, {type = &"build", units = crew, def = def_id, pos = pos})
@@ -166,7 +167,7 @@ func test_units_pushed_off_footprint(t: T) -> void:
 func test_emergency_town_hall(t: T) -> void:
 	var sim := World.make()
 	sim.sides[0].minerals = 500
-	var order := {type = &"build", units = [], def = &"human_command_nexus", pos = Vector2(40, 40)}
+	var order := {type = &"build", units = [], def = &"human_command_nexus", pos = Vector2(36, 36)}
 	t.ok(sim.issue(0, order) != "", "refused while one stands")
 	for e in World.of(sim, 0, &"human_command_nexus") + World.of(sim, 0, &"human_worker"):
 		sim.remove(e.id)
@@ -174,7 +175,7 @@ func test_emergency_town_hall(t: T) -> void:
 	t.eq(sim.issue(0, order), "", "allowed when it is gone")
 	t.eq(sim.sides[0].minerals, 100.0, "full price")
 	sim.sides[0].minerals = 500
-	order.pos = Vector2(48, 48)
+	order.pos = Vector2(36, 26)
 	t.ok(sim.issue(0, order) != "", "only one on the way")
 	World.run(sim, 59.0)
 	t.ok(not World.of(sim, 0, &"human_command_nexus")[0].finished, "takes as long as one worker")

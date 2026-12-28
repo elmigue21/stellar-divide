@@ -35,6 +35,12 @@ var deposit_id := -1
 ## Units and upgrades on order: {def, left, upgrade}.
 var queue: Array[Dictionary] = []
 var rally := Vector2.INF
+var airborne := false
+var cooldown_left := 0.0
+var since_hit := 1000.0
+var slow_left := 0.0
+## Attacked since the last state update went out.
+var fired := false
 ## Near a friendly rally flag, as last checked.
 var flagged := false
 
@@ -50,7 +56,7 @@ var check_pos := Vector2.ZERO
 
 
 func move_speed() -> float:
-	return speed * (1.15 if flagged else 1.0)
+	return speed * (1.15 if flagged else 1.0) * (0.7 if slow_left > 0.0 else 1.0)
 
 
 func is_structure() -> bool:

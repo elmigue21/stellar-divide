@@ -14,11 +14,13 @@ static func step(sim: Sim) -> void:
 		if e.needs_path and budget > 0:
 			budget -= 1
 			e.needs_path = false
-			set_path(e, sim.nav.path(e.pos, e.path[-1]))
+			follow(e, sim.nav.path(e.pos, e.path[-1]))
 		if not e.path.is_empty() and not e.needs_path:
 			_walk(sim, e)
+	# Half the units each step: spacing doesn't need to be exact, and this is costly in crowds.
 	for e in sim.units:
-		_separate(sim, e)
+		if (sim.tick + e.id) % 2 == 0:
+			_separate(sim, e)
 
 
 ## Sends one unit somewhere. The path is worked out within the next few steps.
@@ -55,14 +57,15 @@ static func send_group(sim: Sim, group: Array[Entity], goal: Vector2) -> void:
 		var ring := sqrt(float(i)) * SPACING * widest / 0.4 * 0.75
 		var spot := sim.nav.nearest_free(center + Vector2.from_angle(i * 2.39996) * ring)
 		send(e, spot)
+		e.order.spot = spot
 		if e.pos.distance_to(leader.pos) < SHARE_DISTANCE and sim.nav.line_clear(e.pos, shared[0]):
 			var own := shared.duplicate()
 			own.append(spot)
-			set_path(e, own)
+			follow(e, own)
 			e.needs_path = false
 
 
-static func set_path(e: Entity, points: PackedVector2Array) -> void:
+static func follow(e: Entity, points: PackedVector2Array) -> void:
 	e.path = points
 	e.path_index = 0
 
@@ -101,7 +104,7 @@ static func _check_stuck(e: Entity) -> void:
 
 static func _arrive(e: Entity) -> void:
 	e.halt()
-	if e.order.get("type") in [&"move", &"attack_move"]:
+	if e.target_id < 0 and e.order.get("type") in [&"move", &"attack_move"]:
 		e.go_idle()
 
 

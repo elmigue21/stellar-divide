@@ -10,8 +10,13 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 	if not (type is StringName or type is String):
 		return "Unknown order."
 	match StringName(type):
-		&"move":
+		&"move", &"attack_move":
 			return _move(sim, side_id, order)
+		&"attack":
+			return _attack(sim, side_id, order)
+		&"surrender":
+			Victory.defeat(sim, sim.sides[side_id])
+			return ""
 		&"stop":
 			return _stop(sim, side_id, order)
 		&"build":
@@ -39,8 +44,22 @@ static func _move(sim: Sim, side_id: int, order: Dictionary) -> String:
 		return "That is not on the map."
 	for e in group:
 		e.go_idle()
-		e.order = {type = &"move", pos = order.pos}
+		e.order = {type = StringName(order.type), pos = order.pos}
 	Movement.send_group(sim, group, order.pos)
+	return ""
+
+
+static func _attack(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var target := _target(sim, order)
+	if target == null or target.side < 0 or target.team == sim.sides[side_id].team or not sim.can_see(side_id, target):
+		return "That can't be attacked."
+	var group := _units(sim, side_id, order).filter(func(e: Entity) -> bool: return Combat.can_hit(e, target))
+	if group.is_empty():
+		return "Nothing there can do that."
+	for e in group:
+		e.go_idle()
+		e.order = {type = &"attack", target = target.id}
+		e.target_id = target.id
 	return ""
 
 

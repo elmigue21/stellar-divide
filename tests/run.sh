@@ -11,7 +11,7 @@ bad=0
 for file in "$@"; do
 	if [ "$(cat "$logs/$file.exit")" != 0 ]; then
 		bad=$((bad + 1))
-		grep -E "^FAIL|ERROR|   at:" "$logs/$file.log" | head -25
+		grep -E "^FAIL|ERROR|   at: [A-Z]" "$logs/$file.log" | sort | uniq -c | head -25
 	fi
 	echo "$file: $(grep ' passed, ' "$logs/$file.log" || echo 'did not finish')"
 done

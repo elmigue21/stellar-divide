@@ -1,0 +1,149 @@
+class_name Combat
+extends RefCounted
+## Picking targets, attacking, and what happens on a hit.
+
+const SPLASH := 2.0
+const SLOW_SECONDS := 2.0
+const SHIELD_DELAY := 5.0
+const SHIELD_REGROWTH := 0.1
+const SCAN_STEPS := 5
+const CHASE_SPARE := 2.0
+## Added to the distance of targets that can't fight back, so they come last.
+const HARMLESS := 100.0
+const CLOSE := 3.0
+
+
+static func step(sim: Sim) -> void:
+	for e: Entity in sim.units + sim.structures:
+		if not sim.entities.has(e.id) or e.side < 0:
+			continue
+		e.since_hit += Sim.DT
+		e.slow_left = maxf(0.0, e.slow_left - Sim.DT)
+		if e.max_shield > 0.0 and e.since_hit > SHIELD_DELAY:
+			e.shield = minf(e.max_shield, e.shield + e.max_shield * SHIELD_REGROWTH * Sim.DT)
+		if e.def.has("damage") and e.kind != Entity.Kind.FLAG and e.finished:
+			e.cooldown_left = maxf(0.0, e.cooldown_left - Sim.DT)
+			_fight(sim, e)
+
+
+static func _fight(sim: Sim, e: Entity) -> void:
+	var type: Variant = e.order.get("type")
+	var on_command: bool = type == &"attack"
+	if type == &"move" or type == &"build" or (not on_command and e.def.get("class") == "worker"):
+		return
+	var target: Entity = sim.entities.get(e.target_id)
+	var reach: float = e.def.range
+	var notice := reach if e.is_structure() else maxf(reach + 3.0, 8.0)
+	var scanning := (sim.tick + e.id) % SCAN_STEPS == 0
+	var gap := e.gap_to(target) if target != null else INF
+	if target != null and ((not on_command and gap > notice + CHASE_SPARE)
+			or (scanning and not sim.can_see(e.side, target))):
+		target = null
+	if on_command and target == null:
+		e.go_idle()
+		return
+	if not on_command and scanning and (target == null or gap > reach):
+		target = _find_target(sim, e, notice)
+		gap = e.gap_to(target) if target != null else INF
+	if target == null:
+		if e.target_id >= 0:
+			e.target_id = -1
+			e.halt()
+		if type == &"attack_move" and e.path.is_empty():
+			Movement.send(e, e.order.get("spot", e.order.pos))
+		return
+	if e.target_id != target.id:
+		e.target_id = target.id
+		e.halt()
+	if gap <= reach:
+		e.halt()
+		e.facing = (target.pos - e.pos).angle()
+		if e.cooldown_left <= 0.0:
+			e.cooldown_left = e.def.cooldown
+			e.fired = true
+			hit(sim, e, target)
+	elif not e.is_structure():
+		_chase(sim, e, target)
+
+
+static func _chase(sim: Sim, e: Entity, target: Entity) -> void:
+	var goal := target.pos
+	if target.kind == Entity.Kind.BUILDING:
+		var margin := Vector2.ONE * (target.radius + 0.5)
+		goal = e.pos.clamp(target.pos - margin, target.pos + margin)
+	if not e.path.is_empty() and e.path[-1].distance_to(goal) < 1.5:
+		return
+	if e.pos.distance_to(goal) < 15.0 and sim.nav.line_clear(e.pos, goal):
+		Movement.follow(e, PackedVector2Array([goal]))
+		e.needs_path = false
+		e.check_pos = e.pos
+	elif not e.needs_path:
+		Movement.send(e, goal)
+
+
+## The closest enemy it can hit. Things that fight back come before things that don't.
+static func _find_target(sim: Sim, e: Entity, distance: float) -> Entity:
+	# In a crowd the answer is usually right here, which saves looking through everyone.
+	var close := _closest(sim, e, CLOSE, HARMLESS)
+	return close if close != null else _closest(sim, e, distance, INF)
+
+
+static func _closest(sim: Sim, e: Entity, distance: float, limit: float) -> Entity:
+	var best: Entity = null
+	var best_score := limit
+	var nearby := sim.enemy_units_near(e.team, e.pos, distance + e.radius)
+	nearby.append_array(sim.structures_near(e.pos, distance + e.radius))
+	for other in nearby:
+		if other.team == e.team or not can_hit(e, other):
+			continue
+		var score := e.gap_to(other)
+		if not other.def.has("damage") or other.def.get("class") == "worker" or other.kind == Entity.Kind.FLAG:
+			score += HARMLESS
+		if score < best_score and sim.can_see(e.side, other):
+			best = other
+			best_score = score
+	return best
+
+
+static func can_hit(e: Entity, other: Entity) -> bool:
+	if other.side < 0 or other.team == e.team:
+		return false
+	return e.def.targets == "both" or (e.def.targets == "air") == other.airborne
+
+
+static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
+	var amount: float = e.def.damage
+	amount *= 1.0 + sim.sides[e.side].upgrade_total(sim, "weapons")
+	if e.flagged:
+		amount *= 1.0 + sim.defs.special(&"human_rally_flag").damage
+	match e.def.get("effect", ""):
+		"anti_armor" when victim.def.get("class") in ["heavy", "mech"]:
+			amount *= 1.5
+		"siege" when victim.kind == Entity.Kind.BUILDING:
+			amount *= 2.0
+	if victim.kind == Entity.Kind.UNIT:
+		amount *= 1.0 - sim.sides[victim.side].upgrade_total(sim, "armor")
+	if victim.def.get("effect") == "tough":
+		amount *= 0.8
+	return amount
+
+
+static func hit(sim: Sim, e: Entity, victim: Entity) -> void:
+	var struck: Array[Entity] = [victim]
+	if e.def.get("effect") == "splash":
+		for other in sim.near(victim.pos, SPLASH):
+			if other != victim and can_hit(e, other):
+				struck.append(other)
+	for other in struck:
+		if e.def.get("effect") == "slow":
+			other.slow_left = SLOW_SECONDS
+		hurt(sim, other, damage(sim, e, other))
+
+
+static func hurt(sim: Sim, victim: Entity, amount: float) -> void:
+	victim.since_hit = 0.0
+	var absorbed := minf(victim.shield, amount)
+	victim.shield -= absorbed
+	victim.hp -= amount - absorbed
+	if victim.hp <= 0.0:
+		sim.remove(victim.id)

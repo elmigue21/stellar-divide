@@ -118,6 +118,7 @@ func test_research(t: T) -> void:
 
 func test_flags(t: T) -> void:
 	var sim := _rich()
+	sim.spawn(VANGUARD, 0, Vector2(50, 46))
 	var before := sim.sides[0].minerals
 	t.eq(sim.issue(0, {type = &"flag", pos = Vector2(50, 50)}), "", "placed")
 	t.eq(sim.sides[0].minerals, before - 50, "costs 50")
@@ -130,12 +131,12 @@ func test_flags(t: T) -> void:
 
 func test_flag_bonus(t: T) -> void:
 	var sim := _rich()
+	var near_flag := sim.spawn(VANGUARD, 0, Vector2(50, 44))
 	sim.issue(0, {type = &"flag", pos = Vector2(50, 50)})
 	sim.issue(0, {type = &"flag", pos = Vector2(50, 51)})
-	var near_flag := sim.spawn(VANGUARD, 0, Vector2(50, 44))
 	var far := sim.spawn(VANGUARD, 0, Vector2(50, 38))
 	var mech := sim.spawn(&"human_atlas", 0, Vector2(50, 46))
-	var enemy := sim.spawn(VANGUARD, 1, Vector2(50, 47))
+	var enemy := sim.spawn(&"human_worker", 1, Vector2(50, 47))
 	t.ok(sim.flag_bonus(near_flag), "infantry in range")
 	t.ok(not sim.flag_bonus(far), "too far")
 	t.ok(not sim.flag_bonus(mech), "not mechs")
