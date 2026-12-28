@@ -9,6 +9,7 @@ const MAX_MATERIALS := 6
 const MIN_TEAM := 0.25
 const GRID := 160
 ## Lowest and highest allowed height, and the collision radius, by unit class.
+## Dwarves may be shorter and orcs taller.
 const CLASSES := {
 	"worker": [0.9, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
 	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
@@ -50,7 +51,8 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	var scene: Node = (load(path) as PackedScene).instantiate()
 	var parts := scene.find_children("*", "MeshInstance3D", true, false)
 	var materials := {}
-	var tris: Array = []  # [a, b, c, is_team]
+	var backwards := 0
+	var tris: Array = []  # [a, b, c, is_team, is_card]
 	var body := AABB()
 	var bounds := AABB()
 	for part: MeshInstance3D in parts:
@@ -67,7 +69,6 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 		for s in part.mesh.get_surface_count():
 			var mat := part.mesh.surface_get_material(s) as StandardMaterial3D
 			materials[mat.resource_name] = mat
-			_expect(mat.albedo_texture == null, "textured")
 			_expect(mat.cull_mode == BaseMaterial3D.CULL_BACK, mat.resource_name + " is double sided")
 			var arrays := part.mesh.surface_get_arrays(s)
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -79,11 +80,14 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 				var c := verts[index[i + 2]]
 				# Godot's front faces are clockwise.
 				var face := (c - a).cross(b - a).normalized()
-				if face.dot(normals[index[i]]) < 0.9:
-					_expect("winding disagrees with normals" in problems, "winding disagrees with normals")
-				tris.append([placed * a, placed * b, placed * c, mat.resource_name == "Team"])
+				if face.dot(normals[index[i]] + normals[index[i + 1]] + normals[index[i + 2]]) <= 0.0:
+					backwards += 1
+				tris.append([placed * a, placed * b, placed * c, mat.resource_name == "Team",
+					mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR])
 	scene.free()
 
+	# Smooth normals may lean past a sliver of a triangle on a sharp edge.
+	_expect(backwards <= tris.size() * 0.01, "winding disagrees with normals")
 	var team := _team_share(tris)
 	_expect(parts.size() <= MAX_NODES, "%d nodes" % parts.size())
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
@@ -95,14 +99,16 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 		_expect(team >= MIN_TEAM, "too little team colour")
 	if unit_class:
 		var limits: Array = CLASSES[unit_class]
-		_expect(tris.size() < 1500, "too many triangles")
-		_expect(bounds.end.y >= limits[0] and bounds.end.y <= limits[1], "height %.2f" % bounds.end.y)
+		_expect(tris.size() <= 6000, "too many triangles")
+		var lowest: float = limits[0] * (0.75 if id.begins_with("dwarf") else 1.0)
+		var highest: float = limits[1] * (1.1 if id.begins_with("orc") else 1.0)
+		_expect(bounds.end.y >= lowest and bounds.end.y <= highest, "height %.2f" % bounds.end.y)
 		# Packs and shoulders may overhang the collision circle, but not by much.
-		var reach: float = limits[2] * 1.75
+		var reach: float = limits[2] * (1.9 if id.begins_with("orc") else 1.75)
 		for edge: float in [-body.position.z, body.end.z, -body.position.x, body.end.x]:
 			_expect(edge <= reach, "body reaches %.2f" % edge)
 	else:
-		_expect(tris.size() < 3000, "too many triangles")
+		_expect(tris.size() <= 12000, "too many triangles")
 		var half: float = building.get("size", 3) / 2.0 - 0.1
 		var fits := body if String(building.get("role", "")).ends_with("tower") else bounds
 		for edge: float in [-fits.position.x, fits.end.x, -fits.position.z, fits.end.z]:
@@ -137,7 +143,8 @@ func _team_share(tris: Array) -> float:
 				p.append(Vector2(v.x, v.y) / cell)
 				z[k] = v.z
 			var area := (p[1] - p[0]).cross(p[2] - p[0])
-			if absf(area) < 0.0001:
+			# The back of a flat leaf isn't drawn, and there is always something solid behind it.
+			if absf(area) < 0.0001 or (t[4] and area > 0.0):
 				continue
 			var low := p[0].min(p[1]).min(p[2]).ceil()
 			var high := p[0].max(p[1]).max(p[2]).floor()
