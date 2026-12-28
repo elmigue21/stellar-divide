@@ -289,6 +289,7 @@ func _move_ghost() -> void:
 
 ## Marks where an order went: green to move, red to attack, gold for work.
 func _show_order(order: Dictionary, target := -1) -> void:
+	_move_ghost()
 	_sound.ordered(order, _ghost_problem)
 	var color := ClickMarker.WORK
 	match order.type:

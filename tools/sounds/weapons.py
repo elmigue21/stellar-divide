@@ -122,7 +122,7 @@ FIGHTERS = {
     "dwarf_runewarden": ("heavy", 1.3, 0.8, lambda r: [(rune(r, 0.5, 147 * vary(r, 0.02)), 0.6, 0), (struck(r, 0.7, 587, BELL, 0.16, 0.45, 0.002), 0.18, 0.08)]),
     "dwarf_iron_golem": ("mech", 0.9, 0.9, lambda r: [(moving_noise(r, count(0.6), [(0, 260), (0.3, 520), (1, 200)], 0.9, 0.8) * swell(count(0.6), 0.25, 0.2, 0.55), 0.7, 0), (struck(r, 0.7, 98 * vary(r), PLATE, 0.18, 0.6), 0.45, 0.1), (rune(r, 0.6, 65), 0.45, 0)]),
     "orc_gretchin_raider": ("light", 1.8, 0.7, lambda r: [(struck(r, 0.15, 1350 * vary(r, 0.1), BAR, 0.03, 0.6, 0.05), 0.2, 0.04), (grunt(r, 215, 1.2, 0.6, 0.3), 0.45, 0)]),
-    "orc_gorefang": ("light", 0.8, 0.9, lambda r: [(struck(r, 0.25, 540 * vary(r), PLATE, 0.05, 0.85, 0.07), 0.35, 0.05), (grunt(r, 98, 0.78, 0.95), 0.5, 0)]),
+    "orc_gorefang": ("light", 0.8, 0.9, lambda r: [(struck(r, 0.3, 940 * vary(r), PLATE, 0.07, 0.88, 0.09), 0.5, 0.03), (rattle(r, 0.12, 6, 2200, 4200, PLATE, 0.012), 0.35, 0), (grunt(r, 98, 0.78, 0.95), 0.5, 0)]),
     "orc_warbrute": ("light", 0.5, 1.0, lambda r: [(rattle(r, 0.2, 9, 1100, 2100, BAR, 0.015), 0.3, 0), (grunt(r, 76, 0.68, 0.95, 0.3, 1), 0.55, 0), (thump(0.35, 125, 48, 0.09), 0.6, 0.07)]),
     "orc_crusher": ("heavy", 0.8, 0.8, lambda r: [(engine(r, 0.4, [(0, 24), (0.6, 60), (1, 30)], 85) * swell(count(0.4), 0.2, 0.4, 0.4), 0.55, 0), (steam(r, 0.3, 2200), 0.35, 0.09), (struck(r, 0.4, 210 * vary(r), PLATE, 0.06, 0.88, 0.07), 0.45, 0.1)]),
     "orc_stomper": ("mech", 0.9, 0.6, lambda r: [(engine(r, 0.6, [(0, 40), (1, 16)], 65), 0.5, 0), (struck(r, 0.7, 92 * vary(r), PLATE, 0.13, 0.85, 0.06), 0.6, 0.12), (thump(0.9, 95, 32, 0.22), 0.9, 0.12), (steam(r, 0.4, 1800), 0.25, 0.14)]),
@@ -349,7 +349,10 @@ def dwarf_iron_golem_quake(r, take):
 @sound
 def dwarf_stonebreaker_cannon(r, take):
     k = vary(r)
-    return room(r, mix((powder(r, 0.8, 60 * k, 3800, 0.3), 1.0), (struck(r, 0.4, 130 * k, STONE, 0.07), 0.6), (struck(r, 0.7, 262 * k, BAR, 0.15), 0.3, 0.02)), 1.0, 0.25, 2800)
+    # It throws a boulder: stone grinding up the bore, a short deep cough and an iron ring.
+    grind = [(struck(r, 0.12, r.uniform(240, 700), STONE, 0.02, 0.8), r.uniform(0.3, 0.6), 0.02 + i * 0.022) for i in range(8)]
+    return room(r, mix((powder(r, 0.45, 66 * k, 1500, 0.14), 1.0), *grind, (struck(r, 0.5, 118 * k, STONE, 0.1), 0.9), (struck(r, 1.0, 523 * k, BAR, 0.26, 0.6), 0.45, 0.02),
+                       (toss(r, 0.6, 700), 0.35, 0.1)), 0.7, 0.2, 2800)
 
 
 @sound

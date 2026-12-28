@@ -207,6 +207,11 @@ func _on_shown(id: int) -> void:
 		Sound.play(&"rally_flag", e.pos)
 	elif e.def_id == &"elf_lifebloom":
 		Sound.play(&"lifebloom", e.pos)
+	elif _race_of(id) == "orc" and e.finished and not defs.building(e.def_id).is_empty():
+		# What fell from the sky is replaced by the building it brought.
+		Sound.play(&"orc_building_land", e.pos)
+		if e.side == selection.my_side:
+			Sound.play(&"orc_built")
 	elif e.side == selection.my_side and not known and not defs.unit(e.def_id).is_empty() \
 			and not defs.unit(e.def_id).get("hidden", false):
 		Sound.play(StringName("%s_trained" % _race_of(id)))
@@ -215,8 +220,9 @@ func _on_shown(id: int) -> void:
 func _on_gone(id: int, died: bool) -> void:
 	var e := state.entities[id]
 	_lost = _lost or _picked.has(id)
-	# A tower that gets up or digs in is replaced by another thing. That is no death.
-	if died and not (e.changing and e.hp > 0.05):
+	# A tower that gets up or digs in, or a building that lands, is replaced by another thing. That is no death.
+	var replaced := e.changing and e.hp > 0.05 or not e.finished and _race_of(id) == "orc" and e.hp > 0.9
+	if died and not replaced:
 		Sound.play(Sound.book.death(e.def_id), _spot(id), 0.0 if e.finished else -6.0)
 	for memory: Dictionary in [_steps, _winding, _tools, _before, _growing]:
 		memory.erase(id)
@@ -242,8 +248,6 @@ func _scan() -> void:
 			_warn(id)
 		if e.finished and not was.finished:
 			_growing.erase(id)
-			if _race_of(id) == "orc":
-				Sound.play(&"orc_building_land", e.pos)
 			if mine:
 				Sound.play(StringName("%s_built" % _race_of(id)))
 		if was.airborne and not e.airborne:
@@ -268,7 +272,7 @@ func _hear_growing(id: int) -> void:
 			Sound.play(StringName("%s_build" % _race_of(id)), e.pos)
 		"orc":
 			var known: Dictionary = state.own.get("buildings", {}).get(id, {})
-			var progress: float = known.get("progress", (e.hp - 0.1) / 0.9)
+			var progress: float = known.get("progress", e.hp)
 			if (1.0 - progress) * float(defs.building(e.def_id).get("time", 0.0)) < ORC_FALL_SECONDS:
 				_growing[id] = INF
 				Sound.play(&"orc_build", e.pos)

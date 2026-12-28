@@ -23,6 +23,8 @@ def main():
     data = make.listed()
     rows = []
     for name, entry in data["sounds"].items():
+        if entry["kind"] == "voice" and entry["group"] != "alien":
+            continue  # Spoken recordings are taking their place.
         kind = data["kinds"][entry["kind"]]
         files = [make.path_of(name, entry, take) for take in range(entry["takes"])]
         if all(f.exists() for f in files):
@@ -96,7 +98,7 @@ section header { display: flex; align-items: center; gap: 14px; margin-bottom: 8
 <label>Volume <input id="volume" type="range" min="0" max="100" value="45"></label>
 <button id="copy">Copy feedback</button></div>
 <nav>%LINKS%</nav><div id="now" aria-live="polite"></div></div></div>
-<main><p class="about">%COUNT% sounds in %FILES% files. Numbered buttons are versions of the same sound; the game picks one at random. Loudness between sounds is as in the game, before distance. Sounds on this page are compressed copies, so the game's own files are slightly cleaner. Choices and notes stay in this browser. Press Copy feedback when you are done and paste the result in the chat.</p>
+<main><p class="about">%COUNT% sounds in %FILES% files. Numbered buttons are versions of the same sound; the game picks one at random. Loudness between sounds is as in the game, before distance. Sounds on this page are compressed copies, so the game's own files are slightly cleaner. The answers of the troops are missing here: spoken voices are being made for them. Choices and notes stay in this browser. Press Copy feedback when you are done and paste the result in the chat.</p>
 <textarea id="text" hidden aria-label="Feedback to copy"></textarea>%BODY%</main>
 <script>
 const AUDIO = %AUDIO%;
