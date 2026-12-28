@@ -142,11 +142,6 @@ def burst_rail(r, take):
 
 
 @sound
-def burst_wave(r, take):
-    return room(r, mix((plasma(r, 0.4, 190 * vary(r, 0.12)), 0.8), (sharp(r, "metal"), 0.7), (whoosh(r, 0.35, 3200, 900, 0.1), 0.5), (thump(0.3, 160, 55, 0.07), 0.7)), 0.7, 0.22, 4500)
-
-
-@sound
 def hit_shield(r, take):
     """A blow caught by an energy shield."""
     n = count(0.4)
@@ -165,7 +160,36 @@ def hit_dummy(r, take):
                (struck(r, 0.2, 240 * vary(r), WOOD, 0.045, 0.6), 0.5, 0.004), (creak(r, 0.25, [(0, 45), (1, 20)], 330), 0.15, 0.07))
 
 
-# --- Footsteps of heavy things ---
+# --- Footsteps. Light troops only patter; the heavier, the more of the machine or the tree is heard. ---
+
+def dirt(r, seconds, hz, tau):
+    """Grit under a sole."""
+    return moving_noise(r, count(seconds), [(0, hz), (1, hz * 0.45)], 0.9) * decay(count(seconds), tau, 0.003)
+
+
+def rustle(r, seconds, tau=0.05):
+    """Leaves brushing past."""
+    n = count(seconds)
+    return high(noise(r, n), 2400) * np.abs(unit(low(r.standard_normal(n), 70))) * decay(n, tau, 0.015)
+
+
+@sound
+def human_worker_step(r, take):
+    return mix((thump(0.1, 170 * vary(r, 0.16), 90, 0.022), 0.7), (dirt(r, 0.1, 2200, 0.022), 0.7), (struck(r, 0.1, 2300 * vary(r, 0.2), BAR, 0.018), 0.12, 0.03))
+
+
+@sound
+def human_light_step(r, take):
+    """An armoured boot, heel and toe."""
+    return mix((thump(0.12, 160 * vary(r, 0.16), 78, 0.028), 0.9), (dirt(r, 0.09, 2600, 0.016), 0.6), (struck(r, 0.1, 620 * vary(r, 0.16), PLATE, 0.014, 0.6), 0.25), (dirt(r, 0.07, 3400, 0.012), 0.3, 0.045))
+
+
+@sound
+def human_juggernaut_step(r, take):
+    """A powered frame: a hiss, a whirr and a flat iron foot."""
+    whirr = servo(r, 0.2, [(0, 170), (0.5, 330 * vary(r, 0.16)), (1, 190)], 0.3) * swell(count(0.2), 0.2, 0.3, 0.5)
+    return mix((thump(0.22, 115 * vary(r, 0.16), 50, 0.05), 1.0), (struck(r, 0.2, 250 * vary(r, 0.16), PLATE, 0.035, 0.7), 0.45), (whirr, 0.25), (dirt(r, 0.12, 4200, 0.03), 0.18, 0.05))
+
 
 @sound
 def human_heavy_step(r, take):
@@ -181,15 +205,66 @@ def human_mech_step(r, take):
 
 
 @sound
+def elf_worker_step(r, take):
+    return mix((rustle(r, 0.13, 0.035), 0.8), (thump(0.08, 210 * vary(r, 0.16), 120, 0.018), 0.45), (tick(r, 1400 * vary(r, 0.2), 0.015), 0.12, 0.02))
+
+
+@sound
+def elf_light_step(r, take):
+    """Almost nothing: moss, a leaf, a twig."""
+    return mix((dirt(r, 0.12, 1300, 0.03), 0.6), (rustle(r, 0.16, 0.045), 0.7, 0.01), (struck(r, 0.08, 780 * vary(r, 0.2), WOOD, 0.012, 0.6), 0.22, 0.015))
+
+
+@sound
+def elf_sporeling_step(r, take):
+    """A bouncing little mushroom."""
+    n = count(0.12)
+    boing = np.sin(math.tau * np.cumsum(curve(n, (0, 190 * vary(r, 0.16)), (1, 420), log=True)) / SR) * decay(n, 0.03, 0.004)
+    return mix((squelch(r, 0.11, 950 * vary(r, 0.16)), 0.8), (boing, 0.6, 0.01))
+
+
+@sound
+def elf_vineweaver_step(r, take):
+    """No feet: roots that slither along."""
+    n = count(0.4)
+    drag = moving_noise(r, n, [(0, 900), (0.5, 1900 * vary(r, 0.16)), (1, 800)], 0.9, 0.4) * swell(n, 0.35, 0.2, 0.45)
+    return mix((unit(drag), 0.8), (creak(r, 0.3, [(0, 45), (0.5, 110 * vary(r, 0.16)), (1, 50)], 480), 0.3, 0.04), (rustle(r, 0.3, 0.1), 0.35, 0.05))
+
+
+@sound
+def elf_carnivora_step(r, take):
+    """Wet roots pulling along a heavy head."""
+    return mix((squelch(r, 0.24, 430 * vary(r, 0.16)), 0.8), (thump(0.25, 100, 50, 0.055), 0.8), (creak(r, 0.25, [(0, 40), (1, 85)], 240 * vary(r, 0.16)), 0.4, 0.03), (rustle(r, 0.2), 0.2, 0.04))
+
+
+@sound
+def elf_spore_titan_step(r, take):
+    """A hill of fungus sits down with every step."""
+    return mix((thump(0.6, 74 * vary(r, 0.16), 32, 0.16), 1.0), (squelch(r, 0.45, 260 * vary(r, 0.16)), 0.8, 0.01), (bubbles(r, 0.45, 8, 140, 500, 0.04), 0.4, 0.08), (dirt(r, 0.4, 1500, 0.1), 0.25, 0.06))
+
+
+@sound
 def elf_heavy_step(r, take):
     return mix((thump(0.25, 105 * vary(r, 0.16), 55, 0.055), 0.9 * vary(r, 0.35)), (struck(r, 0.15, 190 * vary(r, 0.16), WOOD, 0.035, 0.6), 0.5 * vary(r, 0.35)),
-               (creak(r, 0.16, [(0, 50), (1, 90)], 300), 0.2 * vary(r, 0.35)), (moving_noise(r, count(0.15), [(0, 3800), (1, 2400)], 0.9) * decay(count(0.15), 0.035, 0.01), 0.2 * vary(r, 0.35)))
+               (rustle(r, 0.22, 0.06), 0.25, 0.02), (creak(r, 0.22, [(0, 38), (1, 90)], 260 * vary(r, 0.16)), 0.35 * vary(r, 0.35)), (moving_noise(r, count(0.15), [(0, 3800), (1, 2400)], 0.9) * decay(count(0.15), 0.035, 0.01), 0.2 * vary(r, 0.35)))
 
 
 @sound
 def elf_mech_step(r, take):
     return mix((thump(0.6, 78 * vary(r, 0.16), 34, 0.16), 1.0, 0.02), (struck(r, 0.3, 96 * vary(r, 0.16), WOOD, 0.07, 0.65), 0.6, 0.02),
                (creak(r, 0.45, [(0, 15), (0.5, 36), (1, 18)], 110, tau=0.05), 0.35 * vary(r, 0.35)), (whoosh(r, 0.35, 2000, 4000, 0.4), 0.12, 0.05))
+
+
+@sound
+def dwarf_worker_step(r, take):
+    return mix((thump(0.11, 150 * vary(r, 0.16), 75, 0.026), 0.8), (dirt(r, 0.1, 1700, 0.022), 0.6), (struck(r, 0.12, 1700 * vary(r, 0.2), BAR, 0.025), 0.14, 0.025))
+
+
+@sound
+def dwarf_light_step(r, take):
+    """Hobnails and a mail shirt."""
+    rings = [(struck(r, 0.06, r.uniform(2600, 4800), BAR, 0.01), 0.1, 0.01 + i * 0.012) for i in range(4)]
+    return mix((thump(0.15, 140 * vary(r, 0.16), 62, 0.035), 1.0), (struck(r, 0.1, 900 * vary(r, 0.16), STONE, 0.012), 0.35), (dirt(r, 0.1, 2000, 0.02), 0.4), *rings)
 
 
 @sound
@@ -205,6 +280,34 @@ def dwarf_mech_step(r, take):
 
 
 @sound
+def dwarf_behemoth_step(r, take):
+    """A rolling fortress on legs: a boiler's puff, a gear and a very big foot."""
+    puff = moving_noise(r, count(0.3), [(0, 700), (1, 300)], 1.0, 0.6) * decay(count(0.3), 0.07, 0.02)
+    gear = [(struck(r, 0.08, 420 * vary(r, 0.1), BAR, 0.018), 0.16, i * 0.035) for i in range(3)]
+    return mix(*gear, (thump(0.8, 70 * vary(r, 0.16), 30, 0.2), 1.0, 0.03), (struck(r, 0.7, 74 * vary(r, 0.16), PLATE, 0.14, 0.65), 0.6, 0.03), (unit(puff), 0.5, 0.14))
+
+
+@sound
+def dwarf_iron_golem_step(r, take):
+    """A boulder set down on boulders, iron joints grating."""
+    return mix((thump(0.6, 84 * vary(r, 0.16), 32, 0.14), 1.0, 0.02), (struck(r, 0.4, 92 * vary(r, 0.16), STONE, 0.07, 0.8), 0.9, 0.02), (dirt(r, 0.35, 900, 0.09), 0.5, 0.04),
+               (creak(r, 0.3, [(0, 28), (1, 14)], 130 * vary(r, 0.16), tau=0.04), 0.4))
+
+
+@sound
+def dwarf_tower_step(r, take):
+    """A gun tower on the march: chains, a stone base and an iron shoe."""
+    chain = [(struck(r, 0.08, r.uniform(1100, 1900), BAR, 0.018), 0.16, i * 0.028) for i in range(6)]
+    return mix(*chain, (thump(0.7, 78 * vary(r, 0.16), 31, 0.17), 1.0, 0.04), (struck(r, 0.4, 120 * vary(r, 0.16), STONE, 0.07, 0.75), 0.7, 0.04), (struck(r, 0.6, 180 * vary(r, 0.16), PLATE, 0.1, 0.7), 0.4, 0.05))
+
+
+@sound
+def orc_light_step(r, take):
+    """A bare flat foot and loose scrap."""
+    return mix((thump(0.15, 135 * vary(r, 0.18), 58, 0.036), 1.0), (dirt(r, 0.12, 1200, 0.028), 0.7), (struck(r, 0.1, 1150 * vary(r, 0.25), PLATE, 0.016, 0.9, 0.08), 0.22, 0.02))
+
+
+@sound
 def orc_heavy_step(r, take):
     return mix((thump(0.26, 125 * vary(r, 0.18), 46, 0.06), 1.0), (struck(r, 0.2, 310 * vary(r, 0.2), PLATE, 0.03, 0.88, 0.08), 0.4 * vary(r, 0.35)),
                (squelch(r, 0.12, 500), 0.2 * vary(r, 0.35)))
@@ -214,6 +317,20 @@ def orc_heavy_step(r, take):
 def orc_mech_step(r, take):
     return mix((thump(0.6, 92 * vary(r, 0.16), 30, 0.15), 1.0, 0.02), (struck(r, 0.5, 100 * vary(r, 0.18), PLATE, 0.08, 0.88, 0.07), 0.6, 0.02),
                (engine(r, 0.35, [(0, 18), (0.4, 34), (1, 20)], 70), 0.35 * vary(r, 0.35)), (struck(r, 0.2, 640, PLATE, 0.03, 0.9, 0.08), 0.15, 0.12))
+
+
+@sound
+def orc_dreadmaw_step(r, take):
+    """A clawed foot, and scales of plate dragging after it."""
+    claws = [(tick(r, r.uniform(900, 1700), 0.025), 0.4, i * 0.018) for i in range(3)]
+    plates = [(struck(r, 0.12, r.uniform(380, 900), PLATE, 0.025, 0.88, 0.07), 0.2, 0.08 + i * 0.04) for i in range(3)]
+    return mix(*claws, (thump(0.6, 88 * vary(r, 0.16), 32, 0.15), 1.0, 0.03), (dirt(r, 0.3, 1000, 0.08), 0.45, 0.05), *plates)
+
+
+@sound
+def alien_light_step(r, take):
+    """Hard little feet, too many of them."""
+    return mix(*[(tick(r, r.uniform(1500, 2900), 0.014), r.uniform(0.4, 0.9), i * 0.021 * vary(r, 0.2)) for i in range(4)], (dirt(r, 0.09, 1600, 0.02), 0.25))
 
 
 @sound
@@ -379,3 +496,113 @@ def alien_select(r, take):
     n = count(0.35)
     trill = fm(n, curve(n, (0, 500), (0.5, 820 * vary(r)), (1, 420), log=True), 0.51, 3) * swell(n, 0.2, 0.2, 0.6) * (0.6 + 0.4 * np.sin(math.tau * 27 * times(n)))
     return room(r, mix((trill, 0.8), (squelch(r, 0.15, 900), 0.2, 0.2)), 0.5, 0.25)
+
+
+# --- Blades, and the Iron Golem's hammer ---
+
+def glow_clash(r, stuff, size=1.0):
+    """A blade of light bites: a white crack, a screaming flare and a long sizzle. Bigger blades burn lower and longer."""
+    n = count(0.5 * size ** 0.6)
+    k = vary(r, 0.14) / size ** 0.45
+    spits = np.abs(unit(low(r.standard_normal(n), 130))) ** 2
+    sizzle = band(noise(r, n), 2600, 11000) * (0.25 + spits) * decay(n, 0.13 * size ** 0.6, 0.0006)
+    flare = fm(n, curve(n, (0, 2100 * k), (0.12, 1150 * k), (1, 520 * k), log=True), 1.37, curve(n, (0, 5.5), (0.3, 3), (1, 1))) * decay(n, 0.085 * size ** 0.5, 0.0006)
+    buzz = drive(saw(n, 118 * k) + saw(n, 119.7 * k), 2.5) * (0.4 + spits) * decay(n, 0.12 * size ** 0.6, 0.001)
+    layers = [(unit(sizzle), 1.0), (flare, 0.75), (band(buzz, 180, 3200), 0.5), (high(noise(r, count(0.012)), 2500) * decay(count(0.012), 0.003, 0.0001), 1.0)]
+    if size > 1.5:
+        layers.append((thump(0.5, 140, 44, 0.11), 0.7))
+    if stuff == "metal":
+        layers.append((struck(r, 0.7, 1500 * k, BAR, 0.13, 0.6, 0.03), 0.4))
+    elif stuff == "wood":
+        layers += [(tick(r, r.uniform(1800, 4200), 0.012), 0.4, r.uniform(0.04, 0.35)) for _ in range(7)]
+    else:
+        layers.append((high(squelch(r, 0.2, 1100), 500), 0.35, 0.01))
+    return room(r, mix(*layers), 0.5, 0.16, 7000)
+
+
+def steel_clash(r, stuff, take):
+    """A saber: a bright ring and the edge sliding off, nothing dull in it."""
+    k = (0.9, 1.0, 1.12, 1.24)[take] * vary(r, 0.03)
+    n = count(0.16)
+    slide = moving_noise(r, n, [(0, 4200 * k), (1, 9500 * k)], 0.3) * decay(n, 0.04, 0.004)
+    blade = [1, 1.51, 2.13, 2.76, 3.47, 4.3, 5.4]
+    ring = mix((struck(r, 0.7, 1480 * k, blade, 0.15, 0.85, 0.04, 0.4), 1.0), (struck(r, 0.6, 2150 * k * vary(r, 0.05), blade, 0.11, 0.8, 0.04, 0.4), 0.8, r.uniform(0.004, 0.02)))
+    much = {"metal": 1.0, "wood": 0.6, "flesh": 0.45}[stuff]
+    layers = [(ring, much), (slide, 0.6), (tick(r, 6200 * k, 0.012), 0.8)]
+    if stuff == "flesh":
+        layers.append((high(squelch(r, 0.16, 1300), 600), 0.5, 0.006))
+    elif stuff == "wood":
+        layers.append((high(struck(r, 0.12, 900 * k, WOOD, 0.018, 0.7), 500), 0.5))
+    return room(r, high(mix(*layers), 450), 0.5, 0.14, 8000)
+
+
+def hammer(r, stuff):
+    """A rune hammer the size of an ox: iron, then stone, then the ground."""
+    head = struck(r, 1.0, 132 * vary(r, 0.12), PLATE, 0.2, 0.7)
+    chips = [(struck(r, 0.1, r.uniform(280, 1200), STONE, 0.018, 0.8, 0.05), r.uniform(0.15, 0.4), r.uniform(0.05, 0.4)) for _ in range(9)]
+    return room(r, mix((thump(0.7, 115 * vary(r, 0.12), 33, 0.18), 1.0), (head, 0.7), (struck(r, 0.4, 150 * vary(r, 0.12), STONE, 0.07, 0.8), 0.9), (surface(r, stuff, 1.0), 0.7, 0.004),
+                       *chips, (rune(r, 0.6, 98), 0.35, 0.02)), 0.8, 0.2, 2400)
+
+
+for _how, _maker in {"glow": glow_clash, "blazing": lambda r, stuff: glow_clash(r, stuff, 2.2), "hammer": hammer}.items():
+    for _stuff in ("metal", "flesh", "wood"):
+        family(f"hit_{_how}_{_stuff}", lambda r, take, m=_maker, s=_stuff: m(r, s))
+for _stuff in ("metal", "flesh", "wood"):
+    family(f"hit_steel_{_stuff}", lambda r, take, s=_stuff: steel_clash(r, s, take))
+
+
+# --- The Iron Golem, which has no words: iron and rock that move by themselves ---
+
+def grinding(r, seconds, start, end, grit=1.0):
+    """Boulders turning against each other."""
+    n = count(seconds)
+    rub = creak(r, seconds, [(0, start), (0.5, end), (1, start * 0.8)], 95, tau=0.05)
+    dust = moving_noise(r, n, [(0, 420), (0.5, 900), (1, 380)], 1.0, 0.7) * (0.35 + 0.65 * np.abs(unit(low(r.standard_normal(n), 28))))
+    pebbles = [(struck(r, 0.08, r.uniform(300, 1300), STONE, 0.014, 0.8), r.uniform(0.2, 0.6), r.uniform(0.05, seconds * 0.85)) for _ in range(int(14 * seconds))]
+    return mix((rub, 0.9), (unit(dust) * swell(n, 0.2, 0.4, 0.4), 0.55 * grit), (mix(*pebbles), 0.45 * grit))
+
+
+def groan(r, seconds, *hz):
+    """A great iron plate bending: a slow, wavering metal moan."""
+    n = count(seconds)
+    f = curve(n, *[(i / (len(hz) - 1), h) for i, h in enumerate(hz)], log=True) * (1 + 0.02 * unit(low(r.standard_normal(n), 7)))
+    moan = fm(n, f, 1.41, curve(n, (0, 1.2), (0.5, 3.4), (1, 1.0))) + 0.5 * fm(n, f * 2.76, 1.0, 1.5)
+    return low(drive(moan, 1.6), 1900) * swell(n, 0.25, 0.3, 0.45)
+
+
+@sound
+def dwarf_iron_golem_select(r, take):
+    """It wakes: the core hums up, stone settles and a joint groans."""
+    k = (0.88, 1.0, 1.16)[take]
+    late = (0.0, 0.5, 0.25)[take]
+    return room(r, mix((grinding(r, 0.8, 14 * k, 34 * k), 0.8), (groan(r, 0.85, 62 * k, (118, 88, 140)[take] * k, 70 * k), 0.8, 0.08), (rune(r, 0.8, 82 * k), 0.4),
+                       (struck(r, 0.7, 96 * k, PLATE, 0.16, 0.6), 0.45, late), (thump(0.5, 80, 34, 0.14), 0.7, late)), 0.8, 0.22, 2600)
+
+
+@sound
+def dwarf_iron_golem_move(r, take):
+    """Two slabs shift, one after the other, and iron follows."""
+    k = (1.0, 0.85, 1.18)[take]
+    second = (0.34, 0.42, 0.28)[take]
+    slabs = [(mix((struck(r, 0.4, h * k, STONE, 0.09, 0.8), 1.0), (thump(0.5, 95, 36, 0.13), 1.0)), 0.8, t) for h, t in ((88, 0.05), (74, 0.05 + second))]
+    return room(r, mix(*slabs, (grinding(r, 0.75, 26 * k, 55 * k, 1.2), 0.75), (groan(r, 0.55, 130 * k, 85 * k), 0.5, second)), 0.7, 0.2, 2600)
+
+
+@sound
+def dwarf_iron_golem_attack(r, take):
+    """A roar out of a furnace door: rising iron, bursting rock."""
+    k = (1.0, 1.15, 0.86)[take]
+    n = count(0.85)
+    furnace = moving_noise(r, n, [(0, 200), (0.4, 750 * k), (1, 220)], 1.0, 0.8) * swell(n, 0.2, 0.35, 0.45)
+    fists = [(struck(r, 0.6, 120 * k, PLATE, 0.13, 0.75), 0.6, t) for t in ((0.0,), (0.0, 0.16), (0.3,))[take]]
+    return room(r, mix((groan(r, 0.85, 70 * k, 190 * k, 95 * k), 1.0), (unit(furnace), 0.75), (grinding(r, 0.6, 40 * k, 80 * k, 1.3), 0.6), *fists, (thump(0.6, 105, 34, 0.15), 0.8)), 0.8, 0.22, 3000)
+
+
+@sound
+def dwarf_iron_golem_death(r, take):
+    """The light goes out and it comes apart, block by block."""
+    k = (1.0, 0.87, 1.13)[take]
+    blocks = [(mix((struck(r, 0.4, r.uniform(70, 190), STONE, 0.08, 0.8), 1.0), (thump(0.5, 100, 36, 0.12), 0.8)), r.uniform(0.5, 1.0), 0.55 + i * 0.16 * vary(r, 0.3)) for i in range(6)]
+    plates = [(struck(r, 0.8, r.uniform(110, 260), PLATE, 0.14, 0.75), 0.4, r.uniform(0.7, 1.5)) for _ in range(3)]
+    dying = rune(r, 1.0, 98 * k) * np.linspace(1, 0, count(1.0))
+    return room(r, mix((groan(r, 1.3, 150 * k, 95 * k, 42 * k), 1.0), (dying, 0.5), *blocks, *plates, (grinding(r, 1.6, 45 * k, 14 * k, 1.4), 0.6, 0.3)), 1.1, 0.24, 2600)

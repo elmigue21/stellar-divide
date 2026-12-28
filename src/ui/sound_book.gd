@@ -59,8 +59,7 @@ func answer(def_id: StringName, mood: StringName) -> StringName:
 
 ## What leaves a weapon: its shot. Empty for those who fight up close.
 func attack(def_id: StringName) -> StringName:
-	var shot: String = _defs.weapon(def_id).get("shot", "")
-	if shot == "":
+	if not _defs.weapon(def_id).has("shot"):
 		return &""
 	return StringName(_about(def_id).get("attack", def_id))
 
@@ -83,16 +82,23 @@ func landing(def_id: StringName, victim: StringName, shielded: bool) -> Array[St
 		heard.append(StringName("burst_%s" % shot))
 	if victim == &"":
 		return heard
-	if victim == Practice.DUMMY:
-		heard.append(&"hit_dummy")
-	elif shielded:
+	var body: String = _about(victim).get("body", "wood")
+	# Swords and giants' weapons ring out over whatever they strike, even a dummy.
+	var blade: String = _about(def_id).get("hit", "")
+	if blade != "":
+		heard.append(StringName("hit_%s_%s" % [blade, "metal" if shielded or victim == Practice.DUMMY else body]))
+	if shielded:
 		heard.append(&"hit_shield")
+	elif blade != "":
+		pass
+	elif victim == Practice.DUMMY:
+		heard.append(&"hit_dummy")
 	elif shot in ["vine", "flames"]:
 		heard.append(StringName("hit_%s" % shot))
 	elif heard.is_empty():
 		var how: String = {"bullet": "bullet", "pellets": "pellets", "musket": "ball", "thorns": "thorn"}.get(
 				shot, "blunt" if _about(def_id).get("blunt", false) else "sharp")
-		heard.append(StringName("hit_%s_%s" % [how, _about(victim).get("body", "wood")]))
+		heard.append(StringName("hit_%s_%s" % [how, body]))
 	return heard
 
 
@@ -108,6 +114,9 @@ func landing_times(def_id: StringName) -> Array[float]:
 
 
 func death(def_id: StringName) -> StringName:
+	var own := StringName("%s_death" % def_id)
+	if sounds.has(own):
+		return own
 	var def := _defs.unit(def_id)
 	if not def.is_empty():
 		return StringName("%s_%s_death" % [def.race, "light" if def["class"] == "worker" else def["class"]])
@@ -118,23 +127,26 @@ func death(def_id: StringName) -> StringName:
 	return &"hit_dummy" if def_id == Practice.DUMMY else &"hit_blunt_wood"
 
 
-## Footsteps, for things heavy enough to be heard walking.
+## Footsteps. Some walk unlike the rest of their kind.
 func step(def_id: StringName) -> StringName:
-	return _weighty(def_id, "%s_%s_step")
+	var def := _defs.unit(def_id)
+	if def.is_empty():
+		return &""
+	var own := StringName("%s_step" % def_id)
+	if def.has("tower"):
+		own = &"dwarf_tower_step"
+	return own if sounds.has(own) else StringName("%s_%s_step" % [def.race, def["class"]])
 
 
+## Heavy things can be heard drawing back for a blow.
 func windup(def_id: StringName) -> StringName:
-	var id := StringName("%s_windup" % _defs.unit(def_id).get("race", ""))
-	return id if _weighty(def_id, "%s_%s_step") != &"" and sounds.has(id) else &""
+	var def := _defs.unit(def_id)
+	var id := StringName("%s_windup" % def.get("race", ""))
+	return id if def.get("class", "") in ["heavy", "mech"] and sounds.has(id) else &""
 
 
 func refusal(reason: String) -> StringName:
 	return StringName(refusals.get(reason, "ui_refused"))
-
-
-func _weighty(def_id: StringName, pattern: String) -> StringName:
-	var def := _defs.unit(def_id)
-	return StringName(pattern % [def.race, def["class"]]) if def.get("class", "") in ["heavy", "mech"] else &""
 
 
 func _about(def_id: StringName) -> Dictionary:

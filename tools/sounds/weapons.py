@@ -93,6 +93,32 @@ def swing(r, move, size, pitch=1.0):
     return mix((unit(fall_), 1.0), (thump(lands * 3, 170 * heft, 62 * max(heft, 0.6), lands * 0.7), 0.7, lands * 0.8))
 
 
+def glow_swing(r, lands, seconds, hz, move):
+    """A blade of light: a steady hum that bends up as it comes round and sinks as it passes."""
+    n = count(seconds)
+    top = {"slash": 1.75, "chop": 1.5, "thrust": 2.1}[move] * vary(r, 0.06)
+    at = lands / seconds
+    f = curve(n, (0, hz), (at, hz * top), (min(0.95, at * 2.6), hz * 0.86), (1, hz * 0.95), log=True)
+    hum = 0.8 * saw(n, f) + 0.7 * saw(n, f * 1.007) + 0.5 * saw(n, f * 2.013) + 0.5 * np.sin(math.tau * np.cumsum(f) / SR)
+    # Moving fast opens it up; the flutter is the light itself.
+    open_ = swell(n, at, 0.08, 1 - at - 0.08)
+    hum = low(hum, 900) * 0.8 + band(hum, 900, 4200) * open_ * 1.3
+    hum = unit(hum) * (1 + 0.22 * np.sin(math.tau * 57 * times(n))) * (0.25 + 0.75 * open_) * swell(n, 0.06, 0.5, 0.44)
+    air = whoosh(r, seconds * 0.8, 900, 5200 * top / 1.7, min(0.8, lands / seconds / 0.8), 0.6)
+    return mix((hum, 1.0), (air, 0.4))
+
+
+def steel_swing(r, lands, pitch, move):
+    """A thin blade through the air: quick, narrow and high."""
+    long = {"slash": 2.6, "chop": 2.2, "thrust": 1.7}[move]
+    n = count(lands * long)
+    f = curve(n, (0, 2600 * pitch), (0.38, 8200 * pitch * vary(r, 0.08)), (1, 3200 * pitch), log=True)
+    peak = min(0.6, 1 / long)
+    edge = moving_noise(r, n, [(0, 2600 * pitch), (peak, 7800 * pitch * vary(r, 0.08)), (1, 3000 * pitch)], 0.22, 0.2) * swell(n, peak, 0.05, 0.95 - peak)
+    sing = np.sin(math.tau * np.cumsum(f * 0.5) / SR) * swell(n, peak, 0.05, 0.95 - peak)
+    return mix((unit(edge), 1.0), (sing, 0.10), (whoosh(r, lands * long, 1500 * pitch, 4200 * pitch, peak, 0.35), 0.35))
+
+
 def claws(r, hz, many=3):
     return mix(*[(whoosh(r, 0.13, hz, hz * 3.2 * vary(r, 0.12), 0.4, 0.4), 0.8, i * 0.024) for i in range(many)])
 
@@ -101,14 +127,14 @@ def rattle(r, seconds, many, lo, hi, ratios, tau=0.02):
     return mix(*[(struck(r, tau * 6, r.uniform(lo, hi), ratios, tau, 0.7), r.uniform(0.4, 1), r.uniform(0, seconds)) for _ in range(many)])
 
 
-## Fighter: (size, pitch of its swing, level of its swing, what else is heard and when).
+## Fighter: (size, pitch of its swing, level of its swing, what else is heard and when). Blades have their own way, below.
 FIGHTERS = {
-    "human_vanguard": ("light", 1.0, 0.7, lambda r: [(plasma(r, 0.3, 140 * vary(r)), 0.9, 0)]),
+    "human_vanguard": ("light",),
     "human_juggernaut": ("light", 0.7, 0.9, lambda r: [(motor(r, 0.2, (0, 140), (0.6, 430), (1, 200)), 0.35, 0), (steam(r, 0.25), 0.45, 0.07), (struck(r, 0.3, 190 * vary(r), PLATE, 0.06), 0.35, 0.08)]),
     "human_aegis": ("heavy", 0.9, 0.8, lambda r: [(lightning(r, 0.32), 0.6, 0.05), (motor(r, 0.3, (0, 110), (0.6, 300), (1, 150)), 0.3, 0), (fm(count(0.25), 220, 1.5, 3.0) * swell(count(0.25), 0.4, 0.1, 0.5), 0.3, 0)]),
-    "human_paladin": ("mech", 1.0, 0.9, lambda r: [(plasma(r, 0.55, 74 * vary(r)), 0.9, 0), (motor(r, 0.45, (0, 90), (0.5, 230), (1, 110)), 0.3, 0), (thump(0.5, 110, 42, 0.13), 0.6, 0.12)]),
+    "human_paladin": ("mech",),
     "elf_thornling": ("light", 1.3, 0.35, lambda r: [(claws(r, 1500), 0.9, 0), (creak(r, 0.14, [(0, 140), (1, 260)], 900 * vary(r)), 0.3, 0.02)]),
-    "elf_sylvan_stalker": ("light", 1.5, 0.7, lambda r: [(whoosh(r, 0.26, 2600, 7200, 0.35, 0.4), 0.6, 0.05), (struck(r, 0.5, 1318 * vary(r, 0.02), BAR, 0.11, 0.35), 0.2, 0.05), (struck(r, 0.4, 1760, CRYSTAL, 0.08, 0.35), 0.1, 0.09)]),
+    "elf_sylvan_stalker": ("light",),
     "elf_briar_guardian": ("light", 0.75, 0.9, lambda r: [(creak(r, 0.26, [(0, 40), (0.6, 120), (1, 50)], 260 * vary(r)), 0.5, 0), (rattle(r, 0.16, 8, 900, 2400, WOOD, 0.012), 0.35, 0.03)]),
     "elf_rootbound": ("heavy", 0.9, 0.8, lambda r: [(creak(r, 0.4, [(0, 24), (0.5, 70), (1, 30)], 140 * vary(r), tau=0.04), 0.7, 0), (moving_noise(r, count(0.3), [(0, 1300), (1, 500)], 0.9, 0.5) * swell(count(0.3), 0.3, 0.2, 0.5), 0.5, 0.02)]),
     "elf_ironbark": ("heavy", 1.1, 0.8, lambda r: [(struck(r, 0.25, 210 * vary(r), WOOD, 0.05, 0.8), 0.7, 0.05), (struck(r, 0.25, 170 * vary(r), WOOD, 0.05, 0.8), 0.6, 0.12), (whoosh(r, 0.4, 2200, 4800, 0.35), 0.2, 0)]),
@@ -121,8 +147,8 @@ FIGHTERS = {
     "dwarf_bulwark": ("heavy", 0.8, 0.9, lambda r: [(struck(r, 0.3, 150 * vary(r), STONE, 0.06, 0.7), 0.7, 0.09), (struck(r, 0.4, 330 * vary(r), BAR, 0.09, 0.5), 0.25, 0.1), (rattle(r, 0.12, 4, 500, 900, PLATE), 0.2, 0)]),
     "dwarf_runewarden": ("heavy", 1.3, 0.8, lambda r: [(rune(r, 0.5, 147 * vary(r, 0.02)), 0.6, 0), (struck(r, 0.7, 587, BELL, 0.16, 0.45, 0.002), 0.18, 0.08)]),
     "dwarf_iron_golem": ("mech", 0.9, 0.9, lambda r: [(moving_noise(r, count(0.6), [(0, 260), (0.3, 520), (1, 200)], 0.9, 0.8) * swell(count(0.6), 0.25, 0.2, 0.55), 0.7, 0), (struck(r, 0.7, 98 * vary(r), PLATE, 0.18, 0.6), 0.45, 0.1), (rune(r, 0.6, 65), 0.45, 0)]),
-    "orc_gretchin_raider": ("light", 1.8, 0.7, lambda r: [(struck(r, 0.15, 1350 * vary(r, 0.1), BAR, 0.03, 0.6, 0.05), 0.2, 0.04), (grunt(r, 215, 1.2, 0.6, 0.3), 0.45, 0)]),
-    "orc_gorefang": ("light", 0.8, 0.9, lambda r: [(struck(r, 0.3, 940 * vary(r), PLATE, 0.07, 0.88, 0.09), 0.5, 0.03), (rattle(r, 0.12, 6, 2200, 4200, PLATE, 0.012), 0.35, 0), (grunt(r, 98, 0.78, 0.95), 0.5, 0)]),
+    "orc_gretchin_raider": ("light",),
+    "orc_gorefang": ("light",),
     "orc_warbrute": ("light", 0.5, 1.0, lambda r: [(rattle(r, 0.2, 9, 1100, 2100, BAR, 0.015), 0.3, 0), (grunt(r, 76, 0.68, 0.95, 0.3, 1), 0.55, 0), (thump(0.35, 125, 48, 0.09), 0.6, 0.07)]),
     "orc_crusher": ("heavy", 0.8, 0.8, lambda r: [(engine(r, 0.4, [(0, 24), (0.6, 60), (1, 30)], 85) * swell(count(0.4), 0.2, 0.4, 0.4), 0.55, 0), (steam(r, 0.3, 2200), 0.35, 0.09), (struck(r, 0.4, 210 * vary(r), PLATE, 0.06, 0.88, 0.07), 0.45, 0.1)]),
     "orc_stomper": ("mech", 0.9, 0.6, lambda r: [(engine(r, 0.6, [(0, 40), (1, 16)], 65), 0.5, 0), (struck(r, 0.7, 92 * vary(r), PLATE, 0.13, 0.85, 0.06), 0.6, 0.12), (thump(0.9, 95, 32, 0.22), 0.9, 0.12), (steam(r, 0.4, 1800), 0.25, 0.14)]),
@@ -133,7 +159,22 @@ FIGHTERS = {
 }
 
 
+## Blades of light: (seconds, pitch of the hum). Steel blades: how high they whistle.
+GLOWS = {"human_vanguard": (0.42, 128), "human_paladin": (0.75, 78)}
+STEEL = {"elf_sylvan_stalker": 1.12, "orc_gretchin_raider": 1.0, "orc_gorefang": 0.74}
+
+
 def fight(name, move, r):
+    if name in GLOWS:
+        seconds, hz = GLOWS[name]
+        out = glow_swing(r, LANDS[FIGHTERS[name][0]], seconds, hz * vary(r, 0.05), move)
+        if name == "human_paladin":
+            out = room(r, mix((out, 1.0), (motor(r, 0.45, (0, 90), (0.5, 230), (1, 110)), 0.2)), 0.5, 0.14, 3600)
+        return out
+    if name in STEEL:
+        out = steel_swing(r, LANDS["light"], STEEL[name] * vary(r, 0.06), move)
+        voice = {"orc_gretchin_raider": (215, 1.2, 0.6, 0.3), "orc_gorefang": (98, 0.78, 0.95)}.get(name)
+        return mix((out, 1.0), (grunt(r, *voice), 0.35)) if voice else out
     size, pitch, level, extra = FIGHTERS[name]
     out = mix((swing(r, move, size, pitch), level), *extra(r))
     return room(r, out, 0.5, 0.14, 2600) if size == "mech" else out
@@ -217,15 +258,6 @@ def human_atlas(r, take):
         return mix((blast(r, 0.8, 54 * k, 4200, 0.34, 1.1, 2.8), 1.0), (bolt, 0.7))
     return room(r, mix(*[(shot(vary(r, 0.03) * (1 + 0.07 * i)), 1.0 - 0.1 * i, t) for i, t in enumerate(rounds("human_atlas"))],
                        (struck(r, 0.5, 135, PLATE, 0.12), 0.3, 0.02), (motor(r, 0.4, (0, 260), (1, 110)), 0.14, 0.45)), 1.1, 0.25, 3000)
-
-
-@sound
-def human_paladin_wave(r, take):
-    """The crescent of light that leaves the great blade."""
-    n = count(0.6)
-    k = vary(r)
-    arc = fm(n, curve(n, (0, 260 * k), (0.2, 640 * k), (1, 220 * k), log=True), 1.01, 3.0) * swell(n, 0.12, 0.2, 0.68)
-    return room(r, mix((arc, 0.8), (whoosh(r, 0.55, 800, 4600, 0.25, 0.8), 0.7), (thump(0.4, 150, 55, 0.1), 0.6)), 0.9, 0.28, 5000)
 
 
 @sound
@@ -335,15 +367,6 @@ def dwarf_behemoth(r, take):
     k = vary(r, 0.04)
     booms = [(powder(r, 1.1, (42 + 5 * i) * k, 3000, 0.5), 1.0 - 0.12 * i, t) for i, t in enumerate(rounds("dwarf_behemoth"))]
     return room(r, mix(*booms, (struck(r, 1.0, 88 * k, PLATE, 0.28, 0.65), 0.5, 0.02), (steam(r, 0.5, 4200), 0.2, 0.5)), 1.4, 0.3, 2200)
-
-
-@sound
-def dwarf_iron_golem_quake(r, take):
-    """The fists meet the ground and the blow runs off through the rock."""
-    k = vary(r)
-    cracks = [(struck(r, 0.15, r.uniform(180, 520), STONE, 0.03, 0.75), 0.5, 0.04 + i * 0.045) for i in range(7)]
-    rumble = moving_noise(r, count(0.8), [(0, 110), (0.5, 190), (1, 90)], 0.8, 0.8) * swell(count(0.8), 0.1, 0.4, 0.5)
-    return room(r, mix((thump(0.8, 110 * k, 32, 0.2), 1.0), (unit(rumble), 0.8), *cracks, (struck(r, 0.6, 104 * k, PLATE, 0.12, 0.6), 0.35)), 0.7, 0.2, 2200)
 
 
 @sound
