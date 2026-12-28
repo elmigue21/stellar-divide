@@ -17,6 +17,8 @@ Everything that moves in Stellar Divide follows the 12 principles of animation: 
 | Solid drawing | Weight sits over the planted foot. Planted feet don't slide, and nothing sinks into the ground. |
 | Appeal | Each race and class moves in character. |
 
+Every unit attacks in its own way, to suit its weapon: what leaves it, how that flies, what it does where it lands, and how the body moves. `data/weapons.json` describes them. No two may look the same.
+
 Attacks must still match the rules of the match: the blow shows when the damage is dealt, and motion never delays a player's order.
 
 ## Checking

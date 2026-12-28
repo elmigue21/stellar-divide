@@ -47,6 +47,7 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 | `"$GODOT" --headless --path . -s tests/net_check.gd` | Real matches between separate processes; needs port 7777 free, or add `-- host <port>` |
 | `"$GODOT" --path . res://tests/ui_check.tscn -- <folder> [race]` | A whole match through the real window, with screenshots; `elf`, `dwarf` or `orc` tries that race, `menus` joining and computers, `dummy` the attack dummy and a crowd |
 | `"$GODOT" --path . -s tests/motion_sheet.gd -- <picture.png> <unit> ...` | Draws a unit walking, attacking, stopping and dying, frame by frame |
+| `"$GODOT" --path . -s tests/weapon_sheet.gd -- <picture.png> <unit> ...` | Draws units attacking, moment by moment |
 | `sh tests/matches.sh` | Computers play every pairing of races until one wins |
 | `python tools/ui_art.py` | Repaints the interface art and ground textures (needs numpy and Pillow) |
 | `python tools/console_art.py [race]` | Repaints the console at the bottom of the HUD (needs numpy, scipy and Pillow) |
@@ -58,4 +59,5 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 - `src/sim/`: the rules, with no drawing or networking; runs only on the host
 - `src/net/`: connection, and what each player is told
 - `src/ui/`: everything on screen
+- `data/weapons.json`: how each unit attacks, drawn by `src/ui/shots.gd`
 - `docs/animation-standard.md`: the rules every animation follows
