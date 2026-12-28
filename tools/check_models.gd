@@ -149,6 +149,8 @@ func _team_share(tris: Array) -> float:
 					if u < 0.0 or v < 0.0 or u + v > 1.0:
 						continue
 					var d := u * z.x + v * z.y + (1.0 - u - v) * z.z
+					if area > 0.0:
+						d -= 0.001  # where two faces touch, the one facing the camera is drawn
 					if d > depth[y * GRID + x]:
 						depth[y * GRID + x] = d
 						hit[y * GRID + x] = 1 + int(t[3]) + (4 if area > 0.0 else 0)
