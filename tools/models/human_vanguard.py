@@ -217,7 +217,7 @@ def human_vanguard(m):
 
     # Energy sword: a steel spine throwing an edge of light
     hand, up = T(0.215, 0.800, 0.405), T(0.66, 0.73, 0.10) / length(T(0.66, 0.73, 0.10))
-    wide = torch.linalg.cross(up, T(-0.7, 0.7, 0))
+    wide = torch.linalg.cross(up, T(0, 0, 1))  # flat faces to the sides, so that it cuts forwards
     wide = wide / length(wide)
     axes = torch.stack([wide, up, torch.linalg.cross(wide, up)], 1)
     blade = lambda p: (p - hand) @ axes
