@@ -352,11 +352,19 @@ def limit(x, ceiling=0.89):
     return x * (gain if x.ndim == 1 else gain[:, None])
 
 
-def finish(x, target, fade=0.012):
+def uneven(x, take, much):
+    """Sets one take apart from the others: a little higher or lower, and duller or brighter."""
+    speed = 1 + much * (-1, 0.15, 1.1, -0.45)[take]
+    shine = (0.9, -0.45, 0.25, -0.25)[take]
+    x = np.interp(np.arange(0, len(x) - 1, speed), np.arange(len(x)), x)
+    return x + shine * high(x, 600)
+
+
+def finish(x, target, fade=0.02):
     """Trims silence, removes rumble below hearing, fades the edges and sets the loudness."""
     x = signal.sosfiltfilt(signal.butter(2, 32, "high", fs=SR, output="sos"), x, axis=0)
     top = np.abs(x) if x.ndim == 1 else np.abs(x).max(axis=1)
-    heard = np.flatnonzero(top > top.max() * 0.0016)
+    heard = np.flatnonzero(top > top.max() * 0.004)
     x = x[max(heard[0] - 8, 0):heard[-1] + 1]
     edge = np.ones(len(x))
     k, m = min(40, len(x) // 4), min(count(fade), len(x) // 3)

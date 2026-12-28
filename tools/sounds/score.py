@@ -3,7 +3,6 @@ notes and echoes that run past the end carry on at the beginning."""
 from book import sound
 from synth import *
 from voices import rune, speak
-from weapons import blast
 
 NAMES = {"C": 0, "C#": 1, "D": 2, "Eb": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9, "Bb": 10, "B": 11}
 CHORDS = {"Dm": "D F A", "Bb": "Bb D F", "F": "F A C", "C": "C E G", "Gm": "G Bb D", "A": "A C# E", "Am": "A C E", "D": "D F# A"}

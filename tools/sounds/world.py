@@ -2,7 +2,7 @@
 from book import sound
 from synth import *
 from voices import rune, speak
-from weapons import blast, plasma, vary
+from weapons import vary
 
 
 # --- Minerals ---
@@ -270,7 +270,7 @@ def ui_start(r, take):
     n = count(1.3)
     lift = moving_noise(r, n, [(0, 300), (0.7, 3200), (1, 1500)], 0.9, 0.4) * swell(n, 0.65, 0.05, 0.3)
     hit = [(struck(r, 1.6, f, BELL, 0.45, 0.55, 0.002), 0.4, 0.85) for f in (146.8, 220, 293.7)]
-    return room(r, mix((lift, 0.6), *hit, (thump(1.0, 110, 36, 0.28), 1.0, 0.85)), 1.6, 0.32, 5000)
+    return room(r, mix((lift, 0.6), (thump(0.3, 130, 60, 0.07), 0.35), *hit, (thump(1.0, 110, 36, 0.28), 1.0, 0.85)), 1.6, 0.32, 5000)
 
 
 @sound
@@ -290,7 +290,7 @@ def ui_rally(r, take):
 
 @sound
 def building_select(r, take):
-    return mix((struck(r, 0.3, 220, STONE, 0.06), 0.7), (thump(0.18, 130, 65, 0.045), 0.6), (glass(r, 1174.7, 0.3, 0.05), 0.2, 0.02))
+    return mix((struck(r, 0.3, 220 * vary(r, 0.15), STONE, 0.06), 0.7), (thump(0.18, 130, 65, 0.045), 0.6), (glass(r, 1174.7, 0.3, 0.05), 0.2, 0.02))
 
 
 @sound

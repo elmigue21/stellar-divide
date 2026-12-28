@@ -52,7 +52,9 @@ def save(path, x):
 def make(job):
     name, take, entry, target = job
     x = book.MAKERS[name](book.dice(name, take), take)
-    x = joined(x, target) if entry["kind"] in LOOPS else synth.finish(x, target, 0.3 if entry["kind"] == "sting" else 0.012)
+    x = joined(x, target) if entry["kind"] in LOOPS else synth.finish(x, target, 0.3 if entry["kind"] == "sting" else 0.02)
+    if entry["kind"] == "sting":
+        x = np.pad(x, ((synth.count(0.01),) * 2, (0, 0)))  # Packing it as OGG smears the edges a little.
     save(path_of(name, entry, take), x)
     return name, take, len(x) / synth.SR
 

@@ -1,5 +1,5 @@
 """What blows land on, footsteps, and things dying or falling down."""
-from book import family, sound
+from book import MAKERS, family, sound
 from synth import *
 from voices import rune, speak
 from weapons import lightning, plasma, vary
@@ -38,37 +38,122 @@ def bullet(r, stuff):
     return mix(*layers)
 
 
-def burst(r, stuff):
-    """Shells, bombs and rockets going off on something."""
-    bits = {"metal": PLATE, "wood": WOOD, "flesh": STONE}[stuff]
-    debris = [(struck(r, 0.15, r.uniform(500, 1800), bits, 0.02, 0.8, 0.05), 0.2, r.uniform(0.08, 0.45)) for _ in range(7)]
-    return room(r, mix((blast(r, 0.8, 58 * vary(r), 3000, 0.32, 0.8, 3.2), 1.0), (surface(r, stuff, 1.0), 0.4, 0.004), *debris), 0.7, 0.2, 2600)
+def pellets(r, stuff):
+    """A handful of shot arriving nearly together."""
+    return mix(*[(bullet(r, stuff), r.uniform(0.4, 0.9), r.uniform(0, 0.05)) for _ in range(5)])
 
 
-def spore(r, stuff):
-    """Spores, sap and acid: soft, wet, then fizzing."""
-    fizz = high(noise(r, count(0.35)), 3500) * decay(count(0.35), 0.09, 0.02) * np.abs(unit(low(r.standard_normal(count(0.35)), 120)))
-    return mix((squelch(r, 0.22, 640 * vary(r)), 1.0), (unit(fizz), 0.3, 0.03), (surface(r, stuff, 0.1), 0.35))
+def ball(r, stuff):
+    """A fat lead ball."""
+    return mix((thump(0.2, 230, 80, 0.045), 0.7), (surface(r, stuff, 0.5), 1.0, 0.002), (tick(r, 3000, 0.02), 0.7),
+               (moving_noise(r, count(0.18), [(0, 2200), (1, 700)], 0.9) * decay(count(0.18), 0.04), 0.4, 0.01))
 
 
-for _how, _maker in {"sharp": sharp, "blunt": blunt, "bullet": bullet, "burst": burst, "spore": spore}.items():
+def thorn(r, stuff):
+    """A spike that goes in and stays, humming."""
+    n = count(0.25)
+    hum = np.sin(math.tau * 190 * vary(r, 0.15) * times(n)) * (0.5 + 0.5 * np.sin(math.tau * 34 * times(n))) * decay(n, 0.06)
+    return mix((struck(r, 0.15, 520 * vary(r, 0.15), WOOD, 0.025, 0.7), 0.9), (surface(r, stuff, 0.15), 0.6, 0.002), (hum, 0.3, 0.005))
+
+
+for _how, _maker in {"sharp": sharp, "blunt": blunt, "bullet": bullet, "pellets": pellets, "ball": ball, "thorn": thorn}.items():
     for _stuff in ("metal", "flesh", "wood"):
         family(f"hit_{_how}_{_stuff}", lambda r, take, m=_maker, s=_stuff: m(r, s))
 
 
 @sound
-def hit_fire(r, take):
+def hit_vine(r, take):
+    """The lash of a living root."""
+    leaves = high(noise(r, count(0.3)), 2600) * np.abs(unit(low(r.standard_normal(count(0.3)), 60))) * decay(count(0.3), 0.08)
+    return mix((tick(r, 2800, 0.03), 1.0), (squelch(r, 0.2, 900 * vary(r, 0.15)), 0.6, 0.004), (thump(0.15, 230, 95, 0.035), 0.7), (unit(leaves), 0.3, 0.02))
+
+
+@sound
+def hit_flames(r, take):
+    """Something catching fire, for as long as the jet is on it."""
+    n = count(1.0)
+    lick = moving_noise(r, n, [(0, 1300 * vary(r, 0.2)), (0.6, 800), (1, 380)], 1.0, 0.5) * (0.45 + 0.55 * np.abs(unit(low(r.standard_normal(n), 24))))
+    crackle = [(tick(r, r.uniform(1500, 5000), 0.012), r.uniform(0.3, 1), r.uniform(0.05, 0.9)) for _ in range(26)]
+    return mix((unit(lick) * swell(n, 0.15, 0.45, 0.4), 1.0), (mix(*crackle), 0.6))
+
+
+# --- Shots that go off where they land ---
+
+@sound
+def burst_fire(r, take):
+    debris = [(struck(r, 0.15, r.uniform(500, 1800), STONE, 0.02, 0.8, 0.05), 0.2, r.uniform(0.08, 0.45)) for _ in range(7)]
+    return room(r, mix((blast(r, 0.8, 58 * vary(r, 0.12), 3000, 0.32, 0.8, 3.2), 1.0), (moving_noise(r, count(0.6), [(0, 1200), (1, 300)], 1.1) * decay(count(0.6), 0.16, 0.02), 0.4), *debris), 0.7, 0.2, 2600)
+
+
+@sound
+def burst_spore(r, take):
+    """Wet, then a hiss of poison."""
+    n = count(0.6)
+    fizz = high(noise(r, n), 3500) * swell(n, 0.12, 0.2, 0.68) * (0.5 + 0.5 * np.abs(unit(low(r.standard_normal(n), 100))))
+    return room(r, mix((squelch(r, 0.3, 560 * vary(r, 0.15)), 1.0), (thump(0.2, 190, 80, 0.05), 0.7), (unit(fizz), 0.28, 0.03), (bubbles(r, 0.5, 9, 300, 1300), 0.4, 0.05)), 0.4, 0.15)
+
+
+@sound
+def burst_petal(r, take):
+    """A blossom opening all at once."""
+    base = (587.3, 659.3, 740)[take]
+    notes = [(struck(r, 0.8, base * k, CRYSTAL, 0.16, 0.35, 0.002), 0.25, i * 0.02) for i, k in enumerate((1, 1.5, 2))]
+    return room(r, mix((whoosh(r, 0.5, 1400, 4600, 0.12), 0.9), (thump(0.3, 190, 75, 0.07), 0.8), *notes), 0.9, 0.3, 6500)
+
+
+@sound
+def burst_plasma(r, take):
+    n = count(0.6)
+    k = vary(r, 0.1)
+    melt = fm(n, curve(n, (0, 1500 * k), (0.15, 420 * k), (1, 130 * k), log=True), 1.41, curve(n, (0, 6), (1, 0.6))) * decay(n, 0.12)
+    return room(r, mix((melt, 0.8), (blast(r, 0.6, 72 * k, 5200, 0.2, 0.7, 2.4), 0.9), (lightning(r, 0.4), 0.35, 0.03)), 0.8, 0.24, 4500)
+
+
+@sound
+def burst_rock(r, take):
+    """The ground breaks and comes down again as gravel."""
+    gravel = [(struck(r, 0.1, r.uniform(260, 1300), STONE, 0.018, 0.8, 0.06), r.uniform(0.15, 0.5), 0.05 + 0.55 * r.uniform()) for _ in range(16)]
+    return room(r, mix((thump(0.6, 120 * vary(r), 38, 0.14), 1.0), (struck(r, 0.3, 135 * vary(r), STONE, 0.06, 0.8), 0.9), (moving_noise(r, count(0.4), [(0, 1500), (1, 350)], 1.0, 0.4) * decay(count(0.4), 0.08), 0.8), *gravel), 0.5, 0.18, 2400)
+
+
+@sound
+def burst_flak(r, take):
+    """A small dry burst in the air."""
+    return room(r, mix((blast(r, 0.35, 110 * vary(r, 0.12), 4800, 0.1, 1.3, 3.0), 1.0), (high(noise(r, count(0.3)), 3000) * decay(count(0.3), 0.06), 0.25, 0.01)), 1.0, 0.32, 4000)
+
+
+@sound
+def burst_bolt(r, take):
+    return room(r, mix((lightning(r, 0.35), 1.0), (tick(r, 4500, 0.02), 0.9), (thump(0.3, 200, 60, 0.07), 0.8)), 0.6, 0.2, 5000)
+
+
+@sound
+def burst_beam(r, take):
+    """Armour glowing and spitting where the beam went in."""
     n = count(0.4)
-    return unit(moving_noise(r, n, [(0, 1800), (1, 500)], 1.1, 0.5) * (0.5 + 0.5 * unit(low(r.standard_normal(n), 50)))) * decay(n, 0.11, 0.01)
+    sizzle = high(noise(r, n), 2800) * np.abs(unit(low(r.standard_normal(n), 85))) * decay(n, 0.1)
+    return mix((fm(n, curve(n, (0, 2300 * vary(r, 0.1)), (1, 700), log=True), 1.5, 2.0) * decay(n, 0.05), 0.7), (unit(sizzle), 0.8), (thump(0.15, 260, 110, 0.035), 0.5))
+
+
+@sound
+def burst_rail(r, take):
+    """A slug that goes in one side and out of the other."""
+    return room(r, mix((tick(r, 5200, 0.02), 1.0), (struck(r, 0.6, 470 * vary(r, 0.1), PLATE, 0.11, 0.75), 0.8), (thump(0.3, 230, 60, 0.06), 0.9), (rune(r, 0.4, 392), 0.2)), 0.7, 0.24, 4500)
+
+
+@sound
+def burst_wave(r, take):
+    return room(r, mix((plasma(r, 0.4, 190 * vary(r, 0.12)), 0.8), (sharp(r, "metal"), 0.7), (whoosh(r, 0.35, 3200, 900, 0.1), 0.5), (thump(0.3, 160, 55, 0.07), 0.7)), 0.7, 0.22, 4500)
 
 
 @sound
 def hit_shield(r, take):
     """A blow caught by an energy shield."""
     n = count(0.4)
-    f = curve(n, (0, 1250 * vary(r)), (0.3, 640), (1, 480), log=True)
-    glow = fm(n, f, 1.41, curve(n, (0, 4), (1, 0.3))) * decay(n, 0.09, 0.001)
-    return mix((glow, 0.8), (struck(r, 0.4, 990, CRYSTAL, 0.09, 0.5), 0.35), (thump(0.2, 260, 110, 0.05), 0.5))
+    k = vary(r, 0.22)
+    f = curve(n, (0, 1250 * k), (0.3, 640 * k), (1, 480 * k), log=True)
+    glow = fm(n, f, r.uniform(1.36, 1.5), curve(n, (0, r.uniform(2.5, 5.5)), (1, 0.3))) * decay(n, 0.09 * vary(r, 0.3), 0.001)
+    return mix((glow, 0.8), (struck(r, 0.4, 990 * vary(r, 0.15), CRYSTAL, 0.09, 0.5), r.uniform(0.2, 0.5)), (thump(0.2, 260, 110, 0.05), 0.5))
 
 
 @sound
@@ -84,56 +169,60 @@ def hit_dummy(r, take):
 
 @sound
 def human_heavy_step(r, take):
-    return mix((thump(0.25, 120 * vary(r), 52, 0.06), 1.0), (struck(r, 0.15, 340 * vary(r), PLATE, 0.025, 0.7), 0.35),
-               (moving_noise(r, count(0.1), [(0, 1800), (1, 700)], 0.9) * decay(count(0.1), 0.02), 0.3))
+    return mix((thump(0.25, 120 * vary(r, 0.16), 52, 0.06), 1.0), (struck(r, 0.15, 340 * vary(r, 0.16), PLATE, 0.025, 0.7), 0.35 * vary(r, 0.35)),
+               (moving_noise(r, count(0.1), [(0, 1800), (1, 700)], 0.9) * decay(count(0.1), 0.02 * vary(r, 0.35)), 0.3))
 
 
 @sound
 def human_mech_step(r, take):
-    motor = servo(r, 0.3, [(0, 210), (1, 95 * vary(r))], 0.3) * swell(count(0.3), 0.2, 0.3, 0.5)
-    return mix((thump(0.6, 88 * vary(r), 33, 0.15), 1.0, 0.02), (struck(r, 0.5, 118 * vary(r), PLATE, 0.09, 0.7), 0.45, 0.02), (motor, 0.2),
-               (moving_noise(r, count(0.25), [(0, 1400), (1, 300)], 1.1, 0.5) * decay(count(0.25), 0.05), 0.4, 0.02))
+    motor = servo(r, 0.3, [(0, 210), (1, 95 * vary(r, 0.16))], 0.3) * swell(count(0.3), 0.2, 0.3, 0.5)
+    return mix((thump(0.6, 88 * vary(r, 0.16), 33, 0.15), 1.0, 0.02), (struck(r, 0.5, 118 * vary(r, 0.16), PLATE, 0.09, 0.7), 0.45, 0.02), (motor, 0.2),
+               (moving_noise(r, count(0.25), [(0, 1400), (1, 300)], 1.1, 0.5) * decay(count(0.25), 0.05 * vary(r, 0.35)), 0.4, 0.02))
 
 
 @sound
 def elf_heavy_step(r, take):
-    return mix((thump(0.25, 105 * vary(r), 55, 0.055), 0.9), (struck(r, 0.15, 190 * vary(r), WOOD, 0.035, 0.6), 0.5),
-               (creak(r, 0.16, [(0, 50), (1, 90)], 300), 0.2), (moving_noise(r, count(0.15), [(0, 3800), (1, 2400)], 0.9) * decay(count(0.15), 0.035, 0.01), 0.2))
+    return mix((thump(0.25, 105 * vary(r, 0.16), 55, 0.055), 0.9 * vary(r, 0.35)), (struck(r, 0.15, 190 * vary(r, 0.16), WOOD, 0.035, 0.6), 0.5 * vary(r, 0.35)),
+               (creak(r, 0.16, [(0, 50), (1, 90)], 300), 0.2 * vary(r, 0.35)), (moving_noise(r, count(0.15), [(0, 3800), (1, 2400)], 0.9) * decay(count(0.15), 0.035, 0.01), 0.2 * vary(r, 0.35)))
 
 
 @sound
 def elf_mech_step(r, take):
-    return mix((thump(0.6, 78 * vary(r), 34, 0.16), 1.0, 0.02), (struck(r, 0.3, 96 * vary(r), WOOD, 0.07, 0.65), 0.6, 0.02),
-               (creak(r, 0.45, [(0, 15), (0.5, 36), (1, 18)], 110, tau=0.05), 0.35), (whoosh(r, 0.35, 2000, 4000, 0.4), 0.12, 0.05))
+    return mix((thump(0.6, 78 * vary(r, 0.16), 34, 0.16), 1.0, 0.02), (struck(r, 0.3, 96 * vary(r, 0.16), WOOD, 0.07, 0.65), 0.6, 0.02),
+               (creak(r, 0.45, [(0, 15), (0.5, 36), (1, 18)], 110, tau=0.05), 0.35 * vary(r, 0.35)), (whoosh(r, 0.35, 2000, 4000, 0.4), 0.12, 0.05))
 
 
 @sound
 def dwarf_heavy_step(r, take):
-    return mix((thump(0.28, 110 * vary(r), 48, 0.065), 1.0), (struck(r, 0.2, 280 * vary(r), BAR, 0.04, 0.5), 0.35), (struck(r, 0.12, 150, STONE, 0.03), 0.35))
+    return mix((thump(0.28, 110 * vary(r, 0.16), 48, 0.065), 1.0), (struck(r, 0.2, 280 * vary(r, 0.16), BAR, 0.04, 0.5), 0.35 * vary(r, 0.35)), (struck(r, 0.12, 150, STONE, 0.03), 0.35 * vary(r, 0.35)))
 
 
 @sound
 def dwarf_mech_step(r, take):
-    return mix((thump(0.7, 82 * vary(r), 31, 0.17), 1.0, 0.03), (struck(r, 0.6, 86 * vary(r), PLATE, 0.12, 0.65), 0.55, 0.03),
-               (struck(r, 0.1, 700, BAR, 0.025), 0.2), (struck(r, 0.3, 110, STONE, 0.05), 0.5, 0.03),
+    return mix((thump(0.7, 82 * vary(r, 0.16), 31, 0.17), 1.0, 0.03), (struck(r, 0.6, 86 * vary(r, 0.16), PLATE, 0.12, 0.65), 0.55, 0.03),
+               (struck(r, 0.1, 700, BAR, 0.025), 0.2 * vary(r, 0.35)), (struck(r, 0.3, 110, STONE, 0.05), 0.5, 0.03),
                (moving_noise(r, count(0.3), [(0, 3600), (1, 2000)], 0.8) * decay(count(0.3), 0.07, 0.02), 0.12, 0.1))
 
 
 @sound
 def orc_heavy_step(r, take):
-    return mix((thump(0.26, 125 * vary(r, 0.1), 46, 0.06), 1.0), (struck(r, 0.2, 310 * vary(r, 0.12), PLATE, 0.03, 0.88, 0.08), 0.4),
-               (squelch(r, 0.12, 500), 0.2))
+    return mix((thump(0.26, 125 * vary(r, 0.18), 46, 0.06), 1.0), (struck(r, 0.2, 310 * vary(r, 0.2), PLATE, 0.03, 0.88, 0.08), 0.4 * vary(r, 0.35)),
+               (squelch(r, 0.12, 500), 0.2 * vary(r, 0.35)))
 
 
 @sound
 def orc_mech_step(r, take):
-    return mix((thump(0.6, 92 * vary(r), 30, 0.15), 1.0, 0.02), (struck(r, 0.5, 100 * vary(r, 0.1), PLATE, 0.08, 0.88, 0.07), 0.6, 0.02),
-               (engine(r, 0.35, [(0, 18), (0.4, 34), (1, 20)], 70), 0.35), (struck(r, 0.2, 640, PLATE, 0.03, 0.9, 0.08), 0.15, 0.12))
+    return mix((thump(0.6, 92 * vary(r, 0.16), 30, 0.15), 1.0, 0.02), (struck(r, 0.5, 100 * vary(r, 0.18), PLATE, 0.08, 0.88, 0.07), 0.6, 0.02),
+               (engine(r, 0.35, [(0, 18), (0.4, 34), (1, 20)], 70), 0.35 * vary(r, 0.35)), (struck(r, 0.2, 640, PLATE, 0.03, 0.9, 0.08), 0.15, 0.12))
 
 
 @sound
 def alien_heavy_step(r, take):
-    return mix((thump(0.35, 95 * vary(r), 40, 0.09), 1.0), (squelch(r, 0.2, 420), 0.3), (tick(r, 1500, 0.02), 0.35, 0.03), (tick(r, 1900, 0.02), 0.25, 0.055))
+    return mix((thump(0.35, 95 * vary(r, 0.16), 40, 0.09), 1.0), (squelch(r, 0.2, 420), 0.3 * vary(r, 0.35)), (tick(r, 1500, 0.02), 0.35, 0.03), (tick(r, 1900, 0.02), 0.25, 0.055))
+
+
+for _name in [n for n in MAKERS if n.endswith("_step")]:
+    family(_name, lambda r, take, step=MAKERS[_name]: uneven(step(r, take), take, 0.14))
 
 
 # --- Falling in battle ---
@@ -256,7 +345,7 @@ def alien_heavy_death(r, take):
 def collapse(r, stuff, low_hz, dust):
     """A shudder, then everything lands within a second or so, as the picture shows it."""
     ratios = {"metal": PLATE, "wood": WOOD, "stone": STONE}[stuff]
-    shake = moving_noise(r, count(1.9), [(0, 260), (0.5, 420), (1, 120)], 1.1, 1.0) * swell(count(1.9), 0.3, 0.4, 0.3)
+    shake = moving_noise(r, count(1.9), [(0, 260), (0.5, 420), (1, 120)], 1.1, 1.0) * swell(count(1.9), 0.1, 0.6, 0.3)
     parts = [(struck(r, 0.4, low_hz * r.uniform(1.2, 10), ratios, 0.07, 0.8, 0.06), r.uniform(0.15, 0.5), 0.25 + 1.3 * r.uniform() ** 0.6) for _ in range(26)]
     cloud = moving_noise(r, count(1.3), [(0, dust), (1, dust * 0.3)], 1.2, 0.5) * swell(count(1.3), 0.12, 0.2, 0.68)
     return [(unit(shake), 0.8), *parts, (thump(1.2, 78, 27, 0.36), 1.2, 1.15), (blast(r, 1.2, 44, 1500, 0.5, 0.2, 2.5), 0.8, 1.15), (cloud, 0.45, 1.15)]
