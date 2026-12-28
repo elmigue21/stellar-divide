@@ -30,6 +30,7 @@ func pull(worker: EntityView, site: EntityView) -> void:
 	var back := (worker.position - site.position).normalized()
 	var end := worker.position + back * lerpf(0.9, 1.3, tension) + back.cross(Vector3.UP) * 0.35 + Vector3.UP * 0.04
 	var tail: MeshInstance3D = _ropes[worker][1]
+	tail.visible = not worker.has_winch()  # A winch winds it up instead.
 	tail.transform = EntityView.tube_between(hand, end, THICK)
 	tail.set_instance_shader_parameter("sag", 0.18)
 	site.heave(tension)

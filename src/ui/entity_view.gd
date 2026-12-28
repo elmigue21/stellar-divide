@@ -13,6 +13,8 @@ const SPROUT_SECONDS := 0.8
 const HEAVE := 0.09
 ## The end of an arm from its shoulder, as shares of the height.
 const HAND := Vector3(0.1, -0.24, 0.0)
+## Metres an elven worker's beam reaches past its own edge.
+const BEAM := 0.9
 
 var height := 1.0
 var radius := 0.5
@@ -24,6 +26,7 @@ var _heave := 0.0
 ## The roots that raise an elven building.
 var _feeders: Array[MeshInstance3D] = []
 static var _tube: CylinderMesh
+static var _light: StandardMaterial3D
 var _pod: Node3D
 var _turret: Node3D
 ## Moves units that have a model. Everything else only turns and rocks.
@@ -53,6 +56,14 @@ var _ring_color := Color.WHITE
 var _blink_left := 0.0
 ## The crystal a worker carries.
 var _load: Node3D
+var _winch: Node3D
+## What an elven worker drinks crystals through: where it starts, and the light itself.
+var _siphon: Node3D
+var _beam: MeshInstance3D
+
+
+func _init() -> void:
+	add_child(_body)
 
 
 static func color_of(side: int) -> Color:
@@ -63,7 +74,6 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 	var view := EntityView.new()
 	var paint := material(color_of(side))
 	var gray := material(Color(0.45, 0.47, 0.5))
-	view.add_child(view._body)
 	var def := defs.unit(def_id)
 	if def.is_empty():
 		def = defs.building(def_id)
@@ -158,14 +168,16 @@ static func _ring_paint(color: Color) -> Material:
 func set_carrying(carrying: bool) -> void:
 	if carrying and _load == null:
 		_load = Node3D.new()
-		_body.add_child(_load)
+		var bed: Node3D = _body.find_child("Bed", true, false)
+		(bed if bed != null else _body).add_child(_load)
 		var glow := material(Color(0.45, 0.9, 1.0))
 		glow.emission_enabled = true
 		glow.emission = Color(0.2, 0.7, 1.0)
 		for i in 3:
 			var shard := _part(_cylinder(0.0, 0.13, 0.5 - i * 0.08), glow, Vector3(-0.12 * i, 0, 0.16 * (i - 1)), false, _load)
 			shard.rotation.x = 0.35 * (i - 1)
-		_load.position = Vector3(-radius * 0.9, height * 0.75, 0)
+		if bed == null:
+			_load.position = Vector3(-radius * 0.9, height * 0.75, 0)
 	if _load != null:
 		_load.visible = carrying
 
@@ -200,13 +212,21 @@ func knot(from: Vector3) -> Vector3:
 	return position + Vector3(side_on.x, maxf(0.1, _body.position.y + height * 0.8), side_on.z)
 
 
-## Where its right hand is.
+## Whether it hauls with a drum instead of its hands.
+func has_winch() -> bool:
+	return _winch != null
+
+
+## Where its right hand is, or the drum its rope winds onto.
 func hand() -> Vector3:
+	if _winch != null:
+		return _spot_on(_winch, Vector3.ZERO)
 	var arm: Node3D = _body.find_child("ArmR", true, false)
-	if arm == null:
-		return chest()
-	var spot := HAND * height
-	var part: Node3D = arm
+	return chest() if arm == null else _spot_on(arm, HAND * height)
+
+
+## Where a spot on one of its parts is in the world.
+func _spot_on(part: Node3D, spot: Vector3) -> Vector3:
 	while part != null and part != self:
 		spot = part.transform * spot
 		part = part.get_parent() as Node3D
@@ -246,12 +266,37 @@ func animate(delta: float, facing: float, working := false) -> void:
 		if not motion.dead:
 			_body.rotation.y = -_heading
 		motion.update(delta, _speed, wrapf(_heading - before, -PI, PI) / maxf(delta, 0.001), working, _heading - _aim)
+		if _siphon != null:
+			_drink()
 	else:
 		_heading = lerp_angle(_heading, facing, 1.0 - exp(-delta * 12.0))
 		_stand(delta)
 	if _blink_left > 0.0:
 		_blink_left -= delta
 		_show_ring()
+
+
+func beam_shows() -> bool:
+	return _beam != null and _beam.visible
+
+
+## Stretches its beam from its nose to the foot of whatever is in front of it.
+func _drink() -> void:
+	var strength := (motion as MachineMotion).draught()
+	if _beam == null:
+		_beam = _extra(tube(), _beam_paint(), Vector3.ZERO)
+	_beam.visible = strength > 0.03
+	if _beam.visible:
+		var from := transform.affine_inverse() * _spot_on(_siphon, Vector3.ZERO)
+		var to := Vector3(radius + BEAM, 0.3, 0).rotated(Vector3.UP, -_heading)
+		_beam.transform = tube_between(from, from.lerp(to, minf(1.0, strength * 1.5)), 0.045 * strength)
+
+
+static func _beam_paint() -> Material:
+	if _light == null:
+		_light = material(Color(0.35, 1.0, 0.5, 0.75), true)
+		_light.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	return _light
 
 
 ## Things without legs: turrets turn and kick back, and anything struck rocks and settles.
@@ -312,12 +357,7 @@ func muzzle(turn := 0) -> Vector3:
 	if _muzzles.is_empty():
 		return position + Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, -_heading)
 	var end := _muzzles[turn % _muzzles.size()]
-	var spot: Vector3 = end[1]
-	var part: Node3D = end[0]
-	while part != null and part != self:
-		spot = part.transform * spot
-		part = part.get_parent() as Node3D
-	return transform * spot
+	return _spot_on(end[0], end[1])
 
 
 ## The middle of it, where shots should go.
@@ -597,6 +637,12 @@ func _use_model(def_id: StringName, side: int, def: Dictionary) -> bool:
 	var model := _load_model(def_id, side)
 	if model == null:
 		return false
+	wear(model, def)
+	return true
+
+
+## Puts a model on and finds the parts that move.
+func wear(model: Node3D, def: Dictionary) -> void:
 	_body.add_child(model)
 	height = 0.5
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -610,8 +656,10 @@ func _use_model(def_id: StringName, side: int, def: Dictionary) -> bool:
 	if _turret != null:
 		_turret_rest = _turret.position
 	if def.has("class"):
-		motion = UnitMotion.new(model, def, height, get_instance_id(), weapon)
-	return true
+		var kind: GDScript = MachineMotion if MachineMotion.suits(model) else UnitMotion
+		motion = kind.new(model, def, height, get_instance_id(), weapon)
+	_winch = model.find_child("Winch", true, false)
+	_siphon = model.find_child("Siphon", true, false)
 
 
 ## A model in its side's colour, or null if there is none yet.

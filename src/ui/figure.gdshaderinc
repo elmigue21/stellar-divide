@@ -10,7 +10,7 @@ uniform float metallic = 0.0;
 uniform float roughness = 1.0;
 uniform float bump = 0.0;
 uniform float cutoff = 0.0;
-// Body: twist, lean, tilt, 1. Leg: knee, ankle, 0, 2.
+// Body: twist, lean, tilt, 1. Leg: knee, ankle, 0, 2. Belt of a track: metres rolled, 0, 0, -1.
 instance uniform vec4 bend = vec4(0.0);
 // Body: waist, shoulder, girth, and how high the part's own zero is. Leg: length.
 instance uniform vec4 build = vec4(1.0);
@@ -49,6 +49,8 @@ void vertex() {
 		VERTEX = torso * (VERTEX - waist) + waist;
 		NORMAL = torso * NORMAL;
 		TANGENT = torso * TANGENT;
+	} else if (bend.w < -0.5) {
+		UV.y += bend.x;
 	}
 }
 

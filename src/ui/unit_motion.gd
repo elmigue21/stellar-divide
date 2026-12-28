@@ -78,6 +78,8 @@ var _act := -1.0
 var _let_go := false
 var _loosed := false
 var _attack: Array = CHOP
+## How it swings the tool it digs and builds with.
+var _labour: Array = CHOP
 var _moves: Array = ["chop", "slash", "thrust"]
 ## How it shoots, from AIMS, or empty for blades and fists.
 var _aiming: Array = []
@@ -363,7 +365,7 @@ func _action(delta: float, working: bool) -> Array[float]:
 			_work = fmod(_work + delta / HAUL_SECONDS, 1.0)
 			return _haul()
 		_work = fmod(_work + delta / 1.05, 1.0)
-		return _blend(CHOP, _work * 1.05, Vector3(0.48, 0.1, 0.47))
+		return _blend(_labour, _work * 1.05, Vector3(0.48, 0.1, 0.47))
 	_work = 0.0
 	var spans := timing()
 	# In a fight the next blow is due soon, so the wind-up starts ahead of it.
