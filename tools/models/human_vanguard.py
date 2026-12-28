@@ -25,6 +25,8 @@ def at(x, y, z, rx=0, ry=0, rz=0):
 class Suit:
     """Adds armour blocks to a model, each with its own panel lines and wear."""
 
+    uneven = False  # irregular panel lines
+
     def __init__(self, m):
         self.m = m
         self.count = 0
@@ -41,7 +43,7 @@ class Suit:
             return q
 
         def seams(q):
-            return panels(q * T(1, 1, 1) if not fold else torch.stack([q[:, 0], q[:, 1], q[:, 2].abs()], 1), half, size, seed)
+            return panels(q * T(1, 1, 1) if not fold else torch.stack([q[:, 0], q[:, 1], q[:, 2].abs()], 1), half, size, seed, self.uneven)
 
         def shape(p):
             d = block(local(p), half, cut, taper, shear)
