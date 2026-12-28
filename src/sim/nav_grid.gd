@@ -47,6 +47,15 @@ func is_walkable(pos: Vector2) -> bool:
 	return _astar.is_in_boundsv(cell) and not _astar.is_point_solid(cell)
 
 
+## Whether a straight walk between two points stays on open cells.
+func line_clear(from: Vector2, to: Vector2) -> bool:
+	var steps := ceili(from.distance_to(to) / 0.4)
+	for i in range(1, steps + 1):
+		if not is_walkable(from.lerp(to, float(i) / steps)):
+			return false
+	return true
+
+
 ## `pos` itself if it is walkable, else the centre of the closest cell that is.
 func nearest_free(pos: Vector2) -> Vector2:
 	if is_walkable(pos):

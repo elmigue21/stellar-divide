@@ -1,0 +1,132 @@
+class_name Movement
+extends RefCounted
+## Walks units along paths and keeps them from standing on each other.
+
+const PATHS_PER_STEP := 8
+const SHARE_DISTANCE := 12.0
+const SPACING := 1.1
+const STUCK_CHECK_STEPS := 20
+
+
+static func step(sim: Sim) -> void:
+	var budget := PATHS_PER_STEP
+	for e in sim.units:
+		if e.needs_path and budget > 0:
+			budget -= 1
+			e.needs_path = false
+			set_path(e, sim.nav.path(e.pos, e.path[-1]))
+		if not e.path.is_empty() and not e.needs_path:
+			_walk(sim, e)
+	for e in sim.units:
+		_separate(sim, e)
+
+
+## Sends one unit somewhere. The path is worked out within the next few steps.
+static func send(e: Entity, goal: Vector2) -> void:
+	e.path = PackedVector2Array([goal])
+	e.path_index = 0
+	e.needs_path = true
+	e.repaths = 0
+	e.check_pos = e.pos
+
+
+## Sends a group, spread out around the goal. Units close together share a path.
+static func send_group(sim: Sim, group: Array[Entity], goal: Vector2) -> void:
+	if group.size() == 1:
+		send(group[0], goal)
+		return
+	var middle := Vector2.ZERO
+	var widest := 0.0
+	for e in group:
+		middle += e.pos / group.size()
+		widest = maxf(widest, e.radius)
+	var leader := group[0]
+	for e in group:
+		if e.pos.distance_squared_to(middle) < leader.pos.distance_squared_to(middle):
+			leader = e
+	var shared := sim.nav.path(leader.pos, goal)
+	var center := shared[-1]
+	# Outer units take outer spots, so they cross each other less.
+	var ordered := group.duplicate()
+	ordered.sort_custom(func(a: Entity, b: Entity) -> bool:
+		return a.pos.distance_squared_to(middle) < b.pos.distance_squared_to(middle))
+	for i in ordered.size():
+		var e: Entity = ordered[i]
+		var ring := sqrt(float(i)) * SPACING * widest / 0.4 * 0.75
+		var spot := sim.nav.nearest_free(center + Vector2.from_angle(i * 2.39996) * ring)
+		send(e, spot)
+		if e.pos.distance_to(leader.pos) < SHARE_DISTANCE and sim.nav.line_clear(e.pos, shared[0]):
+			var own := shared.duplicate()
+			own.append(spot)
+			set_path(e, own)
+			e.needs_path = false
+
+
+static func set_path(e: Entity, points: PackedVector2Array) -> void:
+	e.path = points
+	e.path_index = 0
+
+
+static func _walk(sim: Sim, e: Entity) -> void:
+	var last := e.path.size() - 1
+	var point := e.path[e.path_index]
+	var stride := e.speed * Sim.DT
+	# Cut corners as soon as the next point is in plain view.
+	while e.path_index < last and (e.pos.distance_to(point) <= stride
+			or (e.pos.distance_to(point) < 3.0 and sim.nav.line_clear(e.pos, e.path[e.path_index + 1]))):
+		e.path_index += 1
+		point = e.path[e.path_index]
+	var to_point := point - e.pos
+	if e.path_index == last and to_point.length() <= stride:
+		move_by(sim, e, to_point)
+		_arrive(e)
+		return
+	e.facing = to_point.angle()
+	move_by(sim, e, to_point.normalized() * stride)
+	if (sim.tick + e.id) % STUCK_CHECK_STEPS == 0:
+		_check_stuck(e)
+
+
+static func _check_stuck(e: Entity) -> void:
+	var moved := e.pos.distance_to(e.check_pos)
+	e.check_pos = e.pos
+	if moved > e.speed * Sim.DT * STUCK_CHECK_STEPS * 0.25:
+		return
+	e.repaths += 1
+	if e.pos.distance_to(e.path[-1]) < 3.0 or e.repaths > 4:
+		_arrive(e)
+	else:
+		e.needs_path = true
+
+
+static func _arrive(e: Entity) -> void:
+	e.halt()
+	if e.order.get("type") in [&"move", &"attack_move"]:
+		e.go_idle()
+
+
+## Moves without entering blocked cells, sliding along their edges instead.
+static func move_by(sim: Sim, e: Entity, offset: Vector2) -> void:
+	var to := e.pos + offset
+	if sim.nav.is_walkable(to) or not sim.nav.is_walkable(e.pos):
+		e.pos = to
+	elif sim.nav.is_walkable(Vector2(to.x, e.pos.y)):
+		e.pos.x = to.x
+	elif sim.nav.is_walkable(Vector2(e.pos.x, to.y)):
+		e.pos.y = to.y
+
+
+static func _separate(sim: Sim, e: Entity) -> void:
+	var push := Vector2.ZERO
+	for other in sim.units_near(e.pos, e.radius):
+		if other == e:
+			continue
+		var away := e.pos - other.pos
+		var overlap := e.radius + other.radius - away.length()
+		if overlap <= 0.0:
+			continue
+		if away == Vector2.ZERO:
+			away = Vector2.from_angle(e.id * 2.39996)
+		push += away.normalized() * overlap * 0.5
+	if push != Vector2.ZERO:
+		move_by(sim, e, push.limit_length(0.3))
