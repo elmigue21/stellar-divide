@@ -156,6 +156,6 @@ func _team_share(tris: Array) -> float:
 			seen += int(h > 0)
 			team += int(h & 3 == 2)
 			inside_out += int(h & 4 != 0)
-	# A few pixels on shared edges are rounding.
-	_expect(inside_out < seen * 0.004, "%.1f%% inside out" % (100.0 * inside_out / seen))
+	# A few pixels are rounding on shared edges, or creases in tightly curved leaves.
+	_expect(inside_out < seen * 0.01, "%.1f%% inside out" % (100.0 * inside_out / seen))
 	return float(team) / seen

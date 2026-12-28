@@ -57,6 +57,12 @@ def _ear_clip(poly):
     return out
 
 
+def curve(p0, bend, p1, steps=4):
+    """Points along a curve from p0 to p1 that is pulled towards `bend`."""
+    a, b, c = (np.array(p, float) for p in (p0, bend, p1))
+    return [a * (1 - t) ** 2 + 2 * b * t * (1 - t) + c * t * t for t in (i / steps for i in range(steps + 1))]
+
+
 class Model:
     def __init__(self, name, materials):
         self.name = name
@@ -173,6 +179,33 @@ class Model:
         with self.at(c, rot):
             self.solid(mat, verts, tris)
 
+    def _frames(self, points, up):
+        pts = [np.array(p, float) for p in points]
+        for i, p in enumerate(pts):
+            d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
+            side = np.cross(d, up)
+            if np.linalg.norm(side) < 1e-3 * np.linalg.norm(d):
+                side = np.cross(d, (1, 0, 0.01))
+            side /= np.linalg.norm(side)
+            over = np.cross(side, d)
+            yield i / (len(pts) - 1), p, side, over / np.linalg.norm(over)
+
+    def tube(self, mat, points, r0, r1, n=5, up=(0.05, 0.1, 1), mid=None):
+        """A bent limb through `points`, thickness going from r0 to r1 (by way of `mid` if given)."""
+        def radius(t):
+            if mid is None:
+                return r0 + (r1 - r0) * t
+            return r0 + (mid - r0) * t * 2 if t < 0.5 else mid + (r1 - mid) * (t * 2 - 1)
+        self.loft(mat, [[p + radius(t) * (cos(a) * side + sin(a) * over) for a in (2 * pi * (i + 0.5) / n for i in range(n))]
+                        for t, p, side, over in self._frames(points, up)])
+
+    def leaf(self, mat, points, width, thick=0.03, up=(0, 1, 0), blunt=0.25, fold=1.5):
+        """A creased leaf or petal along `points`, widest a little before the middle."""
+        def half(t):
+            return width / 2 * max(blunt * (1 - t) + (1 - blunt * (1 - t)) * sin(pi * min(t * 1.1 + 0.08, 1.0)) ** 0.8, 0.03)
+        self.loft(mat, [[p - side * half(t), p - over * thick, p + side * half(t), p + over * thick * fold]
+                        for t, p, side, over in self._frames(points, up)])
+
     # -- output ------------------------------------------------------------
 
     def save(self, path):
@@ -192,8 +225,11 @@ class Model:
         for name, node in self.nodes.items():
             prims = []
             for mat in (k for k in used if k in node["mats"]):
-                tri = np.concatenate(node["mats"][mat]) - node["pivot"]
+                tri = np.concatenate(node["mats"][mat])
+                tri[:, :, 1] = tri[:, :, 1].clip(0)  # nothing sticks out under the ground
                 normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+                keep = np.linalg.norm(normal, axis=1) > 1e-8
+                tri, normal = tri[keep] - node["pivot"], normal[keep]
                 normal /= np.linalg.norm(normal, axis=1)[:, None]
                 rows = np.concatenate([tri.reshape(-1, 3), np.repeat(normal, 3, 0)], 1).round(5) + 0.0
                 rows, index = np.unique(rows, axis=0, return_inverse=True)
