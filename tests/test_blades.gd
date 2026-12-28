@@ -31,9 +31,11 @@ func _blade(arm: MeshInstance3D) -> Array[Vector3]:
 
 
 ## How much of a blow is the edge going first, from 0 (all flat) to 1 (all edge).
-func _edge_share(def_id: StringName, move: String) -> float:
+func _edge_share(def_id: StringName, move: String, sway: float) -> float:
 	var view := EntityView.make(def_id, Defs.load_all(), 0)
 	var motion: UnitMotion = view.motion
+	motion._seed = sway
+	motion._age = sway
 	while motion.move() != move or motion._main_arm != 1 or motion._act < 0.0:
 		motion._begin_attack()
 	motion._let_go = true
@@ -62,5 +64,8 @@ func test_the_edge_leads_the_blow(t: T) -> void:
 			&"dwarf_rune_berserker", &"orc_gretchin_raider", &"orc_gorefang"]:
 		for move: String in Defs.load_all().weapon(def_id).moves:
 			if move != "thrust":
-				var share := _edge_share(def_id, move)
+				# No two of them sway alike, so the worst of a few counts.
+				var share := 1.0
+				for sway: float in [0.0, 1.7, 3.1, 4.9, 6.6, 8.3]:
+					share = minf(share, _edge_share(def_id, move, sway))
 				t.ok(share > 0.9, "%s leads a %s with the edge, %.2f" % [def_id, move, share])

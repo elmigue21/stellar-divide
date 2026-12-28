@@ -17,7 +17,7 @@ const SINK := 1.4
 ## shares of the leg. Each attack is a wind-up pose and a strike pose. An eighth number rolls the
 ## wrist of an arm with a blade, so that a sideways blow leads with the edge.
 const CHOP := [[2.5, -0.25, -0.55, 0.22, -0.16, 0.1, -0.5, 0.7], [0.25, 0.3, 0.5, -0.42, 0.42, 0.24, 0.45, -0.1]]
-const SLASH := [[1.35, -1.25, -0.75, 0.08, -0.1, 0.12, 0.5, 0.8], [1.15, 1.0, 0.75, -0.24, 0.36, 0.18, -0.55, 0.9]]
+const SLASH := [[1.35, -1.25, -0.75, 0.08, -0.1, 0.12, 0.5, 0.9], [1.15, 1.0, 0.75, -0.24, 0.36, 0.18, -0.55, 1.0]]
 const THRUST := [[-0.75, -0.1, -0.6, 0.1, -0.2, 0.16, 0.6], [1.35, 0.15, 0.65, -0.32, 0.48, 0.16, -0.4]]
 const BITE := [[0.35, 0.0, 0.0, 0.34, -0.34, 0.16, 0.35], [-0.3, 0.0, 0.0, -0.5, 0.62, 0.05, -0.3]]
 ## Hauling on a rope: reaching out along it, and leaning back with all its weight.
