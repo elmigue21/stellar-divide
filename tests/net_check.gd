@@ -32,7 +32,7 @@ func _play() -> void:
 	match role:
 		"host": await _host()
 		"second_host":
-			check(session.host("B") == "Could not host: port %d is already in use." % session.port, "says the port is taken")
+			check(session.host("B") == "Could not host: port %d is already in use. Is another copy of the game open?" % session.port, "says the port is taken")
 		"no_answer":
 			session.port = 7799
 			var began := Time.get_ticks_msec()

@@ -59,7 +59,7 @@ func host(player_name: String) -> String:
 	leave()
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_server(port, 4095) != OK:
-		return "Could not host: port %d is already in use." % port
+		return "Could not host: port %d is already in use. Is another copy of the game open?" % port
 	multiplayer.multiplayer_peer = peer
 	players = [_player(HOST, player_name)]
 	lobby_changed.emit(players)
