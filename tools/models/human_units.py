@@ -191,11 +191,11 @@ class Kit(Suit):
             a(node, TEAM, shift(0, -0.40 * half), (0.060, half * 0.40, 0.055), 0.026, tris=70, size=0.05)
             self.m.part(node, "Main", lambda p: cylinder(f(p), (-0.075, 0.05 * half, 0), (0, 1, 0), 0.030, 0.30 * half, 0.012), lambda c: (weathered(c, GOLD), over(c, step(0.012, 0.009, (f(c.p)[:, 1] - 0.05 * half).abs()), shine, FLAME)), 70)
 
-    def sword(self, node, hand, up, long, wide=0.056):
-        """The Vanguard's energy blade, at any size."""
+    def sword(self, node, hand, up, long, wide=0.056, flat=(-0.7, 0.7, 0)):
+        """The Vanguard's energy blade, at any size. Its flat faces look along flat: z in a hand, to cut forwards."""
         light = self.light
         hand, up = T(*hand), T(*up) / length(T(*up))
-        side = torch.linalg.cross(up, T(-0.7, 0.7, 0))
+        side = torch.linalg.cross(up, T(*flat))
         side = side / length(side)
         axes = torch.stack([side, up, torch.linalg.cross(side, up)], 1)
         f = lambda p: (p - hand) @ axes
@@ -515,4 +515,4 @@ def human_paladin(m):
     k.shield("ArmL", at(0.305, 0.80, -0.425, ry=14, rz=8), 0.165, 0.30, 0.16)
     m.node("ArmR", (0, 1.157, 0.335))
     k.arm("ArmR", 1, (-0.03, 0.87, 0.385), (0.19, 0.79, 0.405), 1.05)
-    k.sword("ArmR", (0.215, 0.800, 0.405), (0.62, 0.76, 0.12), 0.92, 0.068)
+    k.sword("ArmR", (0.215, 0.800, 0.405), (0.62, 0.76, 0.12), 0.92, 0.068, (0, 0, 1))
