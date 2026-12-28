@@ -18,21 +18,29 @@ var _race := ""
 var _site: Node3D
 var _pod: Node3D
 var _turret: Node3D
-var _legs: Array[Node3D] = []
-var _stride := 0.0
+## Moves units that have a model. Everything else only turns and rocks.
+var motion: UnitMotion
+var _turret_rest := Vector3.ZERO
 var _last_at := Vector2.INF
+var _speed := 0.0
+var _heading := 0.0
+var _aim := 0.0
+var _kick := 0.0
+var _rock := Vector2.ZERO
+var _felt := 0.0
+var _death := -1.0
 static var _ring_paints: Dictionary[Color, Material] = {}
 static var _team_paints: Dictionary[String, StandardMaterial3D] = {}
 var _ring: MeshInstance3D
 var _flash: MeshInstance3D
 var _flash_left := 0.0
+static var _flash_look: ShaderMaterial
 var _selected := false
 var _hovered := false
 var _ring_color := Color.WHITE
 var _blink_left := 0.0
 ## The crystal a worker carries.
 var _load: Node3D
-var _swing := 0.0
 
 
 static func color_of(side: int) -> Color:
@@ -48,7 +56,7 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 	if def.is_empty():
 		def = defs.building(def_id)
 	view._race = def.get("race", "")
-	var has_model := view._use_model(def_id, side)
+	var has_model := view._use_model(def_id, side, def)
 	if def.has("class"):
 		view.radius = Entity.RADIUS[def["class"]]
 		if not has_model:
@@ -63,6 +71,10 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 			view.height = 3.0
 			view._part(_cylinder(0.06, 0.06, 3.0), gray, Vector3(0, 1.5, 0))
 			view._part(_box(Vector3(1.1, 0.7, 0.05)), paint, Vector3(0.6, 2.6, 0))
+	elif def_id == Practice.DUMMY:
+		view.radius = 0.5
+		if not has_model:
+			view._make_dummy()
 	elif def_id == &"elf_lifebloom":
 		view._race = "elf"
 		view.radius = 0.3
@@ -78,7 +90,7 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 				var spot := Vector2.from_angle(i * 2.4) * sqrt(i) * 0.5
 				view._part(_cylinder(0.0, 0.35, 0.9), paint, Vector3(spot.x, 0.45, spot.y))
 	view._ring = view._extra(_ring_mesh(view.radius + 0.15), material(Color.WHITE, true), Vector3(0, 0.06, 0))
-	view._flash = view._extra(_sphere(0.22), material(Color(1.0, 0.85, 0.3), true),
+	view._flash = view._extra(_flash_mesh(), _flash_paint(),
 			Vector3(view.radius + 0.4, view.height * 0.6, 0))
 	return view
 
@@ -130,8 +142,8 @@ static func _ring_paint(color: Color) -> Material:
 	return _ring_paints[color]
 
 
-## Shows what a worker is up to: a crystal on its back, and swinging while it digs or builds.
-func set_work(carrying: bool, working: bool, delta: float) -> void:
+## Puts a crystal on a worker's back, or takes it off.
+func set_carrying(carrying: bool) -> void:
 	if carrying and _load == null:
 		_load = Node3D.new()
 		_body.add_child(_load)
@@ -144,20 +156,6 @@ func set_work(carrying: bool, working: bool, delta: float) -> void:
 		_load.position = Vector3(-radius * 0.9, height * 0.75, 0)
 	if _load != null:
 		_load.visible = carrying
-	if working:
-		var before := _swing
-		_swing += delta * 7.0
-		_body.rotation.z = -0.28 * maxf(0.0, sin(_swing))
-		if int(_swing / TAU) != int(before / TAU):
-			flash()
-	elif _swing > 0.0:
-		_swing = 0.0
-		_body.rotation.z = 0.0
-
-
-func flash() -> void:
-	_flash.visible = true
-	_flash_left = 0.1
 
 
 ## Shows how far along a building is. Each race puts them up its own way.
@@ -189,29 +187,105 @@ func set_arrival(e: ClientState.Seen, now: float) -> void:
 		_body.scale = Vector3.ONE * clampf(age / SPROUT_SECONDS, 0.1, 1.0)
 
 
-## Swings the legs of models that have them, as far as the unit has moved.
-func walk(at: Vector2, delta: float) -> void:
-	if _legs.is_empty():
-		return
-	var speed := at.distance_to(_last_at) / maxf(delta, 0.001) if _last_at != Vector2.INF else 0.0
+## Moves everything along by one frame: turning, walking, fighting, working, being hit and dying.
+func animate(delta: float, facing: float, working := false) -> void:
+	var at := Vector2(position.x, position.z)
+	var moved := at - _last_at if _last_at != Vector2.INF else Vector2.ZERO
 	_last_at = at
-	_stride += speed * delta * 3.0 / maxf(height * 0.6, 0.5)
-	var swing := 0.5 * minf(1.0, speed)
-	for i in _legs.size():
-		_legs[i].rotation.z = sin(_stride + PI * i) * swing
-
-
-func set_facing(angle: float, delta: float) -> void:
-	var turning := _turret if _turret != null else _body
-	turning.rotation.y = lerp_angle(turning.rotation.y, -angle, minf(1.0, delta * 12.0))
-	_flash.position = Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, turning.rotation.y)
+	var speed := moved.length() / maxf(delta, 0.001)
+	if speed > 25.0:
+		speed = 0.0  # It has jumped, not walked.
+	_speed = lerpf(_speed, speed, 1.0 - exp(-delta * 14.0))
+	var before := _heading
+	if motion != null:
+		# With something on top that aims by itself, the rest of it faces where it is going.
+		var to := moved.angle() if _turret != null and speed > 0.6 else facing
+		_heading = lerp_angle(_heading, to, 1.0 - exp(-delta * lerpf(13.0, 5.0, motion.weight)))
+		_aim = lerp_angle(_aim, facing, 1.0 - exp(-delta * 12.0))
+		if not motion.dead:
+			_body.rotation.y = -_heading
+		motion.update(delta, _speed, wrapf(_heading - before, -PI, PI) / maxf(delta, 0.001), working, _heading - _aim)
+	else:
+		_heading = lerp_angle(_heading, facing, 1.0 - exp(-delta * 12.0))
+		_stand(delta)
+	_flash.position = Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, -_aim if motion != null else -_heading)
 	if _blink_left > 0.0:
 		_blink_left -= delta
 		_show_ring()
 	if _flash_left > 0.0:
 		_flash_left -= delta
+		_flash.scale = Vector3.ONE * lerpf(0.3, 1.2, clampf(_flash_left / 0.09, 0.0, 1.0))
 		if _flash_left <= 0.0:
 			_flash.visible = false
+
+
+## Things without legs: turrets turn and kick back, and anything struck rocks and settles.
+func _stand(delta: float) -> void:
+	if _death >= 0.0:
+		_collapse(delta)
+		return
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-delta * 7.0))
+	if _turret != null:
+		_turret.rotation.y = -_heading
+		_turret.position = _turret_rest + Vector3(-_kick, 0, 0).rotated(Vector3.UP, -_heading)
+	if _rock != Vector2.ZERO:
+		var left := minf(delta, 0.1)
+		while left > 0.0:
+			var dt := minf(left, 0.016)
+			_rock.y += (-_rock.x * 130.0 - _rock.y * 5.0) * dt
+			_rock.x += _rock.y * dt
+			left -= dt
+		if _rock.length() < 0.004:
+			_rock = Vector2.ZERO
+		_body.rotation.z = _rock.x
+		_body.rotation.x = _rock.x * 0.4
+
+
+## Buildings shudder, sag and go down in a rush.
+func _collapse(delta: float) -> void:
+	_death += delta
+	var u := clampf((_death - 0.35) / 1.3, 0.0, 1.0)
+	_body.position = Vector3(sin(_death * 55.0) * 0.07 * (1.0 - u), -height * 1.1 * u * u, cos(_death * 47.0) * 0.05 * (1.0 - u))
+	_body.rotation.z = 0.16 * u * u
+	_body.scale = Vector3(1.0 + 0.08 * u, 1.0 - 0.25 * u, 1.0 + 0.08 * u)
+
+
+func attacked() -> void:
+	if motion != null:
+		motion.strike()
+	else:
+		_kick = 0.3
+	if motion == null or not motion.melee:
+		_flash.visible = true
+		_flash_left = 0.09
+
+
+## Tells it how much of its health and shield is left, so that it can react to losing some.
+func feel(left: float) -> void:
+	if left < _felt - 0.002:
+		hurt(clampf((_felt - left) * 4.0, 0.2, 1.0))
+	_felt = left
+
+
+func hurt(strength: float) -> void:
+	if motion != null:
+		motion.flinch(strength)
+	elif radius < 1.0:
+		_rock.y += 2.6 * maxf(0.5, strength)
+
+
+func die() -> void:
+	_ring.visible = false
+	_flash.visible = false
+	if _load != null:
+		_load.visible = false
+	if motion != null:
+		motion.die()
+	_death = 0.0
+
+
+func is_gone() -> bool:
+	return motion.is_gone() if motion != null else _death > 1.7
 
 
 ## Front is +X, matching a facing of 0.
@@ -247,6 +321,64 @@ func _make_unit(def: Dictionary, paint: Material, gray: Material) -> void:
 				_part(_box(Vector3(0.45, 1.5, 0.4) * size), gray, Vector3(0, 0.75, z) * size)
 				_part(_cylinder(0.14 * size, 0.14 * size, 1.5 * size), gray, Vector3(0.8, 2.1, z * 1.5) * size, true)
 			_part(_box(Vector3(1.2, 1.1, 1.6) * size), paint, Vector3(0, 2.05, 0) * size)
+
+
+## A straw man on a post, with a painted target.
+func _make_dummy() -> void:
+	height = 1.9
+	var stand := Node3D.new()
+	stand.rotation.y = -PI / 2  # The target faces the camera.
+	_body.add_child(stand)
+	var straw := _grain(Color("b98f45"), Color("4d3614"), Vector3(5.0, 1.2, 1.0))
+	var wood := _grain(Color("8a5f3a"), Color("4a2f1c"), Vector3(1.0, 0.5, 1.0))
+	var rope := _grain(Color("e0cfa0"), Color("8c7a4c"), Vector3(1.0, 12.0, 1.0))
+	_part(_cylinder(0.07, 0.09, 1.7), wood, Vector3(0, 0.85, 0), false, stand)
+	_part(_cylinder(0.42, 0.5, 0.12), wood, Vector3(0, 0.06, 0), false, stand)
+	var chest := CapsuleMesh.new()
+	chest.radius = 0.27
+	chest.height = 0.85
+	_part(chest, straw, Vector3(0, 1.05, 0), false, stand)
+	var arm := CapsuleMesh.new()
+	arm.radius = 0.1
+	arm.height = 1.25
+	_part(arm, straw, Vector3(0, 1.25, 0), false, stand).rotation.x = PI / 2
+	_part(_sphere(0.2), straw, Vector3(0, 1.66, 0), false, stand)
+	for y: float in [0.82, 1.42]:
+		_part(_cylinder(0.24, 0.24, 0.07), rope, Vector3(0, y, 0), false, stand)
+	for z: float in [-0.5, 0.5]:
+		_part(_cylinder(0.115, 0.115, 0.06), rope, Vector3(0, 1.25, z), false, stand).rotation.x = PI / 2
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			var paint := _grain(Color("c8352c") if i % 2 == 0 else Color("efe6cf"), Color("6e1d18") if i % 2 == 0 else Color("b5a888"), Vector3.ONE)
+			_part(_cylinder(0.2 - i * 0.065, 0.2 - i * 0.065, 0.03), paint, Vector3((0.27 + i * 0.012) * side, 1.08, 0), true, stand)
+
+
+## A rough painted surface between two colours.
+static func _grain(light: Color, dark: Color, stretch: Vector3) -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	var picture := NoiseTexture2D.new()
+	picture.seamless = true
+	picture.width = 256
+	picture.height = 256
+	picture.noise = FastNoiseLite.new()
+	picture.noise.frequency = 0.05
+	picture.noise.fractal_octaves = 5
+	picture.color_ramp = Gradient.new()
+	picture.color_ramp.set_color(0, dark)
+	picture.color_ramp.set_color(1, light)
+	paint.albedo_texture = picture
+	paint.uv1_scale = stretch
+	paint.roughness = 0.95
+	paint.normal_enabled = true
+	var bumps := NoiseTexture2D.new()
+	bumps.seamless = true
+	bumps.width = 256
+	bumps.height = 256
+	bumps.noise = picture.noise
+	bumps.as_normal_map = true
+	bumps.bump_strength = 14.0
+	paint.normal_texture = bumps
+	return paint
 
 
 func _make_building(def: Dictionary, paint: Material, gray: Material) -> void:
@@ -331,7 +463,7 @@ func _make_pod(side: int) -> Node3D:
 	return _part(_cylinder(0.3, 0.6, 2.0), material(color_of(side)), Vector3.ZERO, false, self)
 
 
-func _use_model(def_id: StringName, side: int) -> bool:
+func _use_model(def_id: StringName, side: int, def: Dictionary) -> bool:
 	var model := _load_model(def_id, side)
 	if model == null:
 		return false
@@ -345,10 +477,10 @@ func _use_model(def_id: StringName, side: int) -> bool:
 			above = above.get_parent()
 		height = maxf(height, (place * part.get_aabb()).end.y)
 	_turret = model.find_child("Turret", true, false)
-	for leg: String in ["LegL", "LegR"]:
-		var found := model.find_child(leg, true, false)
-		if found != null:
-			_legs.append(found)
+	if _turret != null:
+		_turret_rest = _turret.position
+	if def.has("class"):
+		motion = UnitMotion.new(model, def, height, get_instance_id())
 	return true
 
 
@@ -419,6 +551,19 @@ static func _sphere(size: float) -> SphereMesh:
 	mesh.radial_segments = 16
 	mesh.rings = 8
 	return mesh
+
+
+static func _flash_mesh() -> QuadMesh:
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE * 0.95
+	return mesh
+
+
+static func _flash_paint() -> Material:
+	if _flash_look == null:
+		_flash_look = ShaderMaterial.new()
+		_flash_look.shader = load("res://src/ui/muzzle_flash.gdshader")
+	return _flash_look
 
 
 static func _ring_mesh(size: float) -> TorusMesh:

@@ -22,6 +22,8 @@ var specials: Array[Entity] = []
 var path_turn := 0
 var vision: Vision
 var tick := 0
+## Whether only one person is playing, which allows attack dummies.
+var practice := false
 ## The team that has won, or -1 while the match is on.
 var winner_team := -1
 

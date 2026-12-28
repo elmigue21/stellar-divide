@@ -27,6 +27,8 @@ static func step(sim: Sim) -> void:
 		if not sim.entities.has(e.id) or e.kind == Entity.Kind.DEPOSIT:
 			continue
 		e.since_hit += Sim.DT
+		if e.def_id == Practice.DUMMY:
+			Practice.mend(e)
 		e.slow_left = maxf(0.0, e.slow_left - Sim.DT)
 		e.root_left = maxf(0.0, e.root_left - Sim.DT)
 		e.avoid_left = maxf(0.0, e.avoid_left - Sim.DT)
@@ -148,7 +150,7 @@ static func _closest(sim: Sim, e: Entity, distance: float, limit: float) -> Enti
 	var nearby := sim.enemy_units_near(e.team, e.pos, distance + e.radius)
 	nearby.append_array(sim.structures_near(e.pos, distance + e.radius))
 	for other in nearby:
-		if other.team == e.team or not can_hit(e, other):
+		if other.team == e.team or other.def_id == Practice.DUMMY or not can_hit(e, other):
 			continue
 		var score := e.gap_to(other)
 		if other.id == e.avoid_id and e.avoid_left > 0.0 and score > e.def.range:
@@ -248,6 +250,8 @@ static func hurt(sim: Sim, victim: Entity, amount: float, by_side := -1) -> void
 	var absorbed := minf(victim.shield, amount)
 	victim.shield -= absorbed
 	victim.hp -= amount - absorbed
+	if victim.def_id == Practice.DUMMY:
+		Practice.mend(victim)
 	if victim.hp <= 0.0:
 		Network.absorb(sim, victim)
 		Drops.pillage(sim, victim, by_side)

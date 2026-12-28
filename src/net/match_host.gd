@@ -46,6 +46,7 @@ func take_over(side_id: int, replaces_player := false) -> void:
 
 
 func submit(side_id: int, order: Dictionary) -> String:
+	sim.practice = _people().size() == 1
 	var refused := sim.issue(side_id, order)
 	if refused != "":
 		outgoing.emit(side_id, &"event", {type = &"rejected", reason = refused})
@@ -138,6 +139,7 @@ func _own(side: Side) -> Dictionary:
 		upgrades = side.upgrades.keys(),
 		buildings = buildings,
 		drop_wait = side.drop_wait,
+		practice = _people().size() == 1,
 		idle = sim.units.filter(func(e: Entity) -> bool:
 			return e.side == side.id and e.def["class"] == "worker" and e.order.is_empty()).map(func(e: Entity) -> int: return e.id),
 		no_hall = not sim.has_town_hall(side.id),

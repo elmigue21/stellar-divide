@@ -69,5 +69,6 @@ func show_one(def_id: StringName, side: int) -> void:
 func _process(delta: float) -> void:
 	if _model != null:
 		_age += delta
+		_model.animate(delta, 0.0)
 		# Models face along +x; this turns them to the camera, swaying a little.
 		_model.rotation.y = -PI / 2 + 0.45 + sin(_age * 0.7) * 0.35

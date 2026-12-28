@@ -17,6 +17,7 @@ After getting new models, open it in the editor once (or run `godot --headless -
 - **Host a match** opens a lobby. Friends enter your IP address and press **Join**.
 - Over the internet, forward UDP port 7777 on the host's router, or put everyone on a virtual network such as ZeroTier.
 - **Add computer** in the lobby gives you computer opponents or allies; the host picks their race and team.
+- Playing without other people, **Esc**, then **Place an attack dummy**, gives you something to attack that never falls.
 - A computer takes over for a player who disconnects.
 - Starting alone gives you a match with no opponent that never ends, handy for trying things out.
 
@@ -44,7 +45,8 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 |---|---|
 | `sh tests/run.sh` | The rules, state updates and selection |
 | `"$GODOT" --headless --path . -s tests/net_check.gd` | Real matches between separate processes; needs port 7777 free, or add `-- host <port>` |
-| `"$GODOT" --path . res://tests/ui_check.tscn -- <folder> [race]` | A whole match through the real window, with screenshots; `elf`, `dwarf` or `orc` tries that race |
+| `"$GODOT" --path . res://tests/ui_check.tscn -- <folder> [race]` | A whole match through the real window, with screenshots; `elf`, `dwarf` or `orc` tries that race, `menus` joining and computers, `dummy` the attack dummy and a crowd |
+| `"$GODOT" --path . -s tests/motion_sheet.gd -- <picture.png> <unit> ...` | Draws a unit walking, attacking, stopping and dying, frame by frame |
 | `sh tests/matches.sh` | Computers play every pairing of races until one wins |
 | `python tools/ui_art.py` | Repaints the interface art and ground textures (needs numpy and Pillow) |
 | `python tools/console_art.py [race]` | Repaints the console at the bottom of the HUD (needs numpy, scipy and Pillow) |

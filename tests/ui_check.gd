@@ -42,8 +42,19 @@ func _play() -> void:
 	get_tree().change_scene_to_file("res://src/ui/menu.tscn")
 	await _frames(5)
 	await _shot("1_menu")
+	if race == &"menus":
+		await _join_as_guest()
+		await _play_computer()
+		print("%d failed" % failures)
+		_finish(1 if failures > 0 else 0)
+		return
 	await _press("Host a match")
 	await _frames(5)
+	if race == &"dummy":
+		await _practise()
+		print("%d failed" % failures)
+		_finish(1 if failures > 0 else 0)
+		return
 	_helpers.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
 			"-s", "tests/net_check.gd", "--", "guest", str(port)]))
 	await _until(func() -> bool: return Session.players.size() == 2, "guest joined")
@@ -74,10 +85,64 @@ func _play() -> void:
 		return
 	await _controls(game, sim)
 	await _battle(game, sim)
-	await _join_as_guest()
-	await _play_computer()
 	print("%d failed" % failures)
 	_finish(1 if failures > 0 else 0)
+
+
+## Alone in a match: puts up an attack dummy, attacks it, then times a big fight.
+func _practise() -> void:
+	await _press("Start match")
+	await _until(func() -> bool: return _scene() == "match" and not Session.state.own.is_empty(), "match opened")
+	var game := get_tree().current_scene
+	var sim: Sim = Session._host.sim
+	var place := _open_ground(game, sim)
+	game.rig.look_at_spot(place)
+	game.rig.zoom(-5)
+	await _frames(5)
+	await _key(KEY_ESCAPE)
+	await _press("Place an attack dummy")
+	await _click(game.rig.camera.unproject_position(Vector3(place.x, 0, place.y)))
+	await _until(func() -> bool: return not sim.specials.is_empty(), "a dummy stands there")
+	var dummy: Entity = sim.specials[0]
+	var army: Array[int] = []
+	for id: StringName in [&"human_vanguard", &"human_breacher", &"human_juggernaut", &"human_rifleman", &"human_aegis", &"human_paladin"]:
+		army.append(sim.spawn(id, 0, sim.nav.nearest_free(place + Vector2(-6.0, army.size() * 1.6 - 4.0))).id)
+	await _until(func() -> bool: return game._views.has(army[-1]) and game._views.has(dummy.id), "all on screen")
+	await _frames(20)
+	await _shot("d1_dummy")
+	game.selection.pick(army)
+	await _click(game._on_screen(dummy.id), MOUSE_BUTTON_RIGHT)
+	await _frames(20)
+	await _shot("d2_walking")
+	await _until(func() -> bool: return dummy.hp < dummy.max_hp, "they hit it")
+	await get_tree().create_timer(2.0).timeout
+	for i in 4:
+		await get_tree().create_timer(0.23).timeout
+		await _shot("d3_attack_%d" % i)
+	check(sim.entities.has(dummy.id), "it is still standing")
+	game._views[army[0]].die()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var ids: Array = game.defs.ids_for(&"human", &"unit")
+	for i in 300:
+		sim.spawn(ids[i % ids.size()], 0, sim.nav.nearest_free(place + Vector2(i % 20 - 10, i / 20 - 7) * 1.4))
+	await get_tree().create_timer(2.0).timeout
+	var crowd: Array = sim.units.map(func(e: Entity) -> int: return e.id)
+	sim.issue(0, {type = &"attack_move", units = crowd, pos = place + Vector2(8, 0)})
+	game.rig.zoom(6)
+	await get_tree().create_timer(1.0).timeout
+	var began := Time.get_ticks_usec()
+	await _frames(120)
+	print("frame time with %d units on the move: %.1f ms" % [crowd.size(), (Time.get_ticks_usec() - began) / 120000.0])
+	print("  of which scripts %.1f ms, with %d draw calls" % [Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+	game.set_process(false)
+	await _frames(5)
+	began = Time.get_ticks_usec()
+	await _frames(60)
+	print("  drawing alone: %.1f ms" % ((Time.get_ticks_usec() - began) / 60000.0))
+	game.set_process(true)
+	await _shot("d4_crowd")
 
 
 func _build_everything(game: Node, sim: Sim) -> void:
@@ -273,6 +338,8 @@ func _battle(game: Node, sim: Sim) -> void:
 	check(game.hud.minimap.get_global_rect().position.y > 460, "the panel stays low")
 	check(sim.units.any(func(e: Entity) -> bool: return e.hp < e.max_hp), "they fight")
 	print("frames per second in battle: %d" % Engine.get_frames_per_second())
+	await _until(func() -> bool: return not game._dying.is_empty(), "the fallen fall over")
+	await _shot("7b_falling")
 	sim.remove(_side_hall(sim, 1).id)
 	await _until(func() -> bool: return Session.state.winner_team == 0, "won")
 	await _frames(5)

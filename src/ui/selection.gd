@@ -68,6 +68,8 @@ func is_worker(id: int) -> bool:
 
 func is_enemy(id: int) -> bool:
 	var side := state.entities[id].side
+	if state.entities[id].def_id == Practice.DUMMY:
+		return true
 	if defs.unit(state.entities[id].def_id).get("race") == "alien":
 		return true
 	return side >= 0 and sides[side].team != sides[my_side].team

@@ -44,6 +44,8 @@ var _tip_name := Style.heading("", 18)
 var _tip_text := Label.new()
 var _tip_reason := Label.new()
 var _menu := PanelContainer.new()
+## Only there when nobody else is playing.
+var _dummy := Button.new()
 var _commands := GridContainer.new()
 var _ending := PanelContainer.new()
 var _ending_text := Style.heading("", 40)
@@ -575,6 +577,11 @@ func _make_menu(screen: Control) -> void:
 	back.text = "Return to the game"
 	back.pressed.connect(_menu.hide)
 	box.add_child(back)
+	_dummy.text = "Place an attack dummy"
+	_dummy.pressed.connect(func() -> void:
+		_menu.hide()
+		wants_spot.emit(&"dummy", &""))
+	box.add_child(_dummy)
 	var give_up := Button.new()
 	give_up.text = "Surrender"
 	give_up.pressed.connect(func() -> void:
@@ -623,6 +630,7 @@ func _make_idle(screen: Control) -> void:
 
 
 func toggle_menu() -> void:
+	_dummy.visible = _state.own.get("practice", false)
 	_menu.visible = not _menu.visible
 
 

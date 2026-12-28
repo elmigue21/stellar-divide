@@ -2,6 +2,7 @@ extends Node3D
 ## The match on screen: draws what ClientState knows and turns input into orders.
 
 const DRAG_START := 6.0
+const CROWD := 160
 
 var state: ClientState
 var defs: Defs
@@ -9,6 +10,8 @@ var selection: Selection
 var rig := CameraRig.new()
 var hud: Hud
 var _views: Dictionary[int, EntityView] = {}
+## Fallen, but not gone yet.
+var _dying: Array[EntityView] = []
 var _mode: StringName = &""
 var _mode_def: StringName = &""
 var _ghost: Placement
@@ -55,29 +58,39 @@ func _ready() -> void:
 	state.gone.connect(_hide)
 	state.fired.connect(func(id: int) -> void:
 		if _views.has(id):
-			_views[id].flash())
+			_views[id].attacked())
 	selection.changed.connect(_mark_selected)
 	for id in state.entities:
 		_show(id)
 
 
 func _process(delta: float) -> void:
+	var crowded := _views.size() > CROWD
 	for id in _views:
 		var view := _views[id]
 		var e := state.entities[id]
 		var at := state.position_at(id, state.now)
 		view.position = Vector3(at.x, 0, at.y)
-		view.set_facing(e.facing, delta)
 		var progress := 1.0
 		if not e.finished:
 			var known: Dictionary = state.own.get("buildings", {}).get(id, {})
 			progress = clampf(known.get("progress", (e.hp - 0.1) / 0.9), 0.0, 0.99)
 		view.set_progress(progress)
 		view.set_arrival(e, state.now)
-		view.walk(Vector2(view.position.x, view.position.z), delta)
+		view.feel(e.hp + e.shield)
+		# Out of sight, out of mind: only what is on the screen gets animated.
+		if rig.camera.is_position_in_frustum(view.position + Vector3.UP) or rig.camera.is_position_in_frustum(view.position + Vector3.UP * view.height):
+			# In a big crowd each one moves every other frame, which nobody can see.
+			if not crowded or (id + Engine.get_process_frames()) % 2 == 0:
+				view.animate(delta * (2.0 if crowded else 1.0), e.facing, e.working)
 		if selection.is_unit(id):
-			view.set_work(e.carrying, e.working, delta)
+			view.set_carrying(e.carrying)
 			_watch_load(id, e.carrying)
+	for view in _dying:
+		view.animate(delta, 0.0)
+		if view.is_gone():
+			view.queue_free()
+	_dying = _dying.filter(func(view: EntityView) -> bool: return not view.is_gone())
 	rig.hold_mouse = not hud.menu_open()
 	_move_ghost()
 	_look_under_mouse(delta)
@@ -177,7 +190,7 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 	_vines.show_reach(mode in [&"build", &"sprout"])
 	var what := {&"build": "Choose where to build.", &"flag": "Choose where to plant the flag.",
 			&"sprout": "Choose where to plant the sprout.", &"paratroop": "Choose where to drop them.",
-			&"attack_move": "Choose where to attack."}
+			&"attack_move": "Choose where to attack.", &"dummy": "Choose where to put the dummy."}
 	hud.say(what[mode] + " Esc cancels.")
 
 
@@ -195,6 +208,8 @@ func _use_spot(screen: Vector2, again: bool) -> void:
 	match _mode:
 		&"build":
 			order = {type = &"build", units = selection.my_units(), def = _mode_def, pos = _snap(pos)}
+		&"dummy":
+			order = {type = &"dummy", pos = pos}
 		&"flag":
 			order = {type = &"flag", pos = pos}
 		&"sprout":
@@ -342,9 +357,13 @@ func _show(id: int) -> void:
 	view.set_selected(selection.ids.has(id))
 
 
-func _hide(id: int, _died: bool) -> void:
+func _hide(id: int, died: bool) -> void:
 	if _views.has(id):
-		_views[id].queue_free()
+		if died and state.entities[id].finished:
+			_views[id].die()
+			_dying.append(_views[id])
+		else:
+			_views[id].queue_free()
 		_views.erase(id)
 		_loaded.erase(id)
 
