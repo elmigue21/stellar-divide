@@ -14,6 +14,9 @@ var drop_wait := 0.0
 ## Seconds since it last had a finished town hall, and whether that has exposed it.
 var without_hall := 0.0
 var revealed := false
+## Shortcuts from Practice that are switched on, and the money it had before it was unlimited.
+var helps: Dictionary[StringName, bool] = {}
+var own_money := 0.0
 
 
 ## The combined amount of every researched upgrade with this effect.

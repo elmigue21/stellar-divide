@@ -46,6 +46,7 @@ var _tip_reason := Label.new()
 var _menu := PanelContainer.new()
 ## Only there when nobody else is playing.
 var _dummy := Button.new()
+var _helps: Dictionary[StringName, Button] = {}
 var _commands := GridContainer.new()
 var _ending := PanelContainer.new()
 var _ending_text := Style.heading("", 40)
@@ -582,6 +583,14 @@ func _make_menu(screen: Control) -> void:
 		_menu.hide()
 		wants_spot.emit(&"dummy", &""))
 	box.add_child(_dummy)
+	for what in Practice.HELPS:
+		var help := Button.new()
+		help.pressed.connect(func() -> void:
+			order.emit({type = &"help", what = what, on = not _state.own.get("helps", []).has(what)}))
+		_helps[what] = help
+		box.add_child(help)
+	_state.own_changed.connect(_show_helps)
+	_show_helps()
 	var give_up := Button.new()
 	give_up.text = "Surrender"
 	give_up.pressed.connect(func() -> void:
@@ -629,8 +638,15 @@ func _make_idle(screen: Control) -> void:
 	screen.add_child(_idle)
 
 
-func toggle_menu() -> void:
+func _show_helps() -> void:
 	_dummy.visible = _state.own.get("practice", false)
+	var names := {&"money": "Unlimited minerals", &"build": "Instant building", &"train": "Instant training"}
+	for what in _helps:
+		_helps[what].visible = _dummy.visible
+		_helps[what].text = "%s: %s" % [names[what], "on" if _state.own.get("helps", []).has(what) else "off"]
+
+
+func toggle_menu() -> void:
 	_menu.visible = not _menu.visible
 
 
