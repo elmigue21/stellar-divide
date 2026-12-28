@@ -125,7 +125,7 @@ func struck(id: int, to: Vector3) -> void:
 		return
 	var victim := _whoever_is_at(to)
 	var weapon := views[id].weapon
-	var flight := Shots.flight(weapon, views[id].position.distance_to(to)) if weapon.has("shot") and not weapon.has("moves") else 0.0
+	var flight := Shots.flight(weapon, views[id].position.distance_to(to)) if weapon.has("shot") else 0.0
 	if weapon.get("shot") == "lob":
 		flight = clampf(flight, 0.25, 0.7)
 	var sounds := Sound.book.landing(def_id, state.entities[victim].def_id if victim >= 0 else &"",

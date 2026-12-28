@@ -35,7 +35,7 @@ func test_every_unit_has_its_sounds(t: T) -> void:
 
 func _check_attack(t: T, book: SoundBook, defs: Defs, id: StringName) -> void:
 	var weapon := defs.weapon(id)
-	if weapon.has("shot") and not weapon.has("moves"):
+	if weapon.has("shot"):
 		t.ok(book.sounds.has(book.attack(id)), "%s attacks with %s" % [id, book.attack(id)])
 	else:
 		for move: String in weapon.get("moves", ["chop"]):
@@ -99,7 +99,7 @@ func test_landings_suit_the_weapon_and_the_victim(t: T) -> void:
 	t.eq(book.landing(&"human_incinerator", &"elf_thornling", false), [&"hit_flames"], "fire burns anything")
 	t.eq(book.landing(&"elf_thornspire", &"orc_gorefang", false), [&"hit_thorn_flesh"], "thorns stick")
 	t.eq(book.landing(&"human_atlas", &"orc_gorefang", false), [&"burst_plasma"], "plasma bursts")
-	t.eq(book.landing(&"dwarf_iron_golem", &"human_aegis", false), [&"hit_hammer_metal"], "the rune hammer falls")
+	t.eq(book.landing(&"dwarf_iron_golem", &"human_aegis", false), [&"burst_rock", &"hit_hammer_metal"], "the rune hammer falls and the ground breaks")
 	t.eq(book.landing_times(&"human_incinerator"), [0.0], "a jet is one long sound")
 	t.ok(book.landing_times(&"human_suppressor").size() > 3, "a machine gun hits again and again")
 

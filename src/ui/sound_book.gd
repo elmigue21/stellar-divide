@@ -57,10 +57,9 @@ func answer(def_id: StringName, mood: StringName) -> StringName:
 	return line if sounds.has(line) else &""
 
 
-## What leaves a weapon. Empty for fighters, who are heard swinging.
+## What leaves a weapon: its shot. Empty for those who fight up close.
 func attack(def_id: StringName) -> StringName:
-	var weapon := _defs.weapon(def_id)
-	if weapon.has("moves") or not weapon.has("shot"):
+	if not _defs.weapon(def_id).has("shot"):
 		return &""
 	return StringName(_about(def_id).get("attack", def_id))
 
@@ -73,10 +72,12 @@ func swing(def_id: StringName, move: String) -> StringName:
 ## What is heard where an attack lands: how depends on the weapon, and the rest on what the victim is made of.
 func landing(def_id: StringName, victim: StringName, shielded: bool) -> Array[StringName]:
 	var weapon := _defs.weapon(def_id)
-	var shot: String = "" if weapon.has("moves") else weapon.get("shot", "")
+	var shot: String = weapon.get("shot", "")
 	var heard: Array[StringName] = []
-	if shot == "rocket" or weapon.has("burst"):
-		heard.append(StringName("burst_%s" % weapon.get("burst", "fire")))
+	if weapon.get("hit") == "smash":
+		heard.append(&"burst_rock")
+	elif shot == "rocket" or weapon.has("burst"):
+		heard.append(StringName("burst_%s" % ("fire" if shot == "rocket" else weapon.burst)))
 	elif shot in ["beam", "rail", "bolt", "flak"]:
 		heard.append(StringName("burst_%s" % shot))
 	if victim == &"":

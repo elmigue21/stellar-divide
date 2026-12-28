@@ -239,8 +239,11 @@ func _take_claim(def_id: StringName) -> float:
 
 
 func _enemies_at(spot: Vector2, distance: float) -> bool:
-	return _sim.near(spot, distance).any(func(e: Entity) -> bool:
-		return e.team != _side.team and e.kind != Entity.Kind.DEPOSIT and _sim.can_see(_side.id, e))
+	return _sim.near(spot, distance).any(_is_enemy)
+
+
+func _is_enemy(e: Entity) -> bool:
+	return e.team != _side.team and e.kind != Entity.Kind.DEPOSIT and _sim.can_see(_side.id, e)
 
 
 # --- Training ---
@@ -396,15 +399,16 @@ func _plant_flag(spot: Vector2) -> void:
 	_order({type = &"flag", pos = _sim.nav.nearest_free(spot)})
 
 
-## Iron Golems anchor while something is in range, and get up when it is over.
+## Iron Golems anchor once they are at someone's throat, and get up when nobody is left to hit.
 func _dig_in() -> void:
 	for e in _army:
 		if e.def_id != &"dwarf_iron_golem" or e.change_left > 0.0:
 			continue
-		if not e.anchored and e.target_id >= 0 and _enemies_at(e.pos, e.def.range):
-			_order({type = &"anchor", units = [e.id]})
-		elif e.anchored and not _enemies_at(e.pos, e.def.range + 3.0):
-			_order({type = &"detach", units = [e.id]})
+		var reach: float = e.def.range + (0.5 if e.anchored else 0.0)
+		var busy := _sim.near(e.pos, reach + e.radius + 5.0).any(func(o: Entity) -> bool:
+			return _is_enemy(o) and e.gap_to(o) <= reach)
+		if busy != e.anchored:
+			_order({type = &"detach" if e.anchored else &"anchor", units = [e.id]})
 
 
 ## Drops the troops waiting at home onto a wave that has reached the enemy.
