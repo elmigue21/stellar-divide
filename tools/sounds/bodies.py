@@ -142,11 +142,6 @@ def burst_rail(r, take):
 
 
 @sound
-def burst_wave(r, take):
-    return room(r, mix((plasma(r, 0.4, 190 * vary(r, 0.12)), 0.8), (sharp(r, "metal"), 0.7), (whoosh(r, 0.35, 3200, 900, 0.1), 0.5), (thump(0.3, 160, 55, 0.07), 0.7)), 0.7, 0.22, 4500)
-
-
-@sound
 def hit_shield(r, take):
     """A blow caught by an energy shield."""
     n = count(0.4)
@@ -503,15 +498,42 @@ def alien_select(r, take):
     return room(r, mix((trill, 0.8), (squelch(r, 0.15, 900), 0.2, 0.2)), 0.5, 0.25)
 
 
-# --- Close hits of the two giants ---
+# --- Blades, and the Iron Golem's hammer ---
 
-def blazing(r, stuff):
-    """A burning blade as long as a cart goes through."""
-    n = count(0.55)
-    sear = high(noise(r, n), 2600) * np.abs(unit(low(r.standard_normal(n), 80))) * decay(n, 0.14, 0.004)
-    flare = fm(n, curve(n, (0, 420 * vary(r, 0.12)), (0.2, 170), (1, 90), log=True), 1.01, 3.0) * decay(n, 0.13)
-    ring = struck(r, 0.9, 560 * vary(r, 0.12), PLATE, 0.16, 0.75)
-    return room(r, mix((surface(r, stuff, 0.9), 0.9), (ring, 0.7 if stuff == "metal" else 0.2), (flare, 0.7), (unit(sear), 0.45, 0.015), (thump(0.5, 130, 42, 0.12), 1.0), (tick(r, 3800, 0.02), 0.6)), 0.8, 0.22, 4500)
+def glow_clash(r, stuff, size=1.0):
+    """A blade of light bites: a white crack, a screaming flare and a long sizzle. Bigger blades burn lower and longer."""
+    n = count(0.5 * size ** 0.6)
+    k = vary(r, 0.14) / size ** 0.45
+    spits = np.abs(unit(low(r.standard_normal(n), 130))) ** 2
+    sizzle = band(noise(r, n), 2600, 11000) * (0.25 + spits) * decay(n, 0.13 * size ** 0.6, 0.0006)
+    flare = fm(n, curve(n, (0, 2100 * k), (0.12, 1150 * k), (1, 520 * k), log=True), 1.37, curve(n, (0, 5.5), (0.3, 3), (1, 1))) * decay(n, 0.085 * size ** 0.5, 0.0006)
+    buzz = drive(saw(n, 118 * k) + saw(n, 119.7 * k), 2.5) * (0.4 + spits) * decay(n, 0.12 * size ** 0.6, 0.001)
+    layers = [(unit(sizzle), 1.0), (flare, 0.75), (band(buzz, 180, 3200), 0.5), (high(noise(r, count(0.012)), 2500) * decay(count(0.012), 0.003, 0.0001), 1.0)]
+    if size > 1.5:
+        layers.append((thump(0.5, 140, 44, 0.11), 0.7))
+    if stuff == "metal":
+        layers.append((struck(r, 0.7, 1500 * k, BAR, 0.13, 0.6, 0.03), 0.4))
+    elif stuff == "wood":
+        layers += [(tick(r, r.uniform(1800, 4200), 0.012), 0.4, r.uniform(0.04, 0.35)) for _ in range(7)]
+    else:
+        layers.append((high(squelch(r, 0.2, 1100), 500), 0.35, 0.01))
+    return room(r, mix(*layers), 0.5, 0.16, 7000)
+
+
+def steel_clash(r, stuff, take):
+    """A saber: a bright ring and the edge sliding off, nothing dull in it."""
+    k = (0.9, 1.0, 1.12, 1.24)[take] * vary(r, 0.03)
+    n = count(0.16)
+    slide = moving_noise(r, n, [(0, 4200 * k), (1, 9500 * k)], 0.3) * decay(n, 0.04, 0.004)
+    blade = [1, 1.51, 2.13, 2.76, 3.47, 4.3, 5.4]
+    ring = mix((struck(r, 0.7, 1480 * k, blade, 0.15, 0.85, 0.04, 0.4), 1.0), (struck(r, 0.6, 2150 * k * vary(r, 0.05), blade, 0.11, 0.8, 0.04, 0.4), 0.8, r.uniform(0.004, 0.02)))
+    much = {"metal": 1.0, "wood": 0.6, "flesh": 0.45}[stuff]
+    layers = [(ring, much), (slide, 0.6), (tick(r, 6200 * k, 0.012), 0.8)]
+    if stuff == "flesh":
+        layers.append((high(squelch(r, 0.16, 1300), 600), 0.5, 0.006))
+    elif stuff == "wood":
+        layers.append((high(struck(r, 0.12, 900 * k, WOOD, 0.018, 0.7), 500), 0.5))
+    return room(r, high(mix(*layers), 450), 0.5, 0.14, 8000)
 
 
 def hammer(r, stuff):
@@ -522,9 +544,11 @@ def hammer(r, stuff):
                        *chips, (rune(r, 0.6, 98), 0.35, 0.02)), 0.8, 0.2, 2400)
 
 
-for _how, _maker in {"blazing": blazing, "hammer": hammer}.items():
+for _how, _maker in {"glow": glow_clash, "blazing": lambda r, stuff: glow_clash(r, stuff, 2.2), "hammer": hammer}.items():
     for _stuff in ("metal", "flesh", "wood"):
         family(f"hit_{_how}_{_stuff}", lambda r, take, m=_maker, s=_stuff: m(r, s))
+for _stuff in ("metal", "flesh", "wood"):
+    family(f"hit_steel_{_stuff}", lambda r, take, s=_stuff: steel_clash(r, s, take))
 
 
 # --- The Iron Golem, which has no words: iron and rock that move by themselves ---

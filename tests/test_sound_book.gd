@@ -35,7 +35,7 @@ func test_every_unit_has_its_sounds(t: T) -> void:
 
 func _check_attack(t: T, book: SoundBook, defs: Defs, id: StringName) -> void:
 	var weapon := defs.weapon(id)
-	if weapon.has("shot"):
+	if weapon.has("shot") and not weapon.has("moves"):
 		t.ok(book.sounds.has(book.attack(id)), "%s attacks with %s" % [id, book.attack(id)])
 	else:
 		for move: String in weapon.get("moves", ["chop"]):
@@ -56,7 +56,7 @@ func test_no_two_units_attack_alike(t: T) -> void:
 			continue  # It is the same tower, walking.
 		var weapon := defs.weapon(id)
 		var own: Array = weapon.get("moves", []).map(func(move: String) -> StringName: return book.swing(id, move))
-		if weapon.has("shot"):
+		if book.attack(id) != &"":
 			own.append(book.attack(id))
 		for sound: StringName in own:
 			t.ok(not owners.has(sound), "%s doesn't sound like %s" % [id, owners.get(sound, "")])
@@ -89,13 +89,17 @@ func test_every_building_has_its_sounds(t: T) -> void:
 
 func test_landings_suit_the_weapon_and_the_victim(t: T) -> void:
 	var book := SoundBook.new(Defs.load_all())
-	t.eq(book.landing(&"orc_gorefang", &"human_aegis", true), [&"hit_shield"], "a shield catches it")
-	t.eq(book.landing(&"orc_gorefang", &"human_aegis", false), [&"hit_sharp_metal"], "then it reaches the armour")
-	t.eq(book.landing(&"orc_gorefang", &"training_dummy", false), [&"hit_dummy"], "straw is straw")
+	t.eq(book.landing(&"orc_warbrute", &"human_aegis", true), [&"hit_shield"], "a shield catches it")
+	t.eq(book.landing(&"orc_warbrute", &"human_aegis", false), [&"hit_blunt_metal"], "then it reaches the armour")
+	t.eq(book.landing(&"orc_warbrute", &"training_dummy", false), [&"hit_dummy"], "straw is straw")
+	t.eq(book.landing(&"human_vanguard", &"orc_gorefang", false), [&"hit_glow_flesh"], "a blade of light sizzles")
+	t.eq(book.landing(&"human_vanguard", &"training_dummy", false), [&"hit_glow_metal"], "on a dummy too")
+	t.eq(book.landing(&"elf_sylvan_stalker", &"human_aegis", true), [&"hit_steel_metal", &"hit_shield"], "steel rings even on a shield")
+	t.eq(book.landing(&"human_paladin", &"orc_gorefang", false), [&"hit_blazing_flesh"], "the great sword blazes")
 	t.eq(book.landing(&"human_incinerator", &"elf_thornling", false), [&"hit_flames"], "fire burns anything")
 	t.eq(book.landing(&"elf_thornspire", &"orc_gorefang", false), [&"hit_thorn_flesh"], "thorns stick")
 	t.eq(book.landing(&"human_atlas", &"orc_gorefang", false), [&"burst_plasma"], "plasma bursts")
-	t.eq(book.landing(&"dwarf_iron_golem", &"", false), [&"burst_rock"], "the ground breaks even with nobody there")
+	t.eq(book.landing(&"dwarf_iron_golem", &"human_aegis", false), [&"hit_hammer_metal"], "the rune hammer falls")
 	t.eq(book.landing_times(&"human_incinerator"), [0.0], "a jet is one long sound")
 	t.ok(book.landing_times(&"human_suppressor").size() > 3, "a machine gun hits again and again")
 

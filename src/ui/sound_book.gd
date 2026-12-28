@@ -57,12 +57,12 @@ func answer(def_id: StringName, mood: StringName) -> StringName:
 	return line if sounds.has(line) else &""
 
 
-## What leaves a weapon: its shot, or the wave or quake that a giant's blow sends out. Empty for plain fighters.
+## What leaves a weapon. Empty for fighters, who are heard swinging.
 func attack(def_id: StringName) -> StringName:
-	var shot: String = _defs.weapon(def_id).get("shot", "")
-	if shot == "":
+	var weapon := _defs.weapon(def_id)
+	if weapon.has("moves") or not weapon.has("shot"):
 		return &""
-	return StringName(_about(def_id).get("attack", def_id) + ("_" + shot if shot in ["wave", "quake"] else ""))
+	return StringName(_about(def_id).get("attack", def_id))
 
 
 ## A fighter's weapon on its way. Each of its moves sounds different.
@@ -73,24 +73,31 @@ func swing(def_id: StringName, move: String) -> StringName:
 ## What is heard where an attack lands: how depends on the weapon, and the rest on what the victim is made of.
 func landing(def_id: StringName, victim: StringName, shielded: bool) -> Array[StringName]:
 	var weapon := _defs.weapon(def_id)
-	var shot: String = weapon.get("shot", "")
+	var shot: String = "" if weapon.has("moves") else weapon.get("shot", "")
 	var heard: Array[StringName] = []
-	if shot in ["rocket", "quake"] or weapon.has("burst"):
-		heard.append(StringName("burst_%s" % {"rocket": "fire", "quake": "rock"}.get(shot, weapon.get("burst", ""))))
-	elif shot in ["beam", "rail", "bolt", "flak", "wave"]:
+	if shot == "rocket" or weapon.has("burst"):
+		heard.append(StringName("burst_%s" % weapon.get("burst", "fire")))
+	elif shot in ["beam", "rail", "bolt", "flak"]:
 		heard.append(StringName("burst_%s" % shot))
 	if victim == &"":
 		return heard
-	if victim == Practice.DUMMY:
-		heard.append(&"hit_dummy")
-	elif shielded:
+	var body: String = _about(victim).get("body", "wood")
+	# Swords and giants' weapons ring out over whatever they strike, even a dummy.
+	var blade: String = _about(def_id).get("hit", "")
+	if blade != "":
+		heard.append(StringName("hit_%s_%s" % [blade, "metal" if shielded or victim == Practice.DUMMY else body]))
+	if shielded:
 		heard.append(&"hit_shield")
+	elif blade != "":
+		pass
+	elif victim == Practice.DUMMY:
+		heard.append(&"hit_dummy")
 	elif shot in ["vine", "flames"]:
 		heard.append(StringName("hit_%s" % shot))
 	elif heard.is_empty():
 		var how: String = {"bullet": "bullet", "pellets": "pellets", "musket": "ball", "thorns": "thorn"}.get(
-				shot, "blunt" if _about(def_id).get("blunt", false) else _about(def_id).get("hit", "sharp"))
-		heard.append(StringName("hit_%s_%s" % [how, _about(victim).get("body", "wood")]))
+				shot, "blunt" if _about(def_id).get("blunt", false) else "sharp")
+		heard.append(StringName("hit_%s_%s" % [how, body]))
 	return heard
 
 
