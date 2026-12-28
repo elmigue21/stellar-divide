@@ -58,3 +58,4 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 - `src/sim/`: the rules, with no drawing or networking; runs only on the host
 - `src/net/`: connection, and what each player is told
 - `src/ui/`: everything on screen
+- `docs/animation-standard.md`: the rules every animation follows
