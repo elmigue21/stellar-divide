@@ -15,7 +15,7 @@ const CLASSES := {
 	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
 }
 const EXTRA_CLASS := {
-	"elf_lifebloom": "sprout", "orc_drop_pod": "pod",
+	"elf_lifebloom": "sprout", "orc_drop_pod": "pod", "alien_small": "light", "alien_large": "heavy",
 	"dwarf_stonebreaker_cannon_mobile": "walking_tower", "dwarf_stormhammer_battery_mobile": "walking_tower",
 }
 
@@ -92,7 +92,7 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	_expect(parts.size() <= MAX_NODES, "%d nodes" % parts.size())
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
 	_expect(bounds.position.y > -0.02 and bounds.position.y < 0.05, "doesn't stand on the ground")
-	if id == "deposit":
+	if id == "deposit" or id.begins_with("alien"):
 		_expect(not materials.has("Team"), "neutral, shouldn't have Team")
 	else:
 		_expect(materials.has("Team") and materials.Team.albedo_color.is_equal_approx(Color.WHITE), "no white Team material")

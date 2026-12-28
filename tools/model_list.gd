@@ -3,13 +3,14 @@
 ## Both take races after a "--" (default: all) and, to use definitions from elsewhere, "data=<folder>".
 extends RefCounted
 
-const RACES: Array[String] = ["human", "elf", "dwarf", "orc"]
+const RACES: Array[String] = ["human", "elf", "dwarf", "orc", "alien"]
 ## Models with no unit or building entry of their own.
 const EXTRAS := {
 	"human": ["human_rally_flag", "deposit"],
 	"elf": ["elf_lifebloom"],
 	"dwarf": [],
 	"orc": ["orc_drop_pod"],
+	"alien": ["alien_small", "alien_large"],
 }
 
 var races: Array[String] = []
@@ -41,4 +42,5 @@ func building_ids(race: String) -> Array:
 
 
 func all_ids(race: String) -> Array:
-	return unit_ids(race) + building_ids(race) + EXTRAS[race]
+	var ids := unit_ids(race) + building_ids(race)
+	return ids + EXTRAS[race].filter(func(id: String) -> bool: return id not in ids)
