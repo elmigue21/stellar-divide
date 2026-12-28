@@ -20,7 +20,7 @@ void fragment() {
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(200, 200)
-	size_flags_vertical = SIZE_SHRINK_END
+	size = custom_minimum_size
 	var under := TextureRect.new()
 	under.texture = ground
 	under.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

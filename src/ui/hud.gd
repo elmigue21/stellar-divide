@@ -8,8 +8,13 @@ signal order(order: Dictionary)
 signal leave
 
 const MESSAGE_SECONDS := 4.0
-const COLUMNS := 6
-const BUTTON := 56
+const COLUMNS := 5
+const BUTTON := 62
+## The console: its size, and where its openings are. tools/console_art.py paints it to match.
+const CONSOLE := 248.0
+const LOW := 72.0
+const LEFT := 400.0
+const RIGHT := 380.0
 ## The order that plants each race's special.
 const PLANTS := {&"human_rally_flag": &"flag", &"elf_lifebloom": &"sprout"}
 
@@ -22,18 +27,29 @@ var _army := Label.new()
 var _workers := Label.new()
 var _message := Label.new()
 var _message_left := 0.0
-var _portrait := Style.picture(null, 72)
-var _name := Style.heading("", 22)
-var _health := ProgressBar.new()
-var _details := Label.new()
-## Says what the button under the mouse does.
-var _hint := Label.new()
+var _portrait: Portrait
+var _health := Label.new()
+var _name := Style.heading("", 21)
+var _status := Label.new()
+var _stats := HBoxContainer.new()
 var _queue := HBoxContainer.new()
+var _work := ProgressBar.new()
+var _work_text := Style.note("")
+var _single := VBoxContainer.new()
+var _group := GridContainer.new()
+var _group_shown: Array[int] = []
+var _tiles: Dictionary[int, UnitTile] = {}
+var _tip := PanelContainer.new()
+var _tip_name := Style.heading("", 18)
+var _tip_text := Label.new()
+var _tip_reason := Label.new()
+var _menu := PanelContainer.new()
 var _commands := GridContainer.new()
 var _ending := PanelContainer.new()
 var _ending_text := Style.heading("", 40)
 ## [button, def_id] for buttons that depend on money and requirements.
 var _priced: Array[Array] = []
+var _asking := false
 var _shown := ""
 var _queue_shown := ""
 
@@ -47,63 +63,17 @@ func _ready() -> void:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
-	var layout := VBoxContainer.new()
-	layout.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# A theme does not pass through a CanvasLayer by itself.
-	layout.theme = Style.theme()
-	add_child(layout)
-	layout.add_child(_make_top())
-	var space := Control.new()
-	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.add_child(space)
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.add_theme_font_size_override("font_size", 20)
-	_message.add_theme_color_override("font_color", Style.GOLD_BRIGHT)
-	_message.add_theme_color_override("font_outline_color", Style.NIGHT)
-	_message.add_theme_constant_override("outline_size", 8)
-	layout.add_child(_message)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 0)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.add_child(row)
-	_panel(row).add_child(minimap)
-	var about := HBoxContainer.new()
-	var middle_panel := _panel(row)
-	middle_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	middle_panel.add_child(about)
-	_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	about.add_child(_portrait)
-	var middle := VBoxContainer.new()
-	middle.add_theme_constant_override("separation", 5)
-	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	about.add_child(middle)
-	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	middle.add_child(_name)
-	_health.show_percentage = false
-	_health.custom_minimum_size = Vector2(220, 8)
-	_health.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	middle.add_child(_health)
-	middle.add_child(_details)
-	middle.add_child(_queue)
-	_queue.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-	# A big mixed army must not push the panel up over the battlefield.
-	_details.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_details.max_lines_visible = 6
-	_queue.clip_contents = true
-	_commands.columns = COLUMNS
-	_commands.add_theme_constant_override("h_separation", 5)
-	_commands.add_theme_constant_override("v_separation", 5)
-	_commands.custom_minimum_size = Vector2(COLUMNS * (BUTTON + 5) - 5, 3 * (BUTTON + 5) - 5)
-	_hint.add_theme_font_size_override("font_size", 14)
-	_hint.add_theme_color_override("font_color", Style.GOLD)
-	_hint.clip_text = true
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 4)
-	right.add_child(_hint)
-	right.add_child(_commands)
-	_panel(row).add_child(right)
+	var screen := Control.new()
+	screen.theme = Style.theme()
+	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(screen)
+	_make_top(screen)
+	_make_console(screen)
+	_make_message(screen)
+	_make_tip(screen)
+	_make_menu(screen)
 	_make_ending()
 	_selection.changed.connect(_refresh)
 	_state.own_changed.connect(_refresh)
@@ -142,65 +112,137 @@ func _refresh() -> void:
 		item[0].set_meta("reason", reason)
 
 
-func _show_details() -> void:
-	var lines: Array[String] = []
-	var counts: Dictionary[String, int] = {}
+## The selected thing worth showing first: the costliest.
+func _lead() -> int:
+	var best := -1
 	for id in _selection.ids:
-		var def := _def(_state.entities[id].def_id)
-		counts[def.name] = counts.get(def.name, 0) + 1
-	_portrait.visible = not _selection.ids.is_empty()
-	_health.visible = false
-	_name.text = ""
-	if not _selection.ids.is_empty():
-		_portrait.texture = Style.icon_for(_def(_state.entities[_selection.ids[0]].def_id))
-	if _selection.ids.size() > 1:
-		_name.text = "%d selected" % _selection.ids.size()
-	for def_name in counts:
-		lines.append(def_name if counts[def_name] == 1 else "%s x%d" % [def_name, counts[def_name]])
-	if _selection.ids.size() == 1:
-		var e := _state.entities[_selection.ids[0]]
-		var def := _def(e.def_id)
-		_name.text = lines.pop_back()
-		if def.has("hp"):
-			_health.visible = true
-			_health.value = e.hp * 100.0
-			lines.append("Health %d/%d" % [ceili(e.hp * def.hp), def.hp])
-		if e.side >= 0:
-			lines.append(_selection.sides[e.side].name)
-		if not e.finished:
-			lines.append("On its way down" if _race_of(e) == "orc" else "Under construction")
-		elif e.airborne:
-			lines.append("Falling")
-		elif e.changing:
-			lines.append("Changing")
-		elif e.anchored:
-			lines.append("Anchored: takes half damage, can't move")
-		elif not e.connected:
-			lines.append("Cut off from the vines")
-	_details.text = ("\n" if _selection.ids.size() == 1 else ", ").join(lines)
+		if best < 0 or _def(_state.entities[id].def_id).get("cost", 0) > _def(_state.entities[best].def_id).get("cost", 0):
+			best = id
+	return best
+
+
+func _show_details() -> void:
+	var lead := _lead()
+	_single.visible = _selection.ids.size() == 1
+	_group.visible = _selection.ids.size() > 1
+	_health.visible = lead >= 0
+	if lead < 0:
+		_portrait.show_one(&"", -1)
+		_group_shown.clear()
+		return
+	var e := _state.entities[lead]
+	var def := _def(e.def_id)
+	_portrait.show_one(e.def_id, e.side)
+	_health.visible = def.has("hp")
+	if def.has("hp"):
+		_health.text = "%d / %d" % [ceili(e.hp * def.hp), def.hp]
+		_health.add_theme_color_override("font_color", Style.health_color(e.hp).lightened(0.35))
+	if _single.visible:
+		_show_single(e, def)
+	else:
+		_show_group()
+
+
+func _show_single(e: ClientState.Seen, def: Dictionary) -> void:
+	_group_shown.clear()
+	_name.text = def.name
+	_status.text = _status_of(e)
+	_stats.visible = def.has("damage") and def.has("range")
+	if _stats.visible:
+		var values := [def["class"].capitalize() if def.has("class") else "Tower", str(int(def.damage)), str(int(def.range))]
+		for i in values.size():
+			_stats.get_child(i * 2 + 1).text = values[i]
+
+
+func _status_of(e: ClientState.Seen) -> String:
+	var words: Array[String] = []
+	if e.side >= 0 and e.side != _selection.my_side:
+		words.append(_selection.sides[e.side].name)
+	if not e.finished:
+		words.append("On its way down" if _race_of(e) == "orc" else "Under construction")
+	elif e.airborne:
+		words.append("Falling")
+	elif e.changing:
+		words.append("Changing")
+	elif e.anchored:
+		words.append("Anchored: takes half damage, can't move")
+	elif not e.connected:
+		words.append("Cut off from the vines")
+	return "  -  ".join(words)
+
+
+## Every selected thing as a small tile. Click one to pick it, Ctrl-click for all of its kind, Shift-click to drop it.
+func _show_group() -> void:
+	if _group_shown != _selection.ids:
+		_group_shown = _selection.ids.duplicate()
+		_tiles.clear()
+		for child in _group.get_children():
+			_group.remove_child(child)
+			child.queue_free()
+		_group.columns = maxi(int((_group.get_parent_control().size.x + 4.0) / (UnitTile.SIZE + 4.0)), 1)
+		var order := _group_shown.duplicate()
+		order.sort_custom(func(a: int, b: int) -> bool:
+			var first := _def(_state.entities[a].def_id)
+			var second := _def(_state.entities[b].def_id)
+			return a < b if first == second else [first.get("cost", 0), first.name] > [second.get("cost", 0), second.name])
+		var room := _group.columns * 3
+		for i in mini(order.size(), room):
+			if i == room - 1 and order.size() > room:
+				var more := Style.note("+%d" % (order.size() - i))
+				more.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				_group.add_child(more)
+				break
+			var id: int = order[i]
+			var tile := UnitTile.new(_def(_state.entities[id].def_id))
+			tile.pressed.connect(_pick_tile.bind(id))
+			_group.add_child(tile)
+			_tiles[id] = tile
+	for id in _tiles:
+		_tiles[id].health = _state.entities[id].hp
+
+
+func _pick_tile(id: int) -> void:
+	if Input.is_key_pressed(KEY_SHIFT):
+		_selection.add([id])
+	elif Input.is_key_pressed(KEY_CTRL):
+		var kind := _state.entities[id].def_id
+		_selection.pick(_selection.ids.filter(func(other: int) -> bool: return _state.entities[other].def_id == kind))
+	else:
+		_selection.pick([id])
 
 
 func _show_queue() -> void:
-	var building := _producer()
-	var jobs: Array = _state.own.get("buildings", {}).get(building, {}).get("queue", [])
+	var building := _producer() if _single.visible else -1
+	var known: Dictionary = _state.own.get("buildings", {})
+	var jobs: Array = known.get(building, {}).get("queue", [])
 	var key := str(building, jobs.map(func(job: Dictionary) -> StringName: return job.def))
 	if key != _queue_shown:
 		_queue_shown = key
 		for child in _queue.get_children():
 			_queue.remove_child(child)
 			child.queue_free()
-		for i in jobs.size():
-			var button := Button.new()
-			button.focus_mode = Control.FOCUS_NONE
-			button.tooltip_text = "Cancel"
-			button.add_theme_font_size_override("font_size", 14)
-			button.add_theme_constant_override("icon_max_width", 26)
-			button.icon = Style.icon_for(_def(jobs[i].def))
-			button.pressed.connect(func() -> void: order.emit({type = &"cancel", target = building, index = i}))
-			_queue.add_child(button)
-	for i in jobs.size():
-		var left := " %ds" % ceili(jobs[i].left) if i == 0 else ""
-		_queue.get_child(i).text = "%s%s" % [_def(jobs[i].def).name, left]
+		for i in Production.QUEUE_LIMIT if not jobs.is_empty() else 0:
+			if i < jobs.size():
+				var tile := UnitTile.new(_def(jobs[i].def))
+				tile.tooltip_text = "Cancel %s" % _def(jobs[i].def).name
+				tile.pressed.connect(func() -> void: order.emit({type = &"cancel", target = building, index = i}))
+				_queue.add_child(tile)
+			else:
+				var empty := Panel.new()
+				empty.custom_minimum_size = Vector2.ONE * UnitTile.SIZE
+				empty.add_theme_stylebox_override("panel", Style.framed("button_disabled", 14, 0))
+				empty.modulate.a = 0.5
+				_queue.add_child(empty)
+	_work.visible = false
+	_work_text.text = ""
+	if not jobs.is_empty():
+		var def := _def(jobs[0].def)
+		_work.visible = true
+		_work.value = clampf(1.0 - jobs[0].left / def.time, 0.0, 1.0) * 100.0
+		_work_text.text = "%s  %ds" % [def.name, ceili(jobs[0].left)]
+	elif _single.visible and not _state.entities[_selection.ids[0]].finished and known.has(_selection.ids[0]):
+		_work.visible = true
+		_work.value = known[_selection.ids[0]].progress * 100.0
 
 
 ## The one selected building whose queue is shown and used: the least busy of its kind.
@@ -270,12 +312,12 @@ func _make_buttons(offer: Array) -> void:
 		_commands.remove_child(child)
 		child.queue_free()
 	_priced.clear()
-	_hint.text = ""
+	_tip.hide()
 	for item: Array in offer:
 		var button := CommandButton.new()
 		_commands.add_child(button)
-		button.mouse_entered.connect(_show_hint.bind(button))
-		button.mouse_exited.connect(func() -> void: _hint.text = "")
+		button.mouse_entered.connect(_show_tip.bind(button))
+		button.mouse_exited.connect(_tip.hide)
 		match item[0]:
 			&"stop":
 				button.set_up("Stop (S)", Style.icon("stop"))
@@ -300,6 +342,7 @@ func _make_buttons(offer: Array) -> void:
 				var def := _def(item[1])
 				var picture := Style.icon(String(item[0])) if item[0] in PLANTS.values() else Style.icon_for(def)
 				button.set_up("%s (%d)" % [def.name, def.cost], picture, def.cost, Style.tier_of(def))
+				button.about = _describe(def)
 				_priced.append([button, item[1]])
 				if item[0] in [&"train", &"research"]:
 					button.pressed.connect(func() -> void:
@@ -308,28 +351,178 @@ func _make_buttons(offer: Array) -> void:
 					button.pressed.connect(func() -> void: wants_spot.emit(item[0], item[1]))
 
 
-func _show_hint(button: CommandButton) -> void:
-	var reason: String = button.get_meta("reason", "")
-	_hint.text = button.label + ("  -  " + reason if reason != "" else "")
+func _show_tip(button: CommandButton) -> void:
+	_tip_name.text = button.label
+	_tip_text.text = button.about
+	_tip_text.visible = button.about != ""
+	_tip_reason.text = button.get_meta("reason", "")
+	_tip_reason.visible = _tip_reason.text != ""
+	_tip.reset_size()
+	_tip.show()
 
 
-func _panel(row: HBoxContainer) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Style.framed("panel", 34, 17))
-	row.add_child(panel)
-	return panel
+## What something is for, from its numbers.
+func _describe(def: Dictionary) -> String:
+	if def.get("class") == "worker":
+		return "Builds structures."
+	if def.has("class"):
+		return "%s unit. Hits %s.\nHealth %d   Damage %d   Range %d" % [def["class"].capitalize(),
+				{"ground": "ground targets", "air": "flying targets", "both": "ground and flying targets"}.get(def.targets, "targets"),
+				def.hp, def.damage, def.range]
+	if def.has("radius"):
+		return "Strengthens your troops nearby." if def.has("damage") else "Heals your troops nearby."
+	return {"town_hall": "The heart of your base.", "resource": "Gathers minerals. Goes on a deposit.",
+			"melee": "Trains close fighters.", "ranged": "Trains ranged troops.", "heavy": "Trains heavy troops.",
+			"mech": "Builds giant war machines.", "upgrade": "Researches upgrades.", "ground_tower": "Shoots ground targets.",
+			"air_tower": "Shoots flying targets."}.get(def.get("role", ""), "Upgrade for your whole army.")
 
 
-func _make_top() -> Control:
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var left := Control.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(left)
+## A plain area that holds one part of the console. Offsets are from the bottom corners, `from_right` for the right one.
+func _slot(console: Control, box: Rect2, from_right := false) -> Control:
+	var slot := Control.new()
+	console.add_child(slot)
+	slot.set_anchors_preset(Control.PRESET_TOP_RIGHT if from_right else Control.PRESET_TOP_LEFT)
+	slot.offset_left = box.position.x
+	slot.offset_top = box.position.y
+	slot.offset_right = box.end.x
+	slot.offset_bottom = box.end.y
+	return slot
+
+
+func _make_console(screen: Control) -> void:
+	var console := Control.new()
+	console.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	console.offset_top = -CONSOLE
+	console.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(console)
+	# The ends keep their shape on any screen; only the middle stretches.
+	var picture: Texture2D = load("res://assets/ui/console_%s.png" % _race())
+	var zoom := picture.get_height() / CONSOLE
+	var width := picture.get_width() / zoom
+	for part: Array in [[0.0, LEFT, 0.0, 0.0, 0.0, LEFT], [LEFT, width - RIGHT, 0.0, 1.0, LEFT, -RIGHT], [width - RIGHT, width, 1.0, 1.0, -RIGHT, 0.0]]:
+		var cut := AtlasTexture.new()
+		cut.atlas = picture
+		cut.region = Rect2(part[0] * zoom, 0, (part[1] - part[0]) * zoom, picture.get_height())
+		var rect := Style.picture(cut, 0)
+		rect.stretch_mode = TextureRect.STRETCH_SCALE
+		rect.anchor_left = part[2]
+		rect.anchor_right = part[3]
+		rect.anchor_bottom = 1.0
+		rect.offset_left = part[4]
+		rect.offset_right = part[5]
+		console.add_child(rect)
+	# Clicks on the console must not reach the battlefield.
+	_slot(console, Rect2(0, 6, 268, CONSOLE - 6))
+	var middle := _slot(console, Rect2(268, LOW, 0, CONSOLE - LOW))
+	middle.anchor_right = 1.0
+	middle.offset_right = -RIGHT
+	_slot(console, Rect2(-RIGHT, 6, RIGHT, CONSOLE - 6), true)
+
+	_slot(console, Rect2(22, 28, 200, 200)).add_child(minimap)
+	var face := _slot(console, Rect2(258, 92, 130, 140))
+	_portrait = Portrait.new(_selection.defs)
+	_portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.add_child(_portrait)
+	_health.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_health.offset_top = -24.0
+	_health.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_health.add_theme_font_size_override("font_size", 15)
+	_health.add_theme_color_override("font_outline_color", Style.NIGHT)
+	_health.add_theme_constant_override("outline_size", 7)
+	face.add_child(_health)
+
+	var about := _slot(console, Rect2(410, 96, 0, 134))
+	about.anchor_right = 1.0
+	about.offset_right = -384.0
+	about.clip_contents = true
+	_single.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_single.add_theme_constant_override("separation", 3)
+	about.add_child(_single)
+	_single.add_child(_name)
+	for label: Label in [_status, _work_text]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.add_theme_font_size_override("font_size", 15)
+	_status.add_theme_color_override("font_color", Style.MUTED)
+	_single.add_child(_status)
+	_stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	for item: Array in [["heavy", "Class"], ["attack", "Damage"], ["ranged", "Range"]]:
+		var icon := Style.picture(Style.icon(item[0]), 30)
+		icon.mouse_filter = Control.MOUSE_FILTER_STOP
+		icon.tooltip_text = item[1]
+		_stats.add_child(icon)
+		var value := Label.new()
+		value.custom_minimum_size.x = 56
+		_stats.add_child(value)
+	_single.add_child(_stats)
+	_queue.alignment = BoxContainer.ALIGNMENT_CENTER
+	_queue.add_theme_constant_override("separation", 4)
+	_single.add_child(_queue)
+	_work.show_percentage = false
+	_work.custom_minimum_size = Vector2(240, 8)
+	_work.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_single.add_child(_work)
+	_single.add_child(_work_text)
+	_group.add_theme_constant_override("h_separation", 4)
+	_group.add_theme_constant_override("v_separation", 1)
+	about.add_child(_group)
+
+	_commands.columns = COLUMNS
+	_commands.add_theme_constant_override("h_separation", 4)
+	_commands.add_theme_constant_override("v_separation", 4)
+	_slot(console, Rect2(-344, 31, 326, 194), true).add_child(_commands)
+
+
+func _make_message(screen: Control) -> void:
+	_message.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_message.offset_top = -CONSOLE + LOW - 44.0
+	_message.offset_bottom = -CONSOLE + LOW - 14.0
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.add_theme_font_size_override("font_size", 20)
+	_message.add_theme_color_override("font_color", Style.GOLD_BRIGHT)
+	_message.add_theme_color_override("font_outline_color", Style.NIGHT)
+	_message.add_theme_constant_override("outline_size", 8)
+	screen.add_child(_message)
+
+
+## The box above the command card that explains the button under the mouse.
+func _make_tip(screen: Control) -> void:
+	_tip.add_theme_stylebox_override("panel", Style.framed("inset", 12, 12, 14))
+	_tip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_tip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_tip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_tip.offset_right = -8.0
+	_tip.offset_bottom = -CONSOLE - 6.0
+	_tip.custom_minimum_size.x = 340
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.add_child(box)
+	_tip_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_tip_text.add_theme_font_size_override("font_size", 15)
+	_tip_reason.add_theme_font_size_override("font_size", 15)
+	_tip_reason.add_theme_color_override("font_color", Style.WARNING)
+	for label: Label in [_tip_name, _tip_text, _tip_reason]:
+		box.add_child(label)
+	_tip.hide()
+	screen.add_child(_tip)
+
+
+func _make_top(screen: Control) -> void:
+	var open := Button.new()
+	open.focus_mode = Control.FOCUS_NONE
+	open.text = "Menu (F10)"
+	open.add_theme_font_size_override("font_size", 14)
+	open.pressed.connect(toggle_menu)
+	open.position = Vector2(4, 3)
+	screen.add_child(open)
 	var plate := PanelContainer.new()
 	plate.add_theme_stylebox_override("panel", Style.framed("button", 14, 4, 22))
-	top.add_child(plate)
+	plate.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	plate.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	plate.offset_right = -4.0
+	plate.offset_top = 3.0
+	screen.add_child(plate)
 	var counts := HBoxContainer.new()
 	plate.add_child(counts)
 	for item: Array in [["minerals", _minerals, "Minerals"], ["melee", _army, "Army"], ["worker", _workers, "Workers"]]:
@@ -337,31 +530,51 @@ func _make_top() -> Control:
 		picture.mouse_filter = Control.MOUSE_FILTER_STOP
 		picture.tooltip_text = item[2]
 		counts.add_child(picture)
-		item[1].custom_minimum_size.x = 74
+		item[1].custom_minimum_size.x = 64
 		counts.add_child(item[1])
-	var right := HBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.alignment = BoxContainer.ALIGNMENT_END
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(right)
+
+
+func _make_menu(screen: Control) -> void:
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(center)
+	center.add_child(_menu)
+	_menu.custom_minimum_size.x = 340
+	var box := VBoxContainer.new()
+	_menu.add_child(box)
+	box.add_child(Style.heading("Menu", 34))
+	var back := Button.new()
+	back.text = "Return to the game"
+	back.pressed.connect(_menu.hide)
+	box.add_child(back)
 	var give_up := Button.new()
-	give_up.focus_mode = Control.FOCUS_NONE
-	give_up.icon = Style.icon("surrender")
 	give_up.text = "Surrender"
-	give_up.add_theme_font_size_override("font_size", 14)
-	give_up.add_theme_constant_override("icon_max_width", 22)
-	give_up.pressed.connect(_confirm_surrender)
-	right.add_child(give_up)
-	return top
+	give_up.pressed.connect(func() -> void:
+		_menu.hide()
+		_confirm_surrender())
+	box.add_child(give_up)
+	_menu.hide()
+
+
+func toggle_menu() -> void:
+	_menu.visible = not _menu.visible
+
+
+## Whether something is open that needs the mouse to be free. The battle goes on meanwhile.
+func menu_open() -> bool:
+	return _menu.visible or _ending.visible or _asking
 
 
 func _confirm_surrender() -> void:
+	_asking = true
 	var ask := ConfirmationDialog.new()
 	ask.theme = Style.theme()
 	ask.dialog_text = "Give up this match?"
 	ask.confirmed.connect(func() -> void: order.emit({type = &"surrender"}))
 	ask.visibility_changed.connect(func() -> void:
 		if not ask.visible:
+			_asking = false
 			ask.queue_free())
 	add_child(ask)
 	ask.popup_centered()

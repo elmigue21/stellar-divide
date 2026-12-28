@@ -4,6 +4,8 @@ extends Button
 
 ## The full wording, shown when the mouse is over it.
 var label := ""
+## What it does, for the box above the card.
+var about := ""
 var _cost := 0
 var _tier := ""
 

@@ -128,6 +128,10 @@ static func backdrop() -> TextureRect:
 	return rect
 
 
+static func health_color(share: float) -> Color:
+	return Color("e5484d").lerp(Color("5fd68b"), share)
+
+
 static func icon(name: String) -> Texture2D:
 	var path := "res://assets/ui/icon_%s.png" % name
 	return load(path) if ResourceLoader.exists(path) else load("res://assets/ui/icon_upgrade.png")

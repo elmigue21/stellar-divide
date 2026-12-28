@@ -138,7 +138,8 @@ func _try_dwarf(game: Node, sim: Sim) -> void:
 	await _until(func() -> bool: return tower.kind == Entity.Kind.UNIT, "the tower gets up")
 	await _frames(20)
 	var from := tower.pos
-	await _click(Vector2(640, 330), MOUSE_BUTTON_RIGHT)
+	var there := _open_ground(game, sim, from)
+	await _click(game.rig.camera.unproject_position(Vector3(there.x, 0, there.y)), MOUSE_BUTTON_RIGHT)
 	await _until(func() -> bool: return tower.pos.distance_to(from) > 2.0, "and walks")
 	await _shot("6_walking_tower")
 	await _key(KEY_S)
@@ -184,6 +185,14 @@ func _controls(game: Node, sim: Sim) -> void:
 	await _key(KEY_A)
 	await _click(Vector2(640, 330))
 	await _until(func() -> bool: return army.any(func(e: Entity) -> bool: return e.order.get("type") == &"attack_move"), "A attack-moves")
+	var some: int = game.hud._tiles.keys()[0]
+	await _click(game.hud._tiles[some].get_global_rect().get_center())
+	check(game.selection.ids == [some], "clicking a tile picks that unit")
+	await _shot("5b_one")
+	await _key(KEY_F10)
+	await _shot("5c_menu")
+	await _press("Return to the game")
+	check(not game.hud.menu_open(), "the menu closes")
 	await _press("Rally Flag (50)")
 	await _key(KEY_ESCAPE)
 	await _click(Vector2(640, 300))
@@ -218,6 +227,7 @@ func _battle(game: Node, sim: Sim) -> void:
 	await get_tree().create_timer(2.0).timeout
 	await _drag(Vector2(5, 45), Vector2(1275, 470))
 	await _shot("7_battle")
+	check(game.hud._tiles.size() > 10, "the group shows as tiles")
 	for button: Button in game.hud.find_children("*", "Button", true, false):
 		if button.is_visible_in_tree():
 			check(get_viewport().get_visible_rect().encloses(button.get_global_rect()), "'%s' fits with a big army selected" % button.text)
@@ -252,10 +262,12 @@ func _join_as_guest() -> void:
 
 
 ## A spot near the base that is on screen, free to stand on and, for elves, among the vines.
-func _open_ground(game: Node, sim: Sim) -> Vector2:
+func _open_ground(game: Node, sim: Sim, away_from := Vector2.INF) -> Vector2:
 	for i in 200:
 		var screen := Vector2(640, 300) + Vector2.from_angle(i * 2.4) * sqrt(i) * 14.0
 		var at: Vector2 = game.rig.ground_at(screen)
+		if at.distance_to(away_from) < 5.0:
+			continue
 		if Rect2(20, 50, 1240, 400).has_point(screen) and game.entity_at(screen) < 0 and sim.is_visible(0, at) \
 				and sim.nav.is_free(NavGrid.corner(at, 3), 3) and (race != &"elf" or Network.covers(sim, 0, at)):
 			return at

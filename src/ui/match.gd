@@ -66,6 +66,7 @@ func _process(delta: float) -> void:
 		view.set_progress(progress)
 		view.set_arrival(e, state.now)
 		view.walk(Vector2(view.position.x, view.position.z), delta)
+	rig.hold_mouse = not hud.menu_open()
 	_move_ghost()
 	hud.overlay.queue_redraw()
 
@@ -105,6 +106,8 @@ func _on_key(event: InputEventKey) -> void:
 	match event.keycode:
 		KEY_ESCAPE:
 			_end_mode()
+		KEY_F10:
+			hud.toggle_menu()
 		KEY_A when not selection.my_units().is_empty():
 			_begin(&"attack_move", &"")
 		KEY_S when not selection.my_units().is_empty():
@@ -254,7 +257,7 @@ func _draw_overlay() -> void:
 		var width := 24.0 + 12.0 * view.radius
 		var bar := Rect2(at - Vector2(width / 2, 2), Vector2(width, 4))
 		canvas.draw_rect(bar.grow(1.5), Color(Style.NIGHT, 0.85))
-		canvas.draw_rect(Rect2(bar.position, Vector2(width * e.hp, 4)), Color("e5484d").lerp(Color("5fd68b"), e.hp))
+		canvas.draw_rect(Rect2(bar.position, Vector2(width * e.hp, 4)), Style.health_color(e.hp))
 		if e.shield > 0.0:
 			canvas.draw_rect(Rect2(bar.position - Vector2(0, 3), Vector2(width * e.shield, 2)), Style.CYAN)
 	for id: int in selection.my_buildings():

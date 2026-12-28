@@ -5,11 +5,14 @@ extends Node3D
 const PITCH := -55.0
 const NEAREST := 14.0
 const FARTHEST := 60.0
-const EDGE := 6.0
+## How close to the edge of the window the mouse pushes the camera.
+const EDGE := 14.0
 
 var camera := Camera3D.new()
 var map_size := 96.0
 var edge_pan := true
+## Keeps the mouse in the window during play, so it stops at the edge instead of slipping out.
+var hold_mouse := true
 var _distance := 34.0
 
 
@@ -24,14 +27,25 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var push := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	var view := get_viewport()
-	if edge_pan and get_window().has_focus():
-		var mouse := view.get_mouse_position()
-		var area := view.get_visible_rect().size
-		if Rect2(Vector2.ZERO, area).has_point(mouse):
-			push.x += float(mouse.x > area.x - EDGE) - float(mouse.x < EDGE)
-			push.y += float(mouse.y > area.y - EDGE) - float(mouse.y < EDGE)
+	var steering := edge_pan and hold_mouse and get_window().has_focus()
+	var mode := Input.MOUSE_MODE_CONFINED if steering else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != mode:
+		Input.mouse_mode = mode
+	if steering:
+		push += edge_push(view.get_mouse_position(), view.get_visible_rect().size)
 	if push != Vector2.ZERO:
 		look_at_spot(Vector2(position.x, position.z) + push.limit_length() * _distance * 1.1 * delta)
+
+
+func _exit_tree() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Which way a mouse at the edge of the window pushes the camera.
+static func edge_push(mouse: Vector2, area: Vector2) -> Vector2:
+	if not Rect2(Vector2.ZERO, area).grow(1.0).has_point(mouse):
+		return Vector2.ZERO
+	return Vector2(float(mouse.x >= area.x - EDGE) - float(mouse.x < EDGE), float(mouse.y >= area.y - EDGE) - float(mouse.y < EDGE))
 
 
 func look_at_spot(spot: Vector2) -> void:

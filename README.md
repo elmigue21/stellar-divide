@@ -29,6 +29,8 @@ After getting new models, open it in the editor once (or run `godot --headless -
 | S | Stop |
 | Ctrl + number, number | Save a group, bring it back |
 | Arrow keys, screen edge, minimap | Move the camera |
+| Click a unit icon in the group | Pick just that one (Ctrl: all of its kind, Shift: drop it) |
+| F10 | Menu, with surrender |
 | Mouse wheel | Zoom |
 | Esc | Cancel placing |
 
@@ -43,6 +45,7 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 | `"$GODOT" --path . res://tests/ui_check.tscn -- <folder> [race]` | A whole match through the real window, with screenshots; `elf`, `dwarf` or `orc` tries that race |
 | `sh tests/matches.sh` | Computers play every pairing of races until one wins |
 | `python tools/ui_art.py` | Repaints the interface art and ground textures (needs numpy and Pillow) |
+| `python tools/console_art.py [race]` | Repaints the console at the bottom of the HUD (needs numpy, scipy and Pillow) |
 | `"$GODOT" --headless --path . -s tests/bench.gd` | Speed with 480 units |
 
 ## Layout
