@@ -814,20 +814,28 @@ def made_of(c, kind):
         c.kinds[:, kind] = 1
 
 
+def scratches(p, axes, gap=0.034):
+    """Thin, slightly wandering lines that start and stop."""
+    q = p @ T(*axes)
+    lane = q[:, 0] / gap
+    n = torch.floor(lane)
+    off = (lane - n - 0.3 - 0.4 * scatter(n)) * gap + 0.004 * torch.sin(q[:, 1] * 19 + n * 2)
+    return bump(off, 0.0014) * step(0.60, 0.68, noise(torch.stack([n * 3.7, q[:, 1] * 8, q[:, 2] * 5], 1), 1.0))
+
+
 def grain_of(kind, p, reach):
     """The height of a surface's texture, about 0 to 1: broad marks that carry from afar over fine ones for close by."""
     p = p / reach
-    if kind == METAL:  # beaten and pitted, with long scratches both ways
-        first, second, _ = cells(p, 30)
-        dents = first.clamp(max=0.8) ** 2
-        pits = step(0.66, 0.78, noise(p, 85, 2))
-        lines = torch.maximum(*(step(0.70, 0.80, noise(p @ T(*axes) * T(1, 0.06, 1), 95)) for axes in (
-            ([0.8, 0.5, 0.33], [-0.6, 0.7, 0.4], [0.03, -0.5, 0.86]), ([0.7, -0.6, 0.38], [0.6, 0.8, 0.1], [-0.36, 0.16, 0.92]))))
-        return 0.45 * dents + 0.25 * noise(p, 34, 3) + 0.45 - 0.35 * pits - 0.40 * lines
+    if kind == METAL:  # brushed and gently beaten, with a few long scratches
+        first, _, _ = cells(p, 26)
+        brushed = noise(p * T(1, 0.10, 1), 150, 2)
+        lines = torch.maximum(scratches(p, ([0.8, 0.5, 0.33], [-0.6, 0.7, 0.4], [0.03, -0.5, 0.86])),
+                              scratches(p, ([0.7, -0.6, 0.38], [0.6, 0.8, 0.1], [-0.36, 0.16, 0.92])))
+        return 0.30 + 0.35 * first.clamp(max=0.8) ** 2 + 0.45 * brushed - 0.45 * lines
     if kind == HIDE:  # pebbled, with creases
-        first, second, _ = cells(p, 70)
+        first, second, _ = cells(p, 105)
         folds = (noise(p * T(1, 1.8, 1), 17, 2) - 0.5).abs()
-        return 0.55 * step(0.02, 0.40, second - first) + 0.45 * step(0.0, 0.07, folds)
+        return 0.40 * step(0.0, 0.45, second - first) + 0.30 * noise(p, 30, 2) + 0.35 * step(0.0, 0.07, folds)
     if kind == WEAVE:  # coarse threads, some thicker
         u, v = (p[:, 0] + p[:, 2]) * 430, p[:, 1] * 430
         slub = noise(p * T(1, 0.12, 1), 90, 2)
@@ -837,7 +845,7 @@ def grain_of(kind, p, reach):
 
 
 # how high the texture stands, in metres, and how much it darkens the hollows
-RELIEF = {METAL: (0.0065, 0.75), HIDE: (0.0030, 0.55), WEAVE: (0.0026, 0.55), FIBRE: (0.0050, 0.60)}
+RELIEF = {METAL: (0.0040, 0.42), HIDE: (0.0020, 0.38), WEAVE: (0.0026, 0.50), FIBRE: (0.0042, 0.42)}
 
 
 def textured(c):
@@ -854,7 +862,7 @@ def textured(c):
         h = grain_of(kind, p, reach)
         slope = torch.stack([grain_of(kind, p + T(*(e * (k == a) for k in range(3))), reach) - h for a in range(3)], 1) / e
         lean[on] += slope * (high * reach * share)[:, None]
-        tone[on] += (h - 0.62) * dark * share * 1.5
+        tone[on] += (h - h.mean()) * dark * share * 1.5
     lean = lean - c.n * (lean * c.n).sum(1, keepdim=True)
     lean = lean * (0.9 / length(lean).clamp(min=0.9))[:, None]
     c.n = c.n - lean
