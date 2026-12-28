@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import book
 import synth
-import voices, weapons, bodies, impacts, dwarves, mechs, world, score  # noqa: F401, E401  Each adds its makers to the book.
+import voices, weapons, bodies, impacts, dwarves, mechs, workers, world, score  # noqa: F401, E401  Each adds its makers to the book.
 from weight import weighty
 
 LOOPS = ("music", "ambience")
@@ -64,7 +64,7 @@ def main():
     data = listed()
     jobs = [(name, take, entry, data["kinds"][entry["kind"]]["loud"]) for name, entry in data["sounds"].items() for take in range(entry["takes"])
             if len(sys.argv) < 2 or name.startswith(tuple(sys.argv[1:]))]
-    with Pool(2) as pool:
+    with Pool(1) as pool:
         done = pool.map(make, jobs, 4)
     print(f"{len(done)} files, {sum(d[2] for d in done):.0f} seconds")
 

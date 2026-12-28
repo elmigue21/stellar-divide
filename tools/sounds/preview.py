@@ -21,6 +21,8 @@ GROUPS = [("human", "Humans"), ("elf", "Elves"), ("dwarf", "Dwarves"), ("orc", "
 
 ## Seconds between the footsteps of a walking war machine.
 STEP_SECONDS = 0.42
+## Seconds between two rolls of a worker that drives or hovers, at its own speed.
+ROLLS = {"human_worker_roll": 0.8 / 4, "elf_worker_glide": 0.8 / 4.4, "dwarf_worker_roll": 0.8 / 3.6}
 ## The footsteps that also get a button with the whole walk.
 WALKERS = ("human_mech_step", "human_paladin_step", "elf_mech_step", "elf_spore_titan_step", "dwarf_mech_step", "dwarf_behemoth_step", "dwarf_iron_golem_step", "dwarf_tower_step", "orc_mech_step", "orc_dreadmaw_step")
 BADGE = '<span class="badge">New</span>'
@@ -34,11 +36,11 @@ def squeezed(path, long):
 
 
 def walk(data, name, folder):
-    """A war machine on the move as the game plays it: it sets off, takes its steps and stops."""
+    """A machine on the move as the game plays it: it sets off, takes its steps or rolls along, and stops."""
     works = name.split("_")[0] + "_mech"
     going = 4.0
-    heard = [(name, i, late) for i, late in enumerate(np.arange(0.35, going, STEP_SECONDS))]
-    if works + "_start" in data["sounds"] and "golem" not in name:
+    heard = [(name, i, late) for i, late in enumerate(np.arange(0.35, going, ROLLS.get(name, STEP_SECONDS)))]
+    if name in WALKERS and works + "_start" in data["sounds"] and "golem" not in name:
         heard += [(works + "_start", 0, 0.0), (works + "_stop", 0, going + 0.2)]
     out = np.zeros(synth.count(going + 1.6))
     for sound, i, late in heard:
@@ -72,7 +74,7 @@ def write(data, folder):
         kind = data["kinds"][entry["kind"]]
         files = [make.path_of(name, entry, take) for take in range(entry["takes"])]
         if all(f.exists() for f in files):
-            if name in WALKERS:
+            if name in WALKERS or name in ROLLS:
                 files.append(walk(data, name, folder))
             rows.append(dict(takes=entry["takes"], new=any(f.name in fresh for f in files), group=entry["group"], id=name, title=entry["title"], when=entry["when"], db=entry.get("db", 0), long=entry["kind"] in make.LOOPS, files=files, bus=kind["bus"]))
     with ThreadPoolExecutor(4) as pool:
@@ -147,7 +149,7 @@ body.fresh .row:not(.new), body.fresh section:not(:has(.new)) { display: none; }
 <label>Volume <input id="volume" type="range" min="0" max="100" value="45"></label>
 <button id="copy">Copy feedback</button></div>
 <nav>%LINKS%</nav><div id="now" aria-live="polite"></div></div></div>
-<main><p class="about">%COUNT% sounds in %FILES% files. Numbered buttons are versions of the same sound; the game picks one at random. "Walking" plays a war machine on the move: it sets off, walks and stops. Loudness between sounds is as in the game, before distance. Sounds on this page are compressed copies, so the game's own files are slightly cleaner. The answers of the troops are missing here: spoken voices are being made for them. Choices and notes stay in this browser. Press Copy feedback when you are done and paste the result in the chat.</p>
+<main><p class="about">%COUNT% sounds in %FILES% files. Numbered buttons are versions of the same sound; the game picks one at random. "Walking" plays a war machine on the move: it sets off, walks and stops. The new workers have one too. Loudness between sounds is as in the game, before distance. Sounds on this page are compressed copies, so the game's own files are slightly cleaner. The answers of the troops are missing here: spoken voices are being made for them. Choices and notes stay in this browser. Press Copy feedback when you are done and paste the result in the chat.</p>
 <textarea id="text" hidden aria-label="Feedback to copy"></textarea>%BODY%</main>
 <script>
 const AUDIO = %AUDIO%;
