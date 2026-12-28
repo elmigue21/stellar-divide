@@ -5,7 +5,7 @@ A multiplayer RTS made with Godot 4.8 (standard edition).
 | Race | Builds by | Special |
 |---|---|---|
 | Humans | Workers raise it; more workers are faster | Rally flags strengthen infantry nearby |
-| Elves | A worker plants it, then it grows; only among the vines | Lifebloom sprouts heal and extend the vines |
+| Elves | A worker plants it, then it grows; only on their roots, which creep out from every building | Lifebloom sprouts heal and spread the roots |
 | Dwarves | One worker stays while it is pulled up in half the time | Towers detach, walk and anchor; so does the Iron Golem |
 | Orcs | No workers: with nothing selected, call it down from the sky near any orc | Death from Above drops infantry on any explored spot |
 
@@ -29,6 +29,7 @@ After getting new models, open it in the editor once (or run `godot --headless -
 | Right-click | Move (green marker), attack (red), mine or help build (gold), or set a rally point |
 | A, then left-click | Attack-move |
 | B | Open the page of buildings, with workers selected |
+| F | Use your race's skill: rally flag, healing sprout or drop from the sky |
 | F1 | Go to the next worker with nothing to do |
 | S | Stop |
 | Ctrl + number, number | Save a group, bring it back |

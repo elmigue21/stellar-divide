@@ -9,7 +9,7 @@ const QUIET_START := 1.5
 const ALERT_WAIT := 12.0
 ## How long fighting counts towards the battle music.
 const FIGHT_SECONDS := 3.0
-const BUILD_REACH := 4.5
+const BUILD_REACH := 6.5
 const PACE := 0.8
 const ORC_FALL_SECONDS := 1.6
 

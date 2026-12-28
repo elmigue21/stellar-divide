@@ -100,3 +100,18 @@ func test_who_can_drop(t: T) -> void:
 	t.eq(s.why_not_drop(), "The next drop is ready in 13 s.", "waiting")
 	s.state.own = {minerals = 50.0, drop_wait = 0.0}
 	t.eq(s.why_not_drop(), "Not enough minerals.", "too poor")
+
+
+func test_a_drop_finds_its_own_squad(t: T) -> void:
+	var s := _mine([&"orc_warlords_landing"])
+	s.pick([])
+	t.eq(s.can_drop(), [], "nobody there")
+	t.ok(s.why_not_drop().contains("Warlord's Landing"), "and it says so")
+	for i in 12:
+		s.state.apply(&"event", {type = &"show", id = 50 + i, def = &"orc_gretchin_raider", side = 0,
+				pos = s.state.entities[1].pos + Vector2(3.0 + i * 0.5, 0), finished = true})
+	s.state.apply(&"event", {type = &"show", id = 80, def = &"orc_gretchin_raider", side = 0,
+			pos = s.state.entities[1].pos + Vector2(40, 0), finished = true})
+	t.eq(s.can_drop(), range(50, 50 + Drops.SQUAD), "the eight nearest")
+	s.pick([80])
+	t.eq(s.can_drop(), [80], "but whoever is selected goes first")

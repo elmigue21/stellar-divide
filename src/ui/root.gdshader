@@ -22,7 +22,9 @@ float noise(vec2 p) {
 void vertex() {
 	float size = length(MODEL_MATRIX[1].xyz);
 	float thick = length(MODEL_MATRIX[0].xyz);
-	float phase = MODEL_MATRIX[3].x * 0.7 + MODEL_MATRIX[3].z * 1.3;
+	// From where it starts, so that it keeps its shape as it gets longer.
+	vec3 start = MODEL_MATRIX[3].xyz - MODEL_MATRIX[1].xyz * 0.5;
+	float phase = start.x * 0.7 + start.z * 1.3;
 	float y = VERTEX.y + 0.5;
 	along = y * size * grown;
 	around = atan(VERTEX.z, VERTEX.x);

@@ -12,6 +12,7 @@ signal page_turned(open: bool)
 const MESSAGE_SECONDS := 4.0
 const COLUMNS := 5
 const BUTTON := 62
+const SKILL := 78
 ## The console: its size, and where its openings are. tools/console_art.py paints it to match.
 const CONSOLE := 248.0
 const LOW := 72.0
@@ -50,6 +51,8 @@ var _menu := PanelContainer.new()
 var _dummy := Button.new()
 var _helps: Dictionary[StringName, Button] = {}
 var _commands := GridContainer.new()
+## The one thing only this race can do: a flag, a sprout or a drop. Dwarves have none.
+var _skill: CommandButton
 var _ending := PanelContainer.new()
 var _ending_text := Style.heading("", 40)
 ## [button, def_id] for buttons that depend on money and requirements.
@@ -83,6 +86,7 @@ func _ready() -> void:
 	_make_message(screen)
 	_make_tip(screen)
 	_make_idle(screen)
+	_make_skill(screen)
 	_make_menu(screen)
 	_make_ending()
 	_selection.changed.connect(func() -> void:
@@ -122,9 +126,17 @@ func _refresh() -> void:
 		_shown = str(what)
 		_make_buttons(what)
 	for item in _priced:
-		var reason := _selection.why_not_drop() if item[1] == &"paratroop" else _selection.why_not(item[1])
-		item[0].disabled = reason != ""
-		item[0].set_meta("reason", reason)
+		_allow(item[0], _selection.why_not(item[1]))
+	if _skill != null:
+		var drops := _race() == &"orc"
+		_allow(_skill, _selection.why_not_drop() if drops else _selection.why_not(_plant()))
+		_skill.wait = ceili(_state.own.get("drop_wait", 0.0)) if drops else 0
+
+
+## Greys a button out when there is a reason it can't be used, and keeps the reason for its box.
+func _allow(button: CommandButton, reason: String) -> void:
+	button.disabled = reason != ""
+	button.set_meta("reason", reason)
 
 
 ## The selected thing worth showing first: the costliest.
@@ -182,7 +194,7 @@ func _status_of(e: ClientState.Seen) -> String:
 	elif e.anchored:
 		words.append("Anchored: takes half damage, can't move")
 	elif not e.connected:
-		words.append("Cut off from the vines")
+		words.append("Cut off: its roots are withering")
 	return "  -  ".join(words)
 
 
@@ -285,8 +297,6 @@ func _what_to_offer() -> Array:
 		offer.append([&"attack_move"])
 		if units.any(_selection.is_worker):
 			offer.append([&"open_build"])
-		if not _selection.can_drop().is_empty() and _race() == &"orc":
-			offer.append([&"paratroop", &"paratroop"])
 	else:
 		var buildings := _selection.my_buildings()
 		var producer := _producer()
@@ -315,9 +325,6 @@ func _what_to_offer() -> Array:
 	var hall := [&"build", _selection.defs.building_for(_race(), "town_hall")]
 	if _state.own.get("no_hall", false) and not offer.has(hall):
 		offer.append(hall)
-	for id: StringName in PLANTS:
-		if _selection.defs.special(id).race == String(_race()):
-			offer.append([PLANTS[id], id])
 	return offer
 
 
@@ -364,14 +371,9 @@ func _make_buttons(offer: Array) -> void:
 			&"anchor":
 				button.set_up("Anchor", Style.icon("anchor"))
 				button.pressed.connect(func() -> void: order.emit({type = &"anchor", units = _selection.can_anchor()}))
-			&"paratroop":
-				button.set_up("Death from Above (%d)" % Drops.SQUAD_COST, Style.icon("drop"), Drops.SQUAD_COST)
-				_priced.append([button, item[1]])
-				button.pressed.connect(func() -> void: wants_spot.emit(&"paratroop", &""))
 			_:
 				var def := _def(item[1])
-				var picture := Style.icon(String(item[0])) if item[0] in PLANTS.values() else Style.icon_for(def)
-				button.set_up("%s (%d)" % [def.name, def.cost], picture, def.cost, Style.tier_of(def))
+				button.set_up("%s (%d)" % [def.name, def.cost], Style.icon_for(def), def.cost, Style.tier_of(def))
 				button.about = _describe(def)
 				_priced.append([button, item[1]])
 				if item[0] in [&"train", &"research"]:
@@ -506,6 +508,12 @@ func _make_console(screen: Control) -> void:
 
 func _make_message(screen: Control) -> void:
 	_message.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	# Clear of the skill button. Long ones go on upward.
+	_message.offset_left = LEFT - 90.0
+	_message.offset_right = -RIGHT - SKILL - 16.0
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_message.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_message.offset_top = -CONSOLE + LOW - 44.0
 	_message.offset_bottom = -CONSOLE + LOW - 14.0
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -642,6 +650,50 @@ func _make_idle(screen: Control) -> void:
 	_idle.pressed.connect(next_idle)
 	_idle.hide()
 	screen.add_child(_idle)
+
+
+## What this race plants with its skill, or "".
+func _plant() -> StringName:
+	for id: StringName in PLANTS:
+		if _selection.defs.special(id).race == String(_race()):
+			return id
+	return &""
+
+
+## The race's own skill, always at hand beside the command card.
+func _make_skill(screen: Control) -> void:
+	var plant := _plant()
+	if plant == &"" and _race() != &"orc":
+		return
+	_skill = CommandButton.new()
+	_skill.key = "F"
+	if plant == &"":
+		_skill.set_up("Death from Above (%d)" % Drops.SQUAD_COST, Style.icon("drop"), int(Drops.SQUAD_COST))
+		_skill.about = "Drops up to %d infantry on any spot you have explored: the selected ones, or those waiting beside a Warlord's Landing." % Drops.SQUAD
+	else:
+		var def := _selection.defs.special(plant)
+		_skill.set_up("%s (%d)" % [def.name, def.cost], Style.icon(String(PLANTS[plant])), def.cost)
+		_skill.about = _describe(def)
+	_skill.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_skill.offset_right = -RIGHT - 8.0
+	_skill.offset_left = _skill.offset_right - SKILL
+	_skill.offset_bottom = -CONSOLE + LOW - 6.0
+	_skill.offset_top = _skill.offset_bottom - SKILL
+	_skill.mouse_entered.connect(_show_tip.bind(_skill))
+	_skill.mouse_exited.connect(_tip.hide)
+	_skill.pressed.connect(use_skill)
+	screen.add_child(_skill)
+
+
+func use_skill() -> void:
+	if _skill == null:
+		return
+	if _skill.disabled:
+		say(_skill.get_meta("reason", ""))
+		return
+	close_build()
+	var plant := _plant()
+	wants_spot.emit(&"paratroop" if plant == &"" else PLANTS[plant], plant)
 
 
 func _show_helps() -> void:

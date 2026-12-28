@@ -60,6 +60,8 @@ var change_left := 0.0
 var change_to: StringName = &""
 ## Joined to an Elderheart. Always true for other races.
 var connected := true
+## How far its roots have crept, in tenths of a metre. Only for elves.
+var roots := 0
 var cooldown_left := 0.0
 var since_hit := 1000.0
 var slow_left := 0.0

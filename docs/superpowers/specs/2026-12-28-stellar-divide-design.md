@@ -120,11 +120,11 @@ One species in two sizes, small and large **(call)**. Camps guard deposits, atta
 | Race | Rule |
 |---|---|
 | Humans | Workers stay at the site. Each worker after the first adds 50% speed, up to 5 workers. Work pauses if all leave. |
-| Elves | A worker places the building and is then free. A giant vine comes in from beyond the map edge and grows it. Only inside the vine network, except a new Elderheart, which can go on any visible ground and starts its own network. |
-| Dwarves | A worker anchors the spot and must stay. The premade building is pulled up in half the normal time, but costs 20% more. |
+| Elves | A worker places the building and is then free. Roots rise around the spot and grow it. The whole building has to stand on their roots, except a new Elderheart, which can go on any visible ground and spreads its own. |
+| Dwarves | A worker anchors the spot and must stay. They stand back and haul the premade building out of the ground on ropes, in half the normal time, but it costs 20% more. |
 | Orcs | No worker. The player picks a visible spot within 20 m of any orc unit or building. The building drops from the sky after half the normal time, dealing 50 damage to enemies it lands on, and arrives at 60% health. |
 
-Vines and homeworld links reaching past the map edge are visual only. Damage or cancelling during construction works the same for all: destroyed means lost, cancelled refunds 75%. An orc drop can't be cancelled.
+Damage or cancelling during construction works the same for all: destroyed means lost, cancelled refunds 75%. An orc drop can't be cancelled.
 
 ### How troops appear
 
@@ -139,7 +139,7 @@ The concept's planet-scale traits become small economy rules within a match:
 | Race | Trait | Rule |
 |---|---|---|
 | Humans | Conquer | Each working refinery after the first adds 10% income, up to 50%. |
-| Elves | Absorb | Any non-mech unit that dies inside the vine network gives the elves 20% of its cost. |
+| Elves | Absorb | Any non-mech unit that dies on their roots gives the elves 20% of its cost. |
 | Dwarves | Devour | Extractors work 50% faster, so deposits run out sooner. |
 | Orcs | Pillage | Destroying an enemy building gives 25% of its cost. |
 
@@ -148,8 +148,8 @@ The concept's planet-scale traits become small economy rules within a match:
 Numbers are **(call)**.
 
 - **Humans, Rally Beacon:** place a flag on any visible ground for 50 minerals, up to 5. Human infantry within 10 m move 15% faster and deal 10% more damage. Bonuses don't stack. Flags give vision, can be destroyed, and can be a barracks' rally point.
-- **Elves, Lifebloom:** plant a sprout inside the network for 50 minerals, up to 10. It heals the 2 most injured friendly units within 8 m by 3 health per second. An upgrade makes it heal everyone in range.
-- **Elves, Verdant Network:** the Elderheart, finished buildings and sprouts each extend the network 12 m. Visible vines link each one back towards the Elderheart. Anything cut off from every Elderheart stops producing, healing and extending the network until reconnected. Vines are cut by destroying what they connect through. Elves expand to far deposits by planting another Elderheart there or by chaining buildings and sprouts.
+- **Elves, Lifebloom:** plant a sprout on their roots for 50 minerals, up to 10. It heals the 2 most injured friendly units within 8 m by 3 health per second. An upgrade makes it heal everyone in range.
+- **Elves, Verdant Network:** the Elderheart, finished buildings and sprouts each spread roots over the ground around them, 0.4 m a second up to 12 m; an Elderheart spreads its own three times as fast. The starting Elderheart has all of its roots. Elves build and plant only on roots. Whatever doesn't stand on roots leading back to an Elderheart is cut off: it stops producing, healing and spreading, and its roots wither four times as fast as they grew, until it is reached again. Roots are cut by destroying what they grow from. Elves expand to far deposits by planting another Elderheart there or by chaining buildings and sprouts.
 - **Dwarves, Fortress Protocol:** both towers can detach in 3 seconds and walk, taking normal orders, then anchor again in 3 seconds. Mobile towers deal 30% less damage, and each uses 3 population while detached, so it can't detach without room under the cap. An upgrade removes that penalty. The Iron Golem uses the same switch: anchored, it can't move but takes half damage.
 - **Orcs, Death from Above:** choose up to 8 infantry within 15 m of a Warlord's Landing and any explored spot. They land there 3 seconds later. Costs 100 minerals with a 60-second wait between uses. Heavy infantry need an upgrade.
 

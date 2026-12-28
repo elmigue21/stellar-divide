@@ -8,6 +8,12 @@ var label := ""
 var key := ""
 ## What it does, for the box above the card.
 var about := ""
+## Seconds until it can be used again, written large across it.
+var wait := 0:
+	set(value):
+		if value != wait:
+			wait = value
+			queue_redraw()
 var _cost := 0
 var _tier := ""
 
@@ -36,6 +42,9 @@ func _draw() -> void:
 	if key != "":
 		draw_string_outline(face, Vector2(9, 19), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 6, Style.NIGHT)
 		draw_string(face, Vector2(9, 19), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, shade)
+	if wait > 0:
+		draw_string_outline(face, Vector2(0, size.y * 0.5 + 10.0), str(wait), HORIZONTAL_ALIGNMENT_CENTER, size.x, 28, 8, Style.NIGHT)
+		draw_string(face, Vector2(0, size.y * 0.5 + 10.0), str(wait), HORIZONTAL_ALIGNMENT_CENTER, size.x, 28, Style.CYAN)
 	if _tier != "":
 		_write(face, _tier, 19.0, Style.MUTED if disabled else Style.CYAN)
 

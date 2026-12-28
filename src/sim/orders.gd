@@ -210,7 +210,7 @@ static func _plant(sim: Sim, side_id: int, order: Dictionary, def_id: StringName
 	if not sim.is_visible(side_id, order.pos):
 		return "You can't see that spot."
 	if side.race == &"elf" and not Network.covers(sim, side_id, order.pos):
-		return "That is outside your vine network."
+		return "Your roots haven't spread there."
 	if sim.specials.filter(func(e: Entity) -> bool: return e.side == side_id).size() >= def.limit:
 		return "You have the most allowed."
 	if side.minerals < def.cost:

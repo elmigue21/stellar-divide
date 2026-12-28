@@ -26,7 +26,9 @@ var _hover_wait := 0.0
 var _ripples: Array[Dictionary] = []
 var _loaded: Dictionary[int, bool] = {}
 var _face := Style.font(700)
-var _vines: VineView
+var _roots: RootView
+var _ropes := Ropes.new()
+var _soils: Array[ShaderMaterial] = []
 var _map: MapData
 var _drag_from := Vector2.INF
 
@@ -43,8 +45,9 @@ func _ready() -> void:
 	var fog := FogView.new(state)
 	rig.camera.add_child(fog)
 	fog.position.z = -1.0
-	_vines = VineView.new(state, defs, Session.info.sides, Session.my_side())
-	add_child(_vines)
+	_roots = RootView.new(state, defs, Session.info.sides, Session.my_side(), _soils)
+	add_child(_roots)
+	add_child(_ropes)
 	add_child(_shots)
 	hud = Hud.new(selection)
 	hud.minimap.state = state
@@ -89,6 +92,11 @@ func _process(delta: float) -> void:
 				or rig.camera.is_position_in_frustum(view.position + Vector3.UP * view.height)
 		if on_screen:
 			# In a big crowd each one moves every other frame, which nobody can see.
+			var hauled := _hauled_by(id) if e.working else -1
+			if view.motion != null:
+				view.motion.hauling = hauled >= 0
+			if hauled >= 0:
+				_ropes.pull(view, _views[hauled])
 			if not crowded or (id + Engine.get_process_frames()) % 2 == 0:
 				view.animate(delta * (2.0 if crowded else 1.0), e.facing, e.working)
 		if view.loose(on_screen):
@@ -98,6 +106,7 @@ func _process(delta: float) -> void:
 		if selection.is_unit(id):
 			view.set_carrying(e.carrying)
 			_watch_load(id, e.carrying)
+	_ropes.tidy()
 	for view in _dying:
 		view.animate(delta, 0.0)
 		if view.is_gone():
@@ -163,6 +172,8 @@ func _on_key(event: InputEventKey) -> void:
 			hud.next_idle()
 		KEY_B:
 			hud.open_build()
+		KEY_F:
+			hud.use_skill()
 		KEY_F10:
 			hud.toggle_menu()
 		KEY_A when not selection.my_units().is_empty():
@@ -234,7 +245,7 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 	if mode == &"build":
 		_ghost = Placement.new(def_id, defs, Session.my_side())
 		add_child(_ghost)
-	_vines.show_reach(mode in [&"build", &"sprout"])
+	_roots.show_reach(mode in [&"build", &"sprout"])
 	var what := {&"build": "Choose where to build.", &"flag": "Choose where to plant the flag.",
 			&"sprout": "Choose where to plant the sprout.", &"paratroop": "Choose where to drop them.",
 			&"attack_move": "Choose where to attack.", &"dummy": "Choose where to put the dummy."}
@@ -243,7 +254,7 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 
 func _end_mode() -> void:
 	_mode = &""
-	_vines.show_reach(false)
+	_roots.show_reach(false)
 	if _ghost != null:
 		_ghost.queue_free()
 		_ghost = null
@@ -400,7 +411,7 @@ func _show(id: int) -> void:
 	view.position = Vector3(e.pos.x, 0, e.pos.y)
 	add_child(view)
 	if not e.finished:
-		view.add_site(e.pos, state.map_size)
+		view.add_site()
 	_views[id] = view
 	view.set_ring_color(ClickMarker.MOVE if selection.is_mine(id) else ClickMarker.ATTACK if selection.is_enemy(id) else ClickMarker.WORK)
 	view.set_selected(selection.ids.has(id))
@@ -415,6 +426,25 @@ func _hide(id: int, died: bool) -> void:
 			_views[id].queue_free()
 		_views.erase(id)
 		_loaded.erase(id)
+
+
+## The dwarven building this worker is pulling out of the ground, or -1.
+func _hauled_by(id: int) -> int:
+	var worker := state.entities[id]
+	if selection.sides[worker.side].race != "dwarf":
+		return -1
+	var best := -1
+	var least := Construction.HAUL_REACH + 1.0
+	for other in _views:
+		var site := state.entities[other]
+		# One that digs beside it faces its crystals instead.
+		if site.side == worker.side and not site.finished \
+				and Vector2.from_angle(worker.facing).dot(worker.pos.direction_to(site.pos)) > 0.95:
+			var gap := site.pos.distance_to(worker.pos) - _views[other].radius
+			if gap < least:
+				least = gap
+				best = other
+	return best
 
 
 func _mark_selected() -> void:
@@ -479,8 +509,11 @@ func _make_world() -> void:
 	air.glow_intensity = 0.5
 	sky.environment = air
 	add_child(sky)
-	add_child(Terrain.new(_map))
-	add_child(Terrain.meadow(_map))
+	var ground := Terrain.new(_map)
+	var meadow := Terrain.meadow(_map)
+	add_child(ground)
+	add_child(meadow)
+	_soils = [ground.material_override, meadow.multimesh.mesh.surface_get_material(0)]
 
 
 func _leave(message: String) -> void:

@@ -163,15 +163,30 @@ func can_anchor() -> Array:
 		return not e.changing and not e.anchored and defs.unit(e.def_id).get("anchors", false))
 
 
-## Selected infantry that can go on a Death from Above drop.
+## Who goes on a Death from Above drop: selected infantry, or else those nearest to a Warlord's Landing.
 func can_drop() -> Array:
 	var classes := ["light", "heavy"] if state.own.get("upgrades", []).has(&"orc_heavy_pods") else ["light"]
-	return my_units().filter(func(id: int) -> bool: return classes.has(defs.unit(state.entities[id].def_id)["class"]))
+	var fits := func(id: int) -> bool: return classes.has(defs.unit(state.entities[id].def_id).get("class"))
+	var chosen := my_units().filter(fits)
+	if not chosen.is_empty():
+		return chosen
+	var halls := state.entities.values().filter(func(e: ClientState.Seen) -> bool:
+		return is_mine(e.id) and e.finished and defs.building(e.def_id).get("role") == "town_hall")
+	var away: Dictionary[int, float] = {}
+	for id: int in state.entities:
+		if is_mine(id) and not state.entities[id].airborne and fits.call(id):
+			for hall: ClientState.Seen in halls:
+				away[id] = minf(away.get(id, INF), hall.pos.distance_to(state.entities[id].pos))
+	var near := away.keys().filter(func(id: int) -> bool: return away[id] <= Drops.SQUAD_REACH)
+	near.sort_custom(func(a: int, b: int) -> bool: return away[a] < away[b])
+	return near.slice(0, Drops.SQUAD)
 
 
 func why_not_drop() -> String:
 	if state.own.get("drop_wait", 0.0) > 0.0:
 		return "The next drop is ready in %d s." % ceili(state.own.drop_wait)
+	if can_drop().is_empty():
+		return "No infantry is waiting beside a Warlord's Landing."
 	if state.own.get("minerals", 0.0) < Drops.SQUAD_COST:
 		return "Not enough minerals."
 	return ""

@@ -268,6 +268,8 @@ func _try_orc(game: Node, sim: Sim) -> void:
 	game.selection.pick(squad.map(func(e: Entity) -> int: return e.id))
 	await _frames(3)
 	var at := _open_ground(game, sim)
+	game.selection.pick([])
+	await _frames(3)
 	await _press("Death from Above (100)")
 	await _click(game.rig.camera.unproject_position(Vector3(at.x, 0, at.y)))
 	await _until(func() -> bool: return squad.any(func(e: Entity) -> bool: return e.airborne), "dropped")
@@ -408,7 +410,7 @@ func _open_ground(game: Node, sim: Sim, away_from := Vector2.INF) -> Vector2:
 		if at.distance_to(away_from) < 5.0:
 			continue
 		if Rect2(20, 50, 1240, 400).has_point(screen) and game.entity_at(screen) < 0 and sim.is_visible(0, at) \
-				and sim.nav.is_free(NavGrid.corner(at, 3), 3) and (race != &"elf" or Network.covers(sim, 0, at)):
+				and sim.nav.is_free(NavGrid.corner(at, 3), 3) and (race != &"elf" or Network.covers(sim, 0, at, 4)):
 			return at
 	check(false, "found open ground")
 	return sim.map.starts[0]

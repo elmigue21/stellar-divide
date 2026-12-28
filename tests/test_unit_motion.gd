@@ -136,3 +136,21 @@ func test_every_model_can_move(t: T) -> void:
 			sane = sane and part.transform.is_finite() and part.position.length() < 80.0
 		t.ok(sane, "%s" % id)
 		view.free()
+
+
+func test_dwarves_heave_on_a_rope(t: T) -> void:
+	var view := _view(&"dwarf_worker")
+	view.motion.hauling = true
+	var slack := {lean = 0.0, tension = 1.0}
+	var taut := {lean = 0.0, tension = 0.0}
+	for i in roundi(4.0 / DT):
+		view.animate(DT, 0.0, true)
+		var pull := view.motion.tension()
+		if pull <= slack.tension:
+			slack = {lean = view.motion.torso.y, tension = pull}
+		if pull >= taut.tension:
+			taut = {lean = view.motion.torso.y, tension = pull}
+	t.ok(slack.tension < 0.05 and taut.tension > 0.95, "lets out and hauls in")
+	t.ok(slack.lean < -0.1, "reaching towards the building, %.2f" % slack.lean)
+	t.ok(taut.lean > 0.2, "leaning right back into the pull, %.2f" % taut.lean)
+	view.free()

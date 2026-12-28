@@ -92,6 +92,8 @@ func spawn(def_id: StringName, side_id: int, pos: Vector2, finished := true) -> 
 	_become(e, def_id)
 	e.hp = e.max_hp
 	e.shield = e.max_shield
+	if finished and e.kind == Entity.Kind.BUILDING and e.def.race == "elf":
+		e.roots = Network.FULL
 	_add(e)
 	return e
 

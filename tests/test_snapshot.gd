@@ -71,6 +71,12 @@ func test_packet_size(t: T) -> void:
 	t.eq(Snapshot.decode(PackedByteArray([1, 2, 3]), 96).entries.size(), 0, "a broken packet is empty")
 
 
+func test_roots_arrive_exactly(t: T) -> void:
+	var e := Entity.new()
+	e.roots = 87
+	t.eq(Snapshot.decode(Snapshot.encode(1, [e], 96)[0], 96).entries[0].roots, 87, "how far they reach")
+
+
 func test_a_scarcely_alive_unit_is_not_shown_dead(t: T) -> void:
 	var e := Entity.new()
 	e.max_hp = 1000.0

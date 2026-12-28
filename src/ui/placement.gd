@@ -40,9 +40,14 @@ static func problem(state: ClientState, defs: Defs, map: MapData, race: StringNa
 	if state.fog_level(pos) < 2:
 		return "You can't see that spot."
 	var mine := state.entities.values().filter(func(e: ClientState.Seen) -> bool: return e.side == my_side)
-	if race == &"elf" and def.role != "town_hall" and not mine.any(func(e: ClientState.Seen) -> bool:
-			return e.finished and e.connected and defs.unit(e.def_id).is_empty() and _spot(e, defs).distance_to(pos) <= Network.REACH):
-		return "That is outside your vine network."
+	if race == &"elf" and def.role != "town_hall":
+		var patches: Array[Vector3] = []
+		for e: ClientState.Seen in mine:
+			if e.finished and e.connected and defs.unit(e.def_id).is_empty():
+				var at := _spot(e, defs)
+				patches.append(Vector3(at.x, at.y, Network.reach(e.roots)))
+		if not Network.holds(patches, pos, size):
+			return "Your roots haven't spread there."
 	var on_deposit := false
 	var blocked := map.blocked.any(func(cell: Vector2i) -> bool: return area.has_point(Vector2(cell) + Vector2(0.5, 0.5)))
 	for e: ClientState.Seen in state.entities.values():

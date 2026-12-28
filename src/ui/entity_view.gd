@@ -9,15 +9,20 @@ const ALIEN := Color(0.75, 0.3, 0.75)
 const FALL_HEIGHT := 25.0
 const DROP_HEIGHT := 60.0
 const SPROUT_SECONDS := 0.8
+## Metres a building jerks up when it is hauled on.
+const HEAVE := 0.09
+## The end of an arm from its shoulder, as shares of the height.
+const HAND := Vector3(0.1, -0.24, 0.0)
 
 var height := 1.0
 var radius := 0.5
 var _body := Node3D.new()
 var _race := ""
-## What stands around a building site: scaffold, vine, homeworld line or landing mark.
+## What stands around a building site: scaffold, roots or landing mark.
 var _site: Node3D
-## The vine that grows an elven building.
-var _root: MeshInstance3D
+var _heave := 0.0
+## The roots that raise an elven building.
+var _feeders: Array[MeshInstance3D] = []
 static var _tube: CylinderMesh
 var _pod: Node3D
 var _turret: Node3D
@@ -173,13 +178,39 @@ func set_progress(progress: float) -> void:
 	match _race:
 		"elf":
 			_body.scale = Vector3.ONE * lerpf(0.1, 1.0, progress)
-			if _root != null:
-				# It creeps in first, feeds the building, then draws back.
-				_root.set_instance_shader_parameter("grown", smoothstep(0.0, 0.15, progress) * (1.0 - smoothstep(0.93, 1.0, progress)))
+			for i in _feeders.size():
+				# They creep in one after another, feed the building, then sink back.
+				_feeders[i].set_instance_shader_parameter("grown", smoothstep(0.02 * i, 0.12 + 0.02 * i, progress) * (1.0 - smoothstep(0.93, 1.0, progress)))
 		"orc":
 			_body.position.y = DROP_HEIGHT * (1.0 - progress)
 		_:
-			_body.position.y = 0.0 if done else -height * (1.0 - progress)
+			_body.position.y = 0.0 if done else -height * (1.0 - progress) + _heave * HEAVE
+			_heave = 0.0
+
+
+## Its crew pulls: it comes up a little further with every heave and settles in between.
+func heave(tension: float) -> void:
+	_heave = maxf(_heave, tension)
+
+
+## Where a rope from someone standing there is tied: high up on this building, or where it still
+## goes down into the ground.
+func knot(from: Vector3) -> Vector3:
+	var side_on := (from - position).normalized() * radius * 0.6
+	return position + Vector3(side_on.x, maxf(0.1, _body.position.y + height * 0.8), side_on.z)
+
+
+## Where its right hand is.
+func hand() -> Vector3:
+	var arm: Node3D = _body.find_child("ArmR", true, false)
+	if arm == null:
+		return chest()
+	var spot := HAND * height
+	var part: Node3D = arm
+	while part != null and part != self:
+		spot = part.transform * spot
+		part = part.get_parent() as Node3D
+	return transform * spot
 
 
 ## Shows new troops arriving: orcs fall in pods, elves sprout.
@@ -490,34 +521,31 @@ func _make_building(def: Dictionary, paint: Material, gray: Material) -> void:
 				_part(_cylinder(0.12, 0.12, 1.5), gray, top + Vector3(0, 1.6, z))
 
 
-## Adds what is seen around a building on its way up. Vines and lines to the homeworld come in from
-## beyond the nearest map edge.
-func add_site(at: Vector2, map_size: float) -> void:
+## Adds what is seen around a building on its way up.
+func add_site() -> void:
 	_site = Node3D.new()
 	add_child(_site)
 	match _race:
 		"elf":
-			_root = _from_edge(at, map_size, 0.3, 0.12, 0.12, root_paint())
-			_root.set_instance_shader_parameter("grown", 0.0)
+			_add_feeders()
 		"dwarf":
-			_from_edge(at, map_size, 0.16, height, 14.0, _paint_with("res://src/ui/tether.gdshader"))
+			pass  # Its workers bring the ropes.
 		"orc":
 			_part(_ring_mesh(radius), material(Color(1.0, 0.3, 0.1), true), Vector3(0, 0.06, 0), false, _site)
 		_:
 			_add_scaffold()
 
 
-## Something long that comes in from beyond the nearest edge of the map.
-func _from_edge(at: Vector2, map_size: float, thick: float, near_height: float, far_height: float, paint: Material) -> MeshInstance3D:
-	var edge := Vector2(0.0 if at.x < map_size / 2.0 else map_size, at.y)
-	if minf(at.y, map_size - at.y) < absf(edge.x - at.x):
-		edge = Vector2(at.x, 0.0 if at.y < map_size / 2.0 else map_size)
-	var out := edge + at.direction_to(edge) * 10.0 - at
-	var line := _part(tube(), paint, Vector3.ZERO, false, _site)
-	line.transform = tube_between(Vector3(out.x, far_height, out.y), Vector3(0, near_height, 0), thick)
-	# It bends more than the engine can know, so it must not vanish at the edge of the screen.
-	line.extra_cull_margin = 2.0
-	return line
+## Roots that come up out of the ground all around a site and climb into it.
+func _add_feeders() -> void:
+	for i in 9:
+		var along := Vector3.RIGHT.rotated(Vector3.UP, (i + 0.35 * sin(i * 5.0)) * TAU / 9.0)
+		var root := _part(tube(), root_paint(), Vector3.ZERO, false, _site)
+		root.transform = tube_between(along * (radius + 2.2 + 0.7 * sin(i * 3.0)) + Vector3.DOWN * 0.15,
+				along * radius * 0.45 + Vector3.UP * (0.5 + 0.3 * sin(i * 7.0)), 0.13 + 0.05 * sin(i * 2.0))
+		root.extra_cull_margin = 2.0
+		root.set_instance_shader_parameter("grown", 0.0)
+		_feeders.append(root)
 
 
 ## A tube one unit long, with enough rings to bend.
@@ -540,12 +568,8 @@ static func tube_between(from: Vector3, to: Vector3, thick: float) -> Transform3
 
 
 static func root_paint() -> Material:
-	return _paint_with("res://src/ui/root.gdshader")
-
-
-static func _paint_with(path: String) -> Material:
 	var paint := ShaderMaterial.new()
-	paint.shader = load(path)
+	paint.shader = preload("res://src/ui/root.gdshader")
 	return paint
 
 

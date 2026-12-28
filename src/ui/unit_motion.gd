@@ -16,10 +16,13 @@ const SINK := 1.4
 ## Poses are [arm raise, arm sweep, twist, lean, push, crouch, other arm]; push and crouch are
 ## shares of the leg. Each attack is a wind-up pose and a strike pose. An eighth number rolls the
 ## wrist of an arm with a blade, so that a sideways blow leads with the edge.
-const CHOP := [[2.5, -0.25, -0.55, 0.22, -0.16, 0.1, -0.5], [0.25, 0.3, 0.5, -0.42, 0.42, 0.24, 0.45]]
+const CHOP := [[2.5, -0.25, -0.55, 0.22, -0.16, 0.1, -0.5, 0.7], [0.25, 0.3, 0.5, -0.42, 0.42, 0.24, 0.45, -0.1]]
 const SLASH := [[1.35, -1.25, -0.75, 0.08, -0.1, 0.12, 0.5, 0.8], [1.15, 1.0, 0.75, -0.24, 0.36, 0.18, -0.55, 0.9]]
 const THRUST := [[-0.75, -0.1, -0.6, 0.1, -0.2, 0.16, 0.6], [1.35, 0.15, 0.65, -0.32, 0.48, 0.16, -0.4]]
 const BITE := [[0.35, 0.0, 0.0, 0.34, -0.34, 0.16, 0.35], [-0.3, 0.0, 0.0, -0.5, 0.62, 0.05, -0.3]]
+## Hauling on a rope: reaching out along it, and leaning back with all its weight.
+const HAUL := [[1.45, 0.0, 0.25, -0.34, 0.3, 0.12, 1.3], [0.7, 0.0, -0.3, 0.42, -0.5, 0.34, 0.6]]
+const HAUL_SECONDS := 1.7
 const MOVES := {"chop": CHOP, "slash": SLASH, "thrust": THRUST, "bite": BITE}
 ## Ways to shoot: the wind-up pose, the pose as it goes off, seconds of wind-up and of recovery,
 ## how much it shakes while firing, and how much the body swells first.
@@ -46,6 +49,8 @@ var phase := 0.0
 ## The upper body's bend: twist, lean and tilt.
 var torso := Vector3.ZERO
 var dead := false
+## Its work is pulling on a rope instead of swinging a tool.
+var hauling := false
 
 var _model: Node3D
 var _body: MeshInstance3D
@@ -225,7 +230,14 @@ func is_swinging() -> bool:
 
 
 func is_tool_down() -> bool:
-	return _work * 1.05 >= 0.58
+	return _work >= 0.34 if hauling else _work * 1.05 >= 0.58
+
+
+## How hard it pulls on its rope, from 0 to 1: a quick heave, a moment's hold, then it lets out slowly.
+func tension() -> float:
+	if _work < 0.45:
+		return smoothstep(0.22, 0.45, _work)
+	return 1.0 - smoothstep(0.6, 0.98, _work)
 
 
 ## The move it is making, for fighters.
@@ -347,6 +359,9 @@ func _action(delta: float, working: bool) -> Array[float]:
 	_since_strike += delta
 	if working:
 		_act = -1.0
+		if hauling:
+			_work = fmod(_work + delta / HAUL_SECONDS, 1.0)
+			return _haul()
 		_work = fmod(_work + delta / 1.05, 1.0)
 		return _blend(CHOP, _work * 1.05, Vector3(0.48, 0.1, 0.47))
 	_work = 0.0
@@ -371,6 +386,16 @@ func _action(delta: float, working: bool) -> Array[float]:
 	var pose := _blend(_attack, _act if _act >= 0.0 else 1000.0, spans, _hold)
 	if not melee and _act >= 0.0:
 		_add_shooting(pose, spans)
+	return pose
+
+
+func _haul() -> Array[float]:
+	var pose: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var pull := tension()
+	# It dips forward a little before it throws itself back.
+	var dip := sin(PI * clampf((_work - 0.08) / 0.2, 0.0, 1.0)) * 0.18
+	for i in 7:
+		pose[i] = lerpf(HAUL[0][i], HAUL[1][i], pull - dip)
 	return pose
 
 

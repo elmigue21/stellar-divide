@@ -39,6 +39,7 @@ class Seen:
 	var changing := false
 	var carrying := false
 	var working := false
+	var roots := 0
 	var tick := -1
 	## Recent [time, position] pairs, oldest first.
 	var samples: Array[Array] = []
@@ -97,6 +98,7 @@ func _apply_positions(bytes: PackedByteArray) -> void:
 		e.changing = entry.changing
 		e.carrying = entry.carrying
 		e.working = entry.working
+		e.roots = entry.roots
 		e.samples.append([now, entry.pos])
 		if e.samples.size() > MOST_SAMPLES:
 			e.samples.pop_front()

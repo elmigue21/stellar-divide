@@ -16,7 +16,19 @@ uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D rock_bumps : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float map_size;
+// The elves' roots: how deep in them each spot is, in red for anyone's and in green for the player's own.
+uniform sampler2D roots : filter_linear, repeat_disable, hint_default_black;
+uniform float edge_shown = 0.0;
 varying vec3 at;
+
+// How high the mat stands: thick strands with thinner ones between them.
+float strands(vec2 p) {
+	vec2 bend = (textureLod(clouds, p / 13.0, 0.0).rg - 0.5) * 2.6;
+	float thick = abs(textureLod(clouds, (p + bend) / 19.0, 0.0).r - 0.5);
+	float thin = abs(textureLod(clouds, (p.yx - bend) / 9.0, 0.0).g - 0.5);
+	float hair = abs(textureLod(clouds, (p + bend.yx) / 4.5, 0.0).b - 0.5);
+	return max(1.0 - smoothstep(0.004, 0.02, thick), max(0.75 * (1.0 - smoothstep(0.003, 0.022, thin)), 0.45 * (1.0 - smoothstep(0.0, 0.03, hair))));
+}
 
 float cover(vec2 p) {
 	vec2 bend = textureLod(clouds, p / 9.0, 0.0).rg - 0.5;
@@ -61,14 +73,29 @@ void fragment() {
 	stone = mix(stone, turf * 0.95, smoothstep(0.86, 0.97, n.y) * smoothstep(0.5, 0.64, small.g) * 0.8);
 	paint = mix(paint, stone, rocky);
 
+	vec2 depth = texture(roots, p / map_size).rg;
+	float cord = strands(p);
+	// Strands run ahead of the mat, so its edge is all fingers.
+	float mat = smoothstep(0.42, 0.62, depth.r + (small.r - 0.5) * 0.35 + (cord - 0.35) * 0.22) * step(0.01, depth.r) * (1.0 - rocky * 0.8);
+	vec3 humus = mix(vec3(0.028, 0.02, 0.02), vec3(0.035, 0.05, 0.026), smoothstep(0.4, 0.65, small.g)) * (0.5 + 1.2 * soil.r);
+	vec3 bark = mix(vec3(0.17, 0.1, 0.055), vec3(0.13, 0.17, 0.055), smoothstep(0.45, 0.6, big.b)) * (0.6 + 1.2 * soil.r);
+	paint = mix(paint, mix(humus, bark, cord), mat);
+	float e = 0.09;
+	vec2 slope = vec2(strands(p + vec2(e, 0)) - cord, strands(p + vec2(0, e)) - cord) * mat;
+	// Thin veins of sap glimmer between them, in waves that wander over the mat.
+	float sap = mat * (1.0 - cord) * (1.0 - smoothstep(0.0, 0.007, abs(texture(clouds, p.yx / 15.0 + 0.4).r - 0.5)))
+			* (0.25 + 0.75 * pow(0.5 + 0.5 * sin(TIME * 0.9 + big.r * 50.0), 3.0));
+	float edge = edge_shown * step(0.02, depth.g) * (1.0 - smoothstep(0.0, 0.07, abs(depth.g - 0.5)));
+
 	float seam = abs(texture(clouds, p / 23.0).r - 0.5);
 	float vein = (1.0 - smoothstep(0.0, 0.012, seam)) * rocky * smoothstep(0.52, 0.66, big.b);
 	ALBEDO = paint;
-	EMISSION = vec3(0.16, 0.75, 1.0) * vein * 1.3;
+	EMISSION = vec3(0.16, 0.75, 1.0) * vein * 1.3 + vec3(0.1, 0.8, 0.38) * sap
+			+ vec3(0.3, 1.0, 0.45) * (edge * 0.9 + 0.05 * edge_shown * step(0.5, depth.g));
 	ROUGHNESS = mix(0.95, 0.82, rocky);
 	SPECULAR = 0.25;
 	vec3 tilt = mix(bumps * 0.45, stone_bumps * 0.8, rocky);
-	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + vec3(tilt.x, 0.0, -tilt.y)), 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + vec3(tilt.x, 0.0, -tilt.y) * (1.0 - 0.6 * mat) - vec3(slope.x, 0.0, slope.y) * 1.6), 0.0)).xyz);
 }
 "
 
@@ -77,6 +104,12 @@ const GRASS_SHADER := "
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform sampler2D blades : source_color, filter_linear_mipmap;
+uniform sampler2D roots : filter_linear, repeat_disable, hint_default_black;
+uniform float map_size = 1.0;
+void vertex() {
+	// Grass gives way to roots.
+	VERTEX *= 1.0 - smoothstep(0.35, 0.6, textureLod(roots, MODEL_MATRIX[3].xz / map_size, 0.0).r);
+}
 void fragment() {
 	vec4 paint = texture(blades, UV);
 	ALBEDO = paint.rgb * mix(0.75, 1.35, 1.0 - UV.y);
@@ -141,6 +174,7 @@ static func meadow(map: MapData) -> MultiMeshInstance3D:
 	tufts.multimesh.instance_count = spots.size()
 	for i in spots.size():
 		tufts.multimesh.set_instance_transform(i, spots[i])
+	(tufts.multimesh.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("map_size", float(map.size))
 	tufts.cast_shadow = SHADOW_CASTING_SETTING_OFF
 	return tufts
 

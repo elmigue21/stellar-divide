@@ -229,8 +229,14 @@ func _take_claim(def_id: StringName) -> float:
 	# _command() sends the army there first; nobody builds in front of a camp.
 	if not _sim.is_visible(_side.id, _claim) or _enemies_at(_claim, NEAR):
 		return WAITING
-	if _side.race == &"elf" and not Network.covers(_sim, _side.id, _claim):
-		return _raise("town_hall", _claim)
+	if _side.race == &"elf" and not Network.covers(_sim, _side.id, _claim, int(def.size)):
+		if Network.covers(_sim, _side.id, _claim, int(def.size), true):
+			return def.cost  # Its roots will be there in seconds: nothing else goes first.
+		var before := _side.minerals
+		var saving := _raise("town_hall", _claim)
+		if _side.minerals < before:
+			_claim_began = _sim.tick  # Planted. Growing takes a while, so the errand starts over.
+		return saving
 	if _side.minerals < def.cost:
 		return def.cost
 	if _place(def_id, _claim):

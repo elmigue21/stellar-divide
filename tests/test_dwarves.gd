@@ -26,6 +26,18 @@ func test_building(t: T) -> void:
 	t.ok(hall.finished, "half the usual 25 s")
 
 
+func test_workers_stand_back_to_haul(t: T) -> void:
+	var sim := _dwarves()
+	var close := sim.spawn(&"dwarf_worker", 0, Vector2(30, 32.6))
+	var coming := sim.spawn(&"dwarf_worker", 0, Vector2(42, 30))
+	sim.issue(0, {type = &"build", units = [close.id, coming.id], def = &"dwarf_runebound_hall", pos = Vector2(30.5, 30.5)})
+	World.run(sim, 5.0)
+	var hall := World.of(sim, 0, &"dwarf_runebound_hall")[0]
+	for worker: Entity in [close, coming]:
+		t.ok(worker.working, "hauling")
+		t.ok(worker.gap_to(hall) > 1.8 and worker.gap_to(hall) <= Construction.HAUL_REACH, "with room for a rope: %.1f m" % worker.gap_to(hall))
+
+
 func test_worker_must_stay(t: T) -> void:
 	var sim := _dwarves()
 	var worker := sim.spawn(&"dwarf_worker", 0, Vector2(30, 32.6))
