@@ -211,6 +211,24 @@ func loose() -> bool:
 	return true
 
 
+## What can be heard of its motion: drawing back, the blow itself, and a worker's tool coming down.
+func is_winding_up() -> bool:
+	return _act >= 0.0 and _act < timing().x
+
+
+func is_swinging() -> bool:
+	return _let_go and _act >= timing().x
+
+
+func is_tool_down() -> bool:
+	return _work * 1.05 >= 0.58
+
+
+## The move it is making, for fighters.
+func move() -> String:
+	return _moves[(_strikes + int(_seed)) % _moves.size()]
+
+
 ## Which way a sweeping nozzle points, from side to side, as it goes from 0 to 1.
 static func sweep(share: float) -> float:
 	return 0.26 * sin(TAU * share) * (1.0 - 0.3 * share)

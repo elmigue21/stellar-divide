@@ -10,6 +10,7 @@ config/features=PackedStringArray("4.8")
 [autoload]
 
 Session="*res://src/net/session.gd"
+Sound="*res://src/ui/sound.gd"
 
 [display]
 

@@ -13,6 +13,7 @@ var _views: Dictionary[int, EntityView] = {}
 ## Fallen, but not gone yet.
 var _dying: Array[EntityView] = []
 var _shots := Shots.new()
+var _sound: MatchSound
 var _mode: StringName = &""
 var _mode_def: StringName = &""
 var _ghost: Placement
@@ -64,6 +65,8 @@ func _ready() -> void:
 	selection.changed.connect(_mark_selected)
 	for id in state.entities:
 		_show(id)
+	_sound = MatchSound.new(state, defs, selection, rig, hud, _views)
+	add_child(_sound)
 
 
 func _process(delta: float) -> void:
@@ -89,7 +92,9 @@ func _process(delta: float) -> void:
 			if not crowded or (id + Engine.get_process_frames()) % 2 == 0:
 				view.animate(delta * (2.0 if crowded else 1.0), e.facing, e.working)
 		if view.loose(on_screen):
-			_shots.fire(view, view.weapon, _aimed_at(id))
+			var target := _aimed_at(id)
+			_shots.fire(view, view.weapon, target)
+			_sound.struck(id, target)
 		if selection.is_unit(id):
 			view.set_carrying(e.carrying)
 			_watch_load(id, e.carrying)
@@ -284,6 +289,7 @@ func _move_ghost() -> void:
 
 ## Marks where an order went: green to move, red to attack, gold for work.
 func _show_order(order: Dictionary, target := -1) -> void:
+	_sound.ordered(order, _ghost_problem)
 	var color := ClickMarker.WORK
 	match order.type:
 		&"move":
