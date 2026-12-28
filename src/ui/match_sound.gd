@@ -33,6 +33,9 @@ var _steps: Dictionary[int, int] = {}
 var _walked: Dictionary[int, Array] = {}
 ## Steps heard lately, fading within a second.
 var _marching := 0.0
+var _strides := Strides.new()
+## [where it was, how fast it goes] of every mech.
+var _rolled: Dictionary[int, Array] = {}
 var _winding: Dictionary[int, bool] = {}
 var _tools: Dictionary[int, bool] = {}
 ## What each thing looked like at the last scan.
@@ -97,6 +100,7 @@ func _process(delta: float) -> void:
 		_due = _due.filter(func(job: Array) -> bool: return job[0] > _clock)
 	_marching *= exp(-delta * 2.0)
 	_hear_moves()
+	_hear_mechs(delta)
 	if _picking:
 		_answer_pick()
 	if _clock >= _next_scan:
@@ -124,15 +128,9 @@ func struck(id: int, to: Vector3) -> void:
 	if SoundGate.fade(Sound.focus.distance_to(there), Sound.zoom) <= SoundGate.SILENT:
 		return
 	var victim := _whoever_is_at(to)
-	var weapon := views[id].weapon
-	var flight := Shots.flight(weapon, views[id].position.distance_to(to)) if weapon.has("shot") else 0.0
-	if weapon.get("shot") == "lob":
-		flight = clampf(flight, 0.25, 0.7)
-	var sounds := Sound.book.landing(def_id, state.entities[victim].def_id if victim >= 0 else &"",
-			victim >= 0 and state.entities[victim].shield > 0.0)
-	for after in Sound.book.landing_times(def_id):
-		for sound in sounds:
-			_later(flight + after, sound, there)
+	for arrival in Sound.book.arrivals(def_id, state.entities[victim].def_id if victim >= 0 else &"",
+			victim >= 0 and state.entities[victim].shield > 0.0, views[id].muzzle(), to):
+		_later(arrival[0], arrival[1], there, arrival[2])
 
 
 ## The one whose middle is where a shot was aimed, or -1 when it hits nothing that is still there.
@@ -177,6 +175,23 @@ func _hear_moves() -> void:
 		_tools[id] = down
 
 
+## Speeds come from the ground covered: views off the screen don't move their legs, but are still heard.
+func _hear_mechs(delta: float) -> void:
+	for id in _rolled:
+		if not views.has(id):
+			continue
+		var at := _spot(id)
+		var rolled := _rolled[id]
+		var speed := at.distance_to(rolled[0]) / maxf(delta, 0.001)
+		rolled[0] = at
+		if speed < 25.0:  # Faster is a jump, not a walk.
+			rolled[1] = lerpf(rolled[1], speed, 1.0 - exp(-delta * 10.0))
+		var def_id := state.entities[id].def_id
+		var told := _strides.tell(id, rolled[1] / float(defs.unit(def_id).speed), delta)
+		if told != 0:
+			Sound.play(Sound.book.gear(def_id, told > 0), at)
+
+
 ## A foot comes down. The more are on the march, the quieter each of them is.
 func _tread(id: int) -> void:
 	_marching += 1.0
@@ -214,6 +229,10 @@ func _meet(id: int) -> void:
 		_tools[id] = false
 	if not def.is_empty():
 		_steps[id] = 0
+	if def.get("class", "") == "mech":
+		_rolled.get_or_add(id, [_spot(id), 0.0])
+	elif _rolled.erase(id):
+		_strides.forget(id)  # A walking tower has dug in: the same thing, but a building now.
 
 
 func _on_shown(id: int) -> void:
@@ -245,7 +264,8 @@ func _on_gone(id: int, died: bool) -> void:
 	var replaced := e.changing and e.hp > 0.05 or not e.finished and _race_of(id) == "orc" and e.hp > 0.9
 	if died and not replaced:
 		Sound.play(Sound.book.death(e.def_id), _spot(id), 0.0 if e.finished else -6.0)
-	for memory: Dictionary in [_steps, _walked, _winding, _tools, _before, _growing]:
+	_strides.forget(id)
+	for memory: Dictionary in [_steps, _rolled, _walked, _winding, _tools, _before, _growing]:
 		memory.erase(id)
 
 
@@ -368,7 +388,7 @@ func _answer_pick() -> void:
 func ordered(order: Dictionary, problem: String) -> void:
 	match order.type:
 		&"build":
-			Sound.play(&"ui_spot_good" if problem == "" else &"ui_spot_bad")
+			Sound.play(Sound.book.placed(selection.sides[selection.my_side].race) if problem == "" else &"ui_spot_bad")
 			if problem != "":
 				_hold_refusal = _clock + 0.6
 		&"flag", &"sprout", &"dummy":
@@ -396,8 +416,8 @@ func _costliest(ids: Array) -> int:
 	return best
 
 
-func _later(seconds: float, sound: StringName, at: Vector2) -> void:
-	_due.append([_clock + seconds, sound, at, 0.0])
+func _later(seconds: float, sound: StringName, at: Vector2, extra := 0.0) -> void:
+	_due.append([_clock + seconds, sound, at, extra])
 
 
 func _spot(id: int) -> Vector2:

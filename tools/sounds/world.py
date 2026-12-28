@@ -42,16 +42,6 @@ def elf_build(r, take):
                        (whoosh(r, 0.8, 1500, 3800, 0.6), 0.25), *sprout, (struck(r, 0.8, 880 * k, CRYSTAL, 0.2, 0.3), 0.1, 0.4)), 0.6, 0.22)
 
 
-@sound
-def dwarf_build(r, take):
-    """A winch hauling a finished hall out of the ground, one click at a time."""
-    k = vary(r)
-    clicks = [(struck(r, 0.18, 430 * k * vary(r, 0.03), BAR, 0.035, 0.6), 0.8, i * 0.13) for i in range(5)]
-    grind = moving_noise(r, count(0.7), [(0, 240), (1, 330)], 0.9, 0.8) * swell(count(0.7), 0.15, 0.6, 0.25)
-    chain = [(struck(r, 0.1, r.uniform(1300, 2400), BAR, 0.02), 0.13, r.uniform(0, 0.65)) for _ in range(9)]
-    return room(r, mix(*clicks, *chain, (unit(grind), 0.7)), 0.4, 0.15, 2800)
-
-
 def fall(r, seconds, start, end):
     """Something large coming down from orbit: a howl that falls in pitch and a roar that grows."""
     n = count(seconds)
@@ -93,19 +83,13 @@ CALLS = {"human": (293.7, 440.0, 587.3), "elf": (587.3, 880.0, 1318.5), "dwarf":
 @sound
 def human_built(r, take):
     notes = [(low(fm(count(0.5), f, 1.0, 1.1) * decay(count(0.5), 0.16, 0.008), 3500), 0.4, 0.1 + i * 0.1) for i, f in enumerate(CALLS["human"])]
-    return room(r, mix((struck(r, 0.5, 190, PLATE, 0.1), 0.6), (servo(r, 0.3, [(0, 180), (1, 480)]) * swell(count(0.3), 0.2, 0.3, 0.5), 0.2), *notes), 0.6, 0.22)
+    return room(r, mix((struck(r, 0.5, 190, PLATE, 0.1), 0.6), *notes), 0.6, 0.22)
 
 
 @sound
 def elf_built(r, take):
     notes = [(struck(r, 1.0, f, CRYSTAL, 0.25, 0.35, 0.002), 0.4, i * 0.09) for i, f in enumerate(CALLS["elf"])]
     return room(r, mix(*notes, (whoosh(r, 0.6, 1600, 5000, 0.4), 0.4), (creak(r, 0.4, [(0, 60), (1, 25)], 260), 0.25)), 1.2, 0.32, 6000)
-
-
-@sound
-def dwarf_built(r, take):
-    return room(r, mix((struck(r, 1.0, 587.3, BAR, 0.25, 0.5, 0.003), 0.7), (struck(r, 1.0, 440, BAR, 0.25, 0.5, 0.003), 0.6, 0.18), (thump(0.4, 120, 50, 0.1), 0.8),
-                       (rune(r, 0.9, 146.8), 0.45, 0.1)), 0.9, 0.25, 3500)
 
 
 @sound
@@ -116,7 +100,7 @@ def orc_built(r, take):
 
 @sound
 def human_trained(r, take):
-    return uneven(mix((servo(r, 0.3, [(0, 180), (0.6, 520), (1, 420)]) * swell(count(0.3), 0.2, 0.4, 0.4), 0.5), (struck(r, 0.35, 330 * vary(r), PLATE, 0.07), 0.6, 0.2), (tick(r, 1600, 0.05), 0.4), (moving_noise(r, count(0.3), [(0, 2600), (1, 900)], 0.8) * decay(count(0.3), 0.08, 0.01), 0.3)), take, 0.07)
+    return uneven(mix((struck(r, 0.35, 330 * vary(r), PLATE, 0.07), 0.6, 0.2), (tick(r, 1600, 0.05), 0.4), (moving_noise(r, count(0.3), [(0, 2600), (1, 900)], 0.8) * decay(count(0.3), 0.08, 0.01), 0.3)), take, 0.07)
 
 
 @sound
@@ -125,12 +109,6 @@ def elf_trained(r, take):
     rise = moving_noise(r, n, [(0, 900), (1, 3800)], 0.7) * swell(n, 0.5, 0.2, 0.3)
     return room(r, mix((rise, 0.5), (bubbles(r, 0.4, 6, 400, 1200), 0.35), (struck(r, 0.8, 880 * vary(r, 0.005), CRYSTAL, 0.2, 0.35, 0.002), 0.35, 0.25),
                        (creak(r, 0.3, [(0, 40), (1, 90)], 420), 0.3)), 0.7, 0.28, 6000)
-
-
-@sound
-def dwarf_trained(r, take):
-    gate = moving_noise(r, count(0.4), [(0, 400), (1, 260)], 0.8, 0.6) * swell(count(0.4), 0.2, 0.4, 0.4)
-    return room(r, mix((gate, 0.5), (struck(r, 0.6, 440 * vary(r, 0.01), BAR, 0.14, 0.5), 0.6, 0.18), (speak(r, [(0.16, 1.05, 0.85, "o", "uh", "h")], 96, 0.84, 0.35), 0.7, 0.24)), 0.5, 0.18)
 
 
 @sound
@@ -152,11 +130,6 @@ def human_researched(r, take):
 def elf_researched(r, take):
     voice = lambda f: pluck(r, 1.0, f, 0.6, 0.5)
     return room(r, mix(fanfare(r, (440, 587.3, 659.3, 880, 1174.7), voice, 0.075), (whoosh(r, 0.8, 2000, 6000, 0.5), 0.2)), 1.3, 0.35, 6500)
-
-
-@sound
-def dwarf_researched(r, take):
-    return room(r, mix((struck(r, 1.4, 293.7, BELL, 0.4, 0.6, 0.002), 0.7), (struck(r, 0.4, 700, BAR, 0.07), 0.5), (rune(r, 1.1, 146.8), 0.6, 0.1), (rune(r, 0.9, 220), 0.4, 0.3)), 1.2, 0.3, 3500)
 
 
 @sound

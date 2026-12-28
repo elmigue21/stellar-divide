@@ -31,6 +31,18 @@ func test_important_sounds_push_out_small_ones(t: T) -> void:
 	t.eq(gate.ask(&"hit", _entry(3), 0.0, 0.2, 9.0), -1, "nothing less important is left")
 
 
+func test_rockets_landing_together_are_heard_over_a_battle(t: T) -> void:
+	var book := SoundBook.new(Defs.load_all())
+	var gate := SoundGate.new(32)
+	for i in 32:
+		gate.ask(StringName("gun%d" % i), book.entry(&"human_atlas"), 0.0, 0.0, 9.0)
+	var landed := 0
+	for i in 5:
+		landed += 1 if gate.ask(&"impact_fire", book.entry(&"impact_fire"), -6.0, 1.0 + i * 0.05, 2.0) >= 0 else 0
+	t.eq(landed, 5, "five in a quarter of a second push guns aside")
+	t.eq(gate.ask(&"impact_fire", book.entry(&"impact_fire"), 0.0, 1.3, 2.0), -1, "a sixth would only be mud")
+
+
 func test_a_huge_fight_stays_within_bounds(t: T) -> void:
 	var gate := SoundGate.new(32)
 	var played := 0

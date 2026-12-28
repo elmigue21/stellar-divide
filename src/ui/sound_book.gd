@@ -76,8 +76,10 @@ func landing(def_id: StringName, victim: StringName, shielded: bool) -> Array[St
 	var heard: Array[StringName] = []
 	if weapon.get("hit") == "smash":
 		heard.append(&"burst_rock")
-	elif shot == "rocket" or weapon.has("burst"):
-		heard.append(StringName("burst_%s" % ("fire" if shot == "rocket" else weapon.burst)))
+	elif shot == "rocket" or weapon.get("burst", "") in ["fire", "plasma", "rock"]:
+		heard.append(_impact(weapon))
+	elif weapon.has("burst"):
+		heard.append(StringName("burst_%s" % weapon.burst))
 	elif shot in ["beam", "rail", "bolt", "flak"]:
 		heard.append(StringName("burst_%s" % shot))
 	if victim == &"":
@@ -100,6 +102,29 @@ func landing(def_id: StringName, victim: StringName, shielded: bool) -> Array[St
 				shot, "blunt" if _about(def_id).get("blunt", false) else "sharp")
 		heard.append(StringName("hit_%s_%s" % [how, body]))
 	return heard
+
+
+## Rockets, bombs and shells hit harder the bigger they are. Only bombs are small.
+static func _impact(weapon: Dictionary) -> StringName:
+	var kind: String = weapon.get("burst", "fire")
+	var size: float = weapon.get("size", 1.0)
+	if kind == "fire" and size < 0.95 and weapon.shot == "lob":
+		return &"impact_fire_small"
+	return &"impact_fire_big" if kind == "fire" and size > 1.25 else StringName("impact_%s" % kind)
+
+
+## Everything heard where an attack lands: [seconds after it was let go, sound, decibels]. Nothing is heard
+## before the round is there. In a volley each round is a little quieter.
+func arrivals(def_id: StringName, victim: StringName, shielded: bool, from: Vector3, to: Vector3) -> Array[Array]:
+	var weapon := _defs.weapon(def_id)
+	var travel := Shots.travel(weapon, from, to) if weapon.has("shot") else 0.0
+	var times := landing_times(def_id)
+	var all: Array[Array] = []
+	for sound in landing(def_id, victim, shielded):
+		var quieter := -3.0 * log(times.size()) / log(10.0) if sounds[sound].kind == "impact" else 0.0
+		for after in times:
+			all.append([travel + after, sound, quieter])
+	return all
 
 
 ## When the rounds of one attack land, in seconds after the first. Not every bullet of a stream is heard.
@@ -136,6 +161,21 @@ func step(def_id: StringName) -> StringName:
 	if def.has("tower"):
 		own = &"dwarf_tower_step"
 	return own if sounds.has(own) else StringName("%s_%s_step" % [def.race, def["class"]])
+
+
+## A machine setting off or coming to rest. What is alive has no gears.
+func gear(def_id: StringName, going: bool) -> StringName:
+	var def := _defs.unit(def_id)
+	if def.get("class", "") != "mech" or def_id == &"dwarf_iron_golem":
+		return &""
+	var id := StringName("%s_mech_%s" % [def.race, "start" if going else "stop"])
+	return id if sounds.has(id) else &""
+
+
+## What marks the spot of a new building.
+func placed(race: String) -> StringName:
+	var own := StringName("%s_place" % race)
+	return own if sounds.has(own) else &"ui_spot_good"
 
 
 ## Heavy things can be heard drawing back for a blow.

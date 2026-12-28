@@ -111,6 +111,12 @@ static func flight(weapon: Dictionary, distance: float) -> float:
 	return clampf(distance / float(weapon.get("speed", 1000.0)), 0.02, 0.7)
 
 
+## Seconds from the muzzle to where a round lands. Lobbed things sail for a while even over a short way.
+static func travel(weapon: Dictionary, from: Vector3, to: Vector3) -> float:
+	var time := flight(weapon, from.distance_to(to))
+	return clampf(time, 0.25, 0.7) if weapon.get("shot") == "lob" else time
+
+
 func _round(view: EntityView, weapon: Dictionary, target: Vector3, i: int) -> void:
 	var from := view.muzzle(i)
 	var ground := view.position.y
@@ -120,7 +126,7 @@ func _round(view: EntityView, weapon: Dictionary, target: Vector3, i: int) -> vo
 	var to := target + (_scatter() * spread if i > 0 else Vector3.ZERO)
 	var way := to - from
 	var ahead := way.normalized()
-	var time := flight(weapon, way.length())
+	var time := travel(weapon, from, to)
 	match weapon.shot:
 		"bullet":
 			_bit(STAR, from + ahead * 0.1, ahead, color, 0.06, 0.28 * size, 0.34 * size, {bright = 1.4})
@@ -205,7 +211,6 @@ func _round(view: EntityView, weapon: Dictionary, target: Vector3, i: int) -> vo
 			_shine(from, color, 2.5)
 			_blast(to, ground, color, 0.95 * size, weapon.burst, time)
 		"lob":
-			time = clampf(time, 0.25, 0.7)
 			var toss := way / time + Vector3.UP * 0.5 * FALL * time
 			var fiery: bool = weapon.burst == "fire"
 			_bit(SOLID, from, toss, Color("3a3633") if fiery else color, time, 0.13 * size, 0.13 * size, {long = 0.15 * size, fall = FALL})

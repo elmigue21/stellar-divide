@@ -13,9 +13,9 @@ const HEARD := {
 			&"human_trained", &"rally_flag", &"ui_rally", &"ui_menu_open", &"ui_menu_close", &"ui_page_open", &"ui_page_back",
 			&"hit_bullet_metal", &"human_light_death", &"victory"],
 	&"elf": [&"elf_build", &"elf_built", &"elf_trained", &"lifebloom", &"ui_spot_good"],
-	&"dwarf": [&"dwarf_build", &"dwarf_built", &"dwarf_trained", &"detach", &"anchor", &"dwarf_iron_golem_step", &"dwarf_tower_step"],
+	&"dwarf": [&"dwarf_build", &"dwarf_built", &"dwarf_trained", &"detach", &"anchor", &"dwarf_iron_golem_step", &"dwarf_tower_step", &"dwarf_mech_start", &"dwarf_place"],
 	&"orc": [&"orc_build", &"orc_building_land", &"orc_built", &"orc_trained", &"orc_pod_fall", &"orc_pod_land", &"paratroop"],
-	&"dummy": [&"human_marksman", &"human_incinerator", &"human_atlas", &"elf_vineweaver", &"dwarf_longshot", &"burst_beam", &"burst_plasma", &"hit_dummy"],
+	&"dummy": [&"human_marksman", &"human_incinerator", &"human_atlas", &"elf_vineweaver", &"dwarf_longshot", &"burst_beam", &"impact_plasma", &"impact_fire", &"hit_dummy", &"human_mech_start", &"human_mech_stop"],
 	&"menus": [&"ui_join", &"dig", &"deliver"],
 }
 
@@ -24,6 +24,10 @@ var failures := 0
 var race: StringName = &"human"
 
 var _helpers: Array[int] = []
+## Launches and their impacts, and the longest time between the two in seconds. A hitch can only shorten it.
+const LANDINGS := {&"human_demolisher": &"impact_fire", &"human_atlas": &"impact_plasma"}
+var _launched: Dictionary[StringName, Vector2] = {}
+var _flown: Dictionary[StringName, float] = {}
 
 
 func _ready() -> void:
@@ -37,6 +41,15 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	for shot: StringName in LANDINGS:
+		var last: Vector2 = _launched.get(shot, Vector2.ZERO)
+		var hits: int = Sound.heard.get(LANDINGS[shot], 0)
+		if Sound.heard.get(shot, 0) > last.x:
+			_launched[shot] = Vector2(Sound.heard[shot], Time.get_ticks_msec() / 1000.0)
+			set_meta(shot, hits)
+		elif last.y > 0.0 and hits > get_meta(shot):
+			_flown[shot] = maxf(_flown.get(shot, 0.0), Time.get_ticks_msec() / 1000.0 - last.y)
+			_launched[shot] = Vector2(last.x, 0.0)
 	if Time.get_ticks_msec() > LIMIT_MSEC:
 		print("FAIL: ran out of time")
 		_finish(1)
@@ -153,6 +166,10 @@ func _practise() -> void:
 		await _shot("d3_attack_%d" % i)
 	check(sim.entities.has(dummy.id), "it is still standing")
 	check(game._shots.drawn > 100, "their shots show")
+	for shot: StringName in LANDINGS:
+		var late: float = _flown.get(shot, 0.0)
+		print("%s is heard %.2f s after %s" % [LANDINGS[shot], late, shot])
+		check(late > 0.06 and late < 0.7, "%s comes when the shot lands" % LANDINGS[shot])
 	game._views[army[0]].die()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0

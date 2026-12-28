@@ -9,6 +9,8 @@ from scipy import signal
 from scipy.io import wavfile
 import make
 import synth
+from impacts import impact_of
+from weapons import WEAPONS, lands_after, rounds
 
 
 def load(path):
@@ -31,6 +33,24 @@ def middle(x):
     mono = x if x.ndim == 1 else x.mean(axis=1)
     f, p = signal.welch(mono, synth.SR, nperseg=min(2048, len(mono)))
     return (f * p).sum() / max(p.sum(), 1e-12)
+
+
+def covered(data):
+    """Launches that are still loud when the shot lands, and would hide the impact."""
+    troubles = []
+    level = lambda name: data["sounds"][name].get("db", 0)
+    for name, weapon in WEAPONS.items():
+        hit = impact_of(weapon)
+        if not hit or name not in data["sounds"]:
+            continue
+        landing = synth.loudness(load(make.path_of(hit, data["sounds"][hit], 0))) + level(hit)
+        at = synth.count(rounds(name)[-1] + lands_after(name))
+        for take in range(data["sounds"][name]["takes"]):
+            launch = load(make.path_of(name, data["sounds"][name], take))
+            left = synth.loudness(launch[at:at + synth.count(0.2)]) + level(name) if len(launch) > at else -99.0
+            if left > landing - 12:
+                troubles.append(f"{name}_{take + 1}: still at {left:.0f} dB when {hit} comes at {landing:.0f} dB")
+    return troubles
 
 
 def main():
@@ -79,6 +99,8 @@ def main():
                 apart = np.abs(prints[i][:, :k] - prints[j][:, :k]).mean()
                 if apart < 1.5:
                     troubles.append(f"{name}: takes {j + 1} and {i + 1} are too alike, {apart:.1f} dB apart")
+    if not names:
+        troubles += covered(data)
     for kind, offs in spread.items():
         print(f"{kind:11s} {len(offs):4d} files, {min(offs):+.1f} to {max(offs):+.1f} dB from their aim")
     print(f"{sum(map(len, spread.values()))} files, {seconds:.0f} seconds, {size / 1e6:.1f} MB")

@@ -1,4 +1,4 @@
-"""Building blocks for the sounds: noise, struck materials, throats, blasts, engines, rooms and mastering.
+"""Building blocks for the sounds: noise, struck materials, throats, blasts, rooms and mastering.
 Everything is mono at 44.1 kHz in floats unless it says otherwise. The same random generator gives the same sound."""
 import math
 import numpy as np
@@ -11,6 +11,8 @@ BAR = [1, 2.756, 5.404, 8.933, 13.34]
 BELL = [0.5, 1, 1.183, 1.506, 2, 2.514, 2.662, 3.011, 4.166, 5.43]
 WOOD = [1, 1.87, 2.63, 3.7, 4.9, 6.3]
 CRYSTAL = [1, 2.32, 4.25, 6.63, 9.38]
+## A thick slab: close together and in no order, unlike a bell.
+IRON = [1, 1.31, 1.62, 2.07, 2.43, 2.91, 3.38, 3.97, 4.61, 5.4, 6.2, 7.3]
 STONE = [1, 1.33, 1.71, 2.35, 2.9, 3.8]
 ## Formants of the vowels a throat can shape: three peaks in Hz.
 VOWELS = {"a": (730, 1090, 2440), "o": (570, 840, 2410), "u": (310, 870, 2240), "e": (530, 1840, 2480),
@@ -129,6 +131,16 @@ def struck(r, seconds, hz, ratios, tau, bright=0.6, spread=0.02, damp=0.6):
     return unit(out * np.minimum(1.0, t / 0.0006))
 
 
+def iron(r, hz, tau=0.08, bright=0.84):
+    """A thick piece of iron that has been hit. The top of it is gone within a few hundredths of a second."""
+    return struck(r, tau * 6 + 0.1, hz * r.uniform(0.94, 1.06), IRON, tau, bright, 0.03, 0.85)
+
+
+def clank(r, hz, tau=0.06):
+    """Iron meeting iron: it strikes, bounces once and lies still."""
+    return mix((iron(r, hz, tau), 1.0), (iron(r, hz * 1.23, tau * 0.6), 0.55, 0.019 * r.uniform(0.7, 1.3)), (tick(r, 2300, 0.012), 0.3))
+
+
 def thump(seconds, start, end, tau, drop=0.03):
     """A low body blow whose pitch falls."""
     n = count(seconds)
@@ -154,7 +166,8 @@ def whoosh(r, seconds, low_hz, high_hz, peak=0.6, width=0.7, tilt=0.4):
 def creak(r, seconds, rates, hz, ratios=WOOD, tau=0.02):
     """Wood or metal under strain: it sticks and slips, many times a second."""
     n = count(seconds)
-    rate = curve(n, *rates)
+    # It only ever slows down: strain that speeds up sounds like an engine revving.
+    rate = curve(n, *zip([share for share, _ in rates], sorted([hz_ for _, hz_ in rates], reverse=True)))
     phase = np.cumsum(rate * (1 + 0.25 * low(r.standard_normal(n), 18) * 12)) / SR
     slips = np.zeros(n)
     at = np.flatnonzero(np.diff(np.floor(phase), prepend=0) > 0)
@@ -261,30 +274,6 @@ def blast(r, seconds, body=90, bright=6000, tail=0.4, crack=1.0, dirt=2.0):
     knock = moving_noise(r, count(0.12), [(0, body * 14), (1, body * 5)], 0.8) * decay(count(0.12), 0.02 + tail / 12, 0.0006)
     out = mix((unit(snap), crack), (cloud, 1.0), (unit(knock), 0.9), (thump(seconds, body * 3.2, body * 0.6, tail / 2.6, 0.025), 0.7))
     return unit(drive(out, dirt))
-
-
-def servo(r, seconds, pitch, gear=0.35, rough=0.3):
-    """An electric motor changing speed."""
-    n = count(seconds)
-    f = curve(n, *pitch, log=True) * (1 + 0.006 * unit(low(r.standard_normal(n), 30)))
-    whine = 0.5 * saw(n, f) + 0.6 * np.sin(math.tau * np.cumsum(f * 2.01) / SR) + 0.3 * fm(n, f * 3, 0.5, 1.2)
-    teeth = 0.5 + 0.5 * saw(n, f / 9)
-    grit = band(noise(r, n), 1500, 6000) * teeth
-    return unit(low(whine * (1 - rough + rough * teeth), 5000) + gear * grit)
-
-
-def engine(r, seconds, rate, body=90, clatter=0.4):
-    """A crude motor: one bang per firing, through a rattling pipe. `rate` is (share, bangs a second)."""
-    n = count(seconds)
-    phase = np.cumsum(curve(n, *rate) * (1 + 0.06 * unit(low(r.standard_normal(n), 25)))) / SR
-    bangs = np.zeros(n)
-    at = np.flatnonzero(np.diff(np.floor(phase), prepend=0) > 0)
-    bangs[at] = r.uniform(0.55, 1.0, len(at))
-    k = count(0.12)
-    pop = unit(noise(r, k, 1.0) * decay(k, 0.012) + 1.2 * np.sin(math.tau * body * times(k)) * decay(k, 0.03))
-    out = signal.fftconvolve(bangs, pop)[:n]
-    rattle = signal.fftconvolve(bangs * r.uniform(0, 1, n), struck(r, 0.1, 900, PLATE, 0.02, 0.8))[:n]
-    return unit(drive(unit(out) + clatter * unit(rattle), 1.8))
 
 
 def radio(r, x, hiss=0.12):
