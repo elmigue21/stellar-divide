@@ -36,7 +36,9 @@ func _edge_share(def_id: StringName, move: String, sway: float) -> float:
 	var motion: UnitMotion = view.motion
 	motion._seed = sway
 	motion._age = sway
-	while motion.move() != move or motion._main_arm != 1 or motion._act < 0.0:
+	for i in 50:
+		if motion.move() == move and motion._main_arm == 1 and motion._act >= 0.0:
+			break
 		motion._begin_attack()
 	motion._let_go = true
 	var arm: MeshInstance3D = view.find_child("ArmR", true, false)
@@ -69,3 +71,31 @@ func test_the_edge_leads_the_blow(t: T) -> void:
 				for sway: float in [0.0, 1.7, 3.1, 4.9, 6.6, 8.3]:
 					share = minf(share, _edge_share(def_id, move, sway))
 				t.ok(share > 0.9, "%s leads a %s with the edge, %.2f" % [def_id, move, share])
+
+
+## How often each arm makes each move, over many blows.
+func _blows(motion: UnitMotion) -> Dictionary:
+	var made := {}
+	for i in 24:
+		motion._begin_attack()
+		var key := [motion.move(), motion._main_arm]
+		made[key] = made.get(key, 0) + 1
+	return made
+
+
+func test_a_blade_in_one_hand_does_all_the_cutting(t: T) -> void:
+	for def_id: StringName in [&"human_vanguard", &"elf_thornling", &"orc_gretchin_raider"]:
+		var view := EntityView.make(def_id, Defs.load_all(), 0)
+		for key: Array in _blows(view.motion):
+			t.eq(key[1], 1, "%s's %s uses the blade" % [def_id, key[0]])
+		view.free()
+
+
+func test_both_fists_learn_every_move(t: T) -> void:
+	var view := EntityView.make(&"orc_gorefang", Defs.load_all(), 0)
+	var motion: UnitMotion = view.motion
+	motion._armed = false
+	for moves: Array in [["slash", "chop"], ["slash", "thrust", "chop"]]:
+		motion._moves = moves
+		t.eq(_blows(motion).size(), moves.size() * 2, "%d moves with each arm" % moves.size())
+	view.free()

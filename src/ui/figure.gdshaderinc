@@ -10,9 +10,11 @@ uniform float metallic = 0.0;
 uniform float roughness = 1.0;
 uniform float bump = 0.0;
 uniform float cutoff = 0.0;
-// Body: twist, lean, tilt, 1. Leg: knee, ankle, 0, 2. Belt of a track: metres rolled, 0, 0, -1.
+// Body: twist, lean, tilt, 1. Leg: knee, ankle, how high the ankle is, 2. Belt of a track: metres rolled, 0, 0, -1.
+// Loose: how far its upper half has turned, 3.
 instance uniform vec4 bend = vec4(0.0);
-// Body: waist, shoulder, girth, and how high the part's own zero is. Leg: length.
+// Body: waist, shoulder, girth, and how high the part's own zero is. Leg: over how much of it a joint bends, how far forward knee and ankle are, how high the knee is.
+// Loose: how far its lower half has turned, and how much it ripples.
 instance uniform vec4 build = vec4(1.0);
 
 mat3 turn_z(float a) {
@@ -30,11 +32,29 @@ mat3 turn_y(float a) {
 	return mat3(vec3(c, 0.0, -s), vec3(0.0, 1.0, 0.0), vec3(s, 0.0, c));
 }
 
+// Turns by a vector's length around its direction.
+vec3 turned(vec3 v, vec3 by) {
+	float a = length(by);
+	if (a < 0.0001) {
+		return v;
+	}
+	vec3 k = by / a;
+	return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1.0 - cos(a));
+}
+
 void vertex() {
-	if (bend.w > 1.5) {
-		float soft = build.x * 0.1;
-		vec3 ankle = vec3(0.0, -build.x * 0.86, 0.0);
-		vec3 knee = vec3(0.0, -build.x * 0.5, 0.0);
+	if (bend.w > 2.5) {
+		// UV2.y runs from where it is attached to its free end.
+		float along = clamp(UV2.y, 0.0, 1.0);
+		vec3 by = bend.xyz * min(along * 2.0, 1.0) + (build.xyz - bend.xyz) * max(along * 2.0 - 1.0, 0.0);
+		VERTEX += NORMAL * build.w * along * sin(along * 7.0 + UV2.x * 3.0 - TIME * 9.0);
+		VERTEX = turned(VERTEX, by);
+		NORMAL = turned(NORMAL, by);
+		TANGENT = turned(TANGENT, by);
+	} else if (bend.w > 1.5) {
+		float soft = build.x;
+		vec3 ankle = vec3(build.z, bend.z, 0.0);
+		vec3 knee = vec3(build.y, build.w, 0.0);
 		mat3 foot = turn_z(bend.y * smoothstep(ankle.y + soft * 0.6, ankle.y - soft * 0.4, VERTEX.y));
 		mat3 shin = turn_z(bend.x * smoothstep(knee.y + soft, knee.y - soft, VERTEX.y));
 		VERTEX = shin * (foot * (VERTEX - ankle) + ankle - knee) + knee;

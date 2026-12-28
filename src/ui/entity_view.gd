@@ -340,7 +340,7 @@ func attacked() -> void:
 
 ## Whether its attack leaves the weapon right now. Something nobody sees moving doesn't wait for it.
 func loose(moving: bool) -> bool:
-	if not _pending or (moving and motion != null and not motion.loose()):
+	if not _pending or (moving and motion != null and not motion.lets_fly()):
 		return false
 	_pending = false
 	return true

@@ -5,7 +5,7 @@ extends UnitMotion
 ## arm trails behind. docs/animation-standard.md lists the parts a model needs.
 
 ## Poses are [shoulder, elbow, wrist, nose up, push, sink, claw open, sweep].
-const CLAW := [[0.5, 0.45, 0.35, 0.07, -0.35, 0.0, 1.0, 0.12], [-0.12, -0.2, -0.1, -0.09, 0.45, 0.08, 0.0, 0.0]]
+const CLAW := [[0.5, 0.45, 0.35, 0.07, -0.35, 0.0, 1.0, 0.12], [0.04, -0.08, -0.15, -0.08, 0.45, 0.05, 0.0, 0.0]]
 const DRILL := [[0.42, 0.3, 0.15, 0.06, -0.4, 0.0, 0.0, 0.0], [-0.1, 0.1, 0.05, -0.08, 0.5, 0.08, 0.0, 0.0]]
 const DIVE := [[0.0, 0.0, 0.0, 0.4, -0.5, -0.4, 0.0, 0.0], [0.0, 0.0, 0.0, -0.45, 0.9, 0.35, 0.0, 0.0]]
 const DRINK := [[0.0, 0.0, 0.0, 0.05, -0.2, -0.15, 0.0, 0.0], [0.0, 0.0, 0.0, -0.18, 0.2, 0.2, 0.0, 0.0]]
@@ -23,6 +23,8 @@ var _wheels: Array[Node3D] = []
 var _belts: Array[MeshInstance3D] = []
 var _fins: Array[Node3D] = []
 var _claws: Array[Node3D] = [null, null]
+## What each claw turns around to open sideways, whichever way it points.
+var _hinges: Array[Vector3] = [Vector3.UP, Vector3.UP]
 ## Shoulder, elbow and wrist.
 var _joints: Array[Node3D] = [null, null, null]
 var _drill: Node3D
@@ -63,6 +65,10 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 	_hovers = not _fins.is_empty()
 	_joints = [model.find_child("Arm", true, false), model.find_child("Fore", true, false), model.find_child("Tool", true, false)]
 	_claws = [model.find_child("ClawL", true, false), model.find_child("ClawR", true, false)]
+	for i in 2:
+		if _claws[i] is MeshInstance3D:
+			var way := (_claws[i] as MeshInstance3D).get_aabb().get_center() * Vector3(1, 1, 0)
+			_hinges[i] = way.normalized().cross(Vector3.FORWARD)
 	_drill = model.find_child("Drill", true, false)
 	_winch = model.find_child("Winch", true, false)
 	for part: Node3D in [model.find_child("Bed", true, false), model.find_child("Siphon", true, false)]:
@@ -109,6 +115,7 @@ func update(delta: float, speed: float, turn: float, working: bool, _toward := 0
 	_age += delta
 	if dead:
 		_die_away(delta)
+		loose.update(delta, _age, _ground())
 		return
 	var push := clampf((speed - _speed) / maxf(delta, 0.001), -12.0, 12.0)
 	_speed = speed
@@ -132,6 +139,7 @@ func update(delta: float, speed: float, turn: float, working: bool, _toward := 0
 	else:
 		_drive(delta, speed, turn, pose)
 	_use_arm(delta, pose, idle, working and not hauling)
+	loose.update(delta, _age, _ground())
 
 
 func _drive(delta: float, speed: float, turn: float, pose: Array[float]) -> void:
@@ -219,7 +227,7 @@ func _use_arm(delta: float, pose: Array[float], idle: float, working: bool) -> v
 	for i in 2:
 		if _claws[i] != null:
 			var open := maxf(0.0, pose[6] + 0.12 * maxf(0.0, sin(_age * 1.3)) * idle * (0.0 if working else 1.0))
-			_bend(_claws[i], Basis(Vector3.UP, 0.6 * open * (1.0 if i == 0 else -1.0)))
+			_bend(_claws[i], Basis(_hinges[i], 0.6 * open * (1.0 if i == 0 else -1.0)))
 	if _drill != null:
 		var wanted := DRILL_SPEED if working or _act >= 0.0 else 0.0
 		spin += (wanted - spin) * (1.0 - exp(-delta * (4.0 if wanted > spin else 2.0)))

@@ -40,8 +40,18 @@ A worker whose model has `Wheel_*`, `Track*` or `Fin_*` nodes moves by `src/ui/m
 
 `tests/machines.gd` has plain stand-ins with these parts for the tests.
 
+## Loose parts
+
+Capes, beards and the like are `Loose_<Kind>_<n>` nodes, hung on `Body` or another rigid node with their origin where they are attached. Their second UV runs along y from 0 there to 1 at the free end. `src/ui/loose_parts.gd` swings them as a two-link pendulum: they trail, overshoot and settle, stay out of the body, get pushed by knees, and lie on the ground when their wearer falls. `KINDS` there says how stiff and how light each kind is.
+
+## Legs and blades
+
+- `src/ui/leg_joints.gd` finds a leg's knee and ankle from its shape: the knee is where the leg stands out furthest in front, and the ankle is the slimmest place above the foot. The foot lies flat in the model.
+- A unit whose right arm reaches much further than its left holds its weapon there, and strikes with that arm only. Others use both.
+- A blade's flat faces ±z in the model. The wrist turns further the lower the blade points, so the edge always leads.
+
 ## Checking
 
-- Unit motion lives in `src/ui/unit_motion.gd` and `src/ui/machine_motion.gd`, with tests in `tests/test_unit_motion.gd` and `tests/test_machine_motion.gd`.
+- Unit motion lives in `src/ui/unit_motion.gd` and `src/ui/machine_motion.gd`, with tests in `tests/test_unit_motion.gd`, `test_machine_motion.gd`, `test_loose_parts.gd`, `test_legs.gd` and `test_blades.gd`.
 - `tests/motion_sheet.gd` draws a unit walking, attacking, stopping and dying, frame by frame. Look at a sheet for at least one light and one heavy unit after changing motion.
 - Watch it in the game too, on an attack dummy.

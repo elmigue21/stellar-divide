@@ -51,16 +51,22 @@ var torso := Vector3.ZERO
 var dead := false
 ## Its work is pulling on a rope instead of swinging a tool.
 var hauling := false
+## Its cape, beard and the like.
+var loose: LooseParts
 
 var _model: Node3D
 var _body: MeshInstance3D
 var _arms: Array[Node3D] = [null, null]
 var _turret: Node3D
 var _legs: Array[MeshInstance3D] = [null, null]
+var _bends: Array[LegJoints] = [null, null]
 var _rest: Dictionary[Node3D, Transform3D] = {}
 var _leg := 0.5
 var _tall := 1.0
 var _waist := 0.5
+var _shoulder := 0.8
+## How far forwards each leg reaches, as an angle.
+var _swings: Array[float] = [0.0, 0.0]
 var _seed := 0.0
 var _age := 0.0
 var _cooldown := 1.0
@@ -91,6 +97,12 @@ var _throws := false
 ## A blade in each hand.
 var _pair := false
 var _main_arm := 1
+## Holds its weapon in the right hand only.
+var _armed := false
+## How far its wrist turns for the edge to lead: more for a blade that points down.
+var _wrist := 1.0
+## Mesh of an arm -> its far end.
+static var _tips := {}
 var _strikes := 0
 var _since_strike := 100.0
 var _work := 0.0
@@ -119,6 +131,10 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 	_body = model.find_child("Body", true, false)
 	_turret = model.find_child("Turret", true, false)
 	_arms = [model.find_child("ArmL", true, false), model.find_child("ArmR", true, false)]
+	if melee and _arms[0] is MeshInstance3D and _arms[1] is MeshInstance3D:
+		_armed = not _pair and _tip_of(_arms[1]).length() > _tip_of(_arms[0]).length() * 1.3
+	if melee and _arms[1] is MeshInstance3D:
+		_wrist = clampf(1.3 - 0.9 * _tip_of(_arms[1]).normalized().y, 1.0, 1.7)
 	_legs = [model.find_child("LegL", true, false), model.find_child("LegR", true, false)]
 	_has_legs = _legs[0] != null and _legs[1] != null
 	for part: Node3D in [_body, _turret, _arms[0], _arms[1], _legs[0], _legs[1]]:
@@ -131,14 +147,17 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 		if part != null:
 			shoulder = minf(shoulder, _rest[part].origin.y)
 	shoulder = maxf(shoulder * 0.97, _waist + height * 0.06)
+	_shoulder = shoulder
 	for part in model.find_children("*", "MeshInstance3D", true, false):
 		for i: int in part.mesh.get_surface_count():
 			part.set_surface_override_material(i, _figure_paint(part.get_active_material(i)))
 	if _body != null:
 		_body.set_instance_shader_parameter("build", Vector4(_waist, shoulder, height * 0.24, _rest[_body].origin.y))
-	for leg in _legs:
-		if leg != null:
-			leg.set_instance_shader_parameter("build", Vector4(_leg, 0, 0, 0))
+	loose = LooseParts.new(model)
+	for i in 2:
+		if _legs[i] != null:
+			_bends[i] = LegJoints.of(_legs[i].mesh)
+			_legs[i].set_instance_shader_parameter("build", Vector4(_bends[i].soft, _bends[i].knee.x, _bends[i].ankle.x, _bends[i].knee.y))
 
 
 ## The same look as a material from a model file, but able to bend.
@@ -192,6 +211,18 @@ func die() -> void:
 	_fall_side = 1.0 if fmod(_seed * 3.0, 2.0) < 1.3 else -1.0
 
 
+## The far end of whatever an arm holds, from the shoulder.
+static func _tip_of(arm: MeshInstance3D) -> Vector3:
+	if not _tips.has(arm.mesh):
+		var tip := Vector3.ZERO
+		for i in arm.mesh.get_surface_count():
+			for p: Vector3 in arm.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				if p.length_squared() > tip.length_squared():
+					tip = p
+		_tips[arm.mesh] = tip
+	return _tips[arm.mesh]
+
+
 ## Whether it has fallen and sunk away.
 func is_gone() -> bool:
 	return _death >= FALL + SINK
@@ -207,11 +238,13 @@ func _begin_attack() -> void:
 	if melee:
 		var both := _arms[0] != null and _arms[1] != null
 		_attack = MOVES[_moves[(_strikes + int(_seed)) % _moves.size()]]
-		_main_arm = 0 if both and _strikes % 3 == 0 else 1
+		# Three moves and every third blow would always fall together.
+		var turn := 4 if _moves.size() % 3 == 0 else 3
+		_main_arm = 0 if both and not _armed and _strikes % turn == 0 else 1
 
 
 ## Whether the blow lands or the shot goes off right now. True once for each attack.
-func loose() -> bool:
+func lets_fly() -> bool:
 	if _loosed or not _let_go:
 		return false
 	var spans := timing()
@@ -265,15 +298,16 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 	_age += delta
 	if dead:
 		_die_away(delta)
+		_carry_loose(delta)
 		return
 	var push := clampf((speed - _speed) / maxf(delta, 0.001), -12.0, 12.0)
 	_speed = speed
 	_going += (minf(1.0, speed) - _going) * (1.0 - exp(-delta * 11.0))
 	_alert = maxf(0.0, _alert - delta)
 	var alert := smoothstep(0.0, 0.5, _alert) * (1.0 - _going)
-	var loose := 1.0 - 0.6 * weight
+	var easy := 1.0 - 0.6 * weight
 	# Starting drags the body back and stopping throws it forward, then it settles.
-	_lean = _spring(_lean, lerpf(0.24, 0.1, weight) * -_going + push * 0.012 * loose, delta)
+	_lean = _spring(_lean, lerpf(0.24, 0.1, weight) * -_going + push * 0.012 * easy, delta)
 	_sway = _spring(_sway, clampf(turn * 0.05, -0.25, 0.25) * _going, delta)
 	_squash = _spring(_squash, 0.0, delta)
 	var pose := _action(delta, working)
@@ -308,14 +342,14 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 		_body.set_instance_shader_parameter("bend", Vector4(torso.x, torso.y, torso.z, 1.0))
 	var upper := Basis(Vector3.BACK, torso.y) * Basis(Vector3.RIGHT, torso.z) * Basis(Vector3.UP, torso.x)
 	# Arms trail a little behind the legs.
-	var late := cos((phase - 0.07) * TAU) * _going * (0.75 if melee else 0.22) * loose
+	var late := cos((phase - 0.07) * TAU) * _going * (0.75 if melee else 0.22) * easy
 	for i in 2:
 		if _arms[i] != null:
 			var sign := 1.0 if i == 1 else -1.0
 			var mine := i == _main_arm or _arms[_main_arm] == null
 			var raise: float = (pose[0] if mine else pose[6]) + late * sign + breath * 0.035 * idle - _lean.y * 0.03
 			var sweep: float = pose[1] * sign if mine else 0.0
-			var roll: float = pose[7] * sign if mine and (i == 1 or _pair) else 0.0
+			var roll: float = pose[7] * _wrist * sign if mine and (i == 1 or _pair) else 0.0
 			_place(_arms[i], upper, Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, raise) * Basis(Vector3.DOWN, roll))
 	if _turret != null:
 		var kick := Vector3((pose[4] * 0.6 if not melee else 0.0) * _leg, 0, 0)
@@ -324,6 +358,33 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 	if _has_legs:
 		for i in 2:
 			_step(i, fposmod(phase + 0.5 * i, 1.0), planted, reach, hips, alert)
+	_carry_loose(delta)
+
+
+## Loose things hang on the body, so they go wherever it bends to before they swing.
+func _carry_loose(delta: float) -> void:
+	var waist := Vector3(0, _waist, 0)
+	for part in loose.parts:
+		if part.node.get_parent() == _body:
+			var share := _share_at(part.rest.origin)
+			var bent := Basis(Vector3.BACK, torso.y * share) * Basis(Vector3.RIGHT, torso.z * share) * Basis(Vector3.UP, torso.x * share)
+			var up := waist - _rest[_body].origin
+			part.node.transform = Transform3D(bent * part.rest.basis, up + bent * (part.rest.origin - up))
+			# Knees push cloth out of the way.
+			var ahead := signf(part.outwards.x)
+			part.pushed = 0.0 if dead else maxf(0.0, maxf(_swings[0] * ahead, _swings[1] * ahead)) * (0.8 if part.rest.origin.y < _waist * 1.15 else 0.3)
+	loose.update(delta, _age, _ground())
+
+
+## How high the ground under it is.
+func _ground() -> float:
+	return LooseParts.place_of(_model.get_parent() as Node3D).origin.y if _model.get_parent() is Node3D else 0.0
+
+
+## How much of the body's bend reaches a spot, just as figure.gdshaderinc has it.
+func _share_at(spot: Vector3) -> float:
+	var y := spot.y + _rest[_body].origin.y
+	return maxf(smoothstep(_waist, _shoulder, y), smoothstep(_tall * 0.24, _tall * 0.312, Vector2(spot.x, spot.z).length()))
 
 
 ## Hangs something on the bent upper body.
@@ -338,13 +399,31 @@ func _step(i: int, at: float, planted: float, reach: float, hips: Vector3, alert
 	var foot := foot_at(at, planted, reach) * _going
 	# Feet apart when fighting, a little when standing.
 	foot.x += (0.22 * alert + 0.05 * (1.0 - _going)) * _leg * (1.0 if i == 0 else -1.0)
-	var to := Vector2(foot.x - hips.x, foot.y - _leg - hips.y)
-	var far := clampf(to.length(), _leg * 0.35, _leg * 0.998)
-	var swing := atan2(to.x, -to.y)
-	var fold := acos(far / _leg)
+	var joints := _bends[i]
+	var far := (joints.thigh + joints.shin) * 0.998
+	var to := joints.ankle + Vector2(foot.x - hips.x, foot.y - hips.y)
+	if to.length() > far and absf(to.x) < far:
+		# Too far for a flat foot: it rolls up onto its ball behind the body and lands heel first ahead of it.
+		var up := maxf(0.0, -sqrt(far * far - to.x * to.x) - to.y)
+		to.y += up
+		foot.z += -asin(minf(0.7, up / joints.ball)) if to.x < joints.ankle.x else asin(minf(0.4, up / (joints.ball + joints.heel)))
+	var reached := clampf(to.length(), absf(joints.thigh - joints.shin) + 0.02 * _leg, far)
+	var bent := acos(clampf((joints.thigh * joints.thigh + reached * reached - joints.shin * joints.shin) / (2.0 * joints.thigh * reached), -1.0, 1.0))
+	var way := _from_down(to)
+	var thigh := way + bent
+	var shin := _from_down(to.normalized() * reached - Vector2(sin(thigh), -cos(thigh)) * joints.thigh)
+	# How far each has turned from the way the model stands.
+	var swing := thigh - _from_down(joints.knee)
+	var fold := shin - _from_down(joints.ankle - joints.knee) - swing
+	_swings[i] = way
 	var leg := _legs[i]
-	leg.transform = Transform3D(Basis(Vector3.RIGHT, hips.z / _leg) * Basis(Vector3.BACK, swing + fold) * _rest[leg].basis, _rest[leg].origin)
-	leg.set_instance_shader_parameter("bend", Vector4(-2.0 * fold, foot.z - swing + fold, 0, 2.0))
+	leg.transform = Transform3D(Basis(Vector3.RIGHT, hips.z / _leg) * Basis(Vector3.BACK, swing) * _rest[leg].basis, _rest[leg].origin)
+	leg.set_instance_shader_parameter("bend", Vector4(fold, foot.z - swing - fold, joints.ankle.y, 2.0))
+
+
+## The angle forwards from straight down.
+static func _from_down(way: Vector2) -> float:
+	return atan2(way.x, -way.y)
 
 
 ## Where a foot is in its step: forward, up, and how far the toes tip up.
@@ -485,6 +564,6 @@ func _die_away(delta: float) -> void:
 		if _legs[i] != null and _has_legs:
 			var bent := fold * (1.0 if i == 0 else 0.7)
 			_legs[i].transform = Transform3D(Basis(Vector3.BACK, bent) * _rest[_legs[i]].basis, _rest[_legs[i]].origin)
-			_legs[i].set_instance_shader_parameter("bend", Vector4(-2.0 * bent, bent, 0, 2.0))
+			_legs[i].set_instance_shader_parameter("bend", Vector4(-2.0 * bent, bent, _bends[i].ankle.y, 2.0))
 	if _turret != null:
 		_place(_turret, upper, Basis(Vector3.BACK, 0.4 * flung))

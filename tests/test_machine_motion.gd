@@ -116,6 +116,22 @@ func test_claws_open_and_close(t: T) -> void:
 	view.free()
 
 
+func test_the_real_rover(t: T) -> void:
+	var view := EntityView.make(&"human_worker", Defs.load_all(), 0)
+	t.ok(view.motion is MachineMotion, "drives")
+	_run(view, 0.5, 0.0)
+	# From the middle of one claw to the middle of the other.
+	var apart := func() -> float:
+		var middles: Array[Vector3] = []
+		for title: String in ["ClawL", "ClawR"]:
+			middles.append(_at(view, title, (_part(view, title) as MeshInstance3D).get_aabb().get_center()))
+		return middles[0].distance_to(middles[1])
+	var gap := _range(view, 2.2, 0.0, apart, true)
+	t.ok(gap.y > gap.x + 0.08, "opens its claw, %.2f to %.2f" % [gap.x, gap.y])
+	t.ok(_range(view, 2.2, 0.0, _lowest.bind(view), true).x > -0.06, "and doesn't dig into the ground it stands on")
+	view.free()
+
+
 func test_drills_spin_up_and_run_down(t: T) -> void:
 	var view := Machines.view("dwarf")
 	var motion: MachineMotion = view.motion
