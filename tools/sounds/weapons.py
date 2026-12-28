@@ -3,7 +3,7 @@ fighter. Fighters' sounds are the swing only and reach their loudest as the blow
 Guns that fire many rounds are one long sound, with the rounds where the picture shows them."""
 import json
 import pathlib
-from book import family, sound
+from book import MAKERS, family, sound
 from synth import *
 from voices import rune, speak, PHRASES
 
@@ -473,3 +473,25 @@ def dwarf_windup(r, take):
 @sound
 def orc_windup(r, take):
     return engine(r, 0.5, [(0, 16), (1, 58 * vary(r, 0.15))], 80 * vary(r, 0.15), 0.5) * swell(count(0.5), 0.4, 0.4, 0.2)
+
+
+# --- Rockets, bombs and shells step aside for their own landing ---
+
+DEFS = [json.loads((ROOT / f"data/{file}.json").read_text("utf-8")) for file in ("units", "buildings")]
+
+
+def lands_after(name):
+    """Seconds a shot flies over the full range."""
+    return min(0.7, next(d[name]["range"] for d in DEFS if name in d) / WEAPONS[name]["speed"])
+
+
+def makes_way(x, name):
+    """Lets a launch die away before the shot comes down, so that the impact stands alone."""
+    lands = lands_after(name)
+    t = times(len(x)) - rounds(name)[-1]
+    return x * 10 ** (np.interp(t, [0.35 * lands, lands, lands + 0.35], [0, -18, -45]) / 20)
+
+
+for _name, _weapon in WEAPONS.items():
+    if _name in MAKERS and (_weapon.get("shot") == "rocket" or _weapon.get("burst") in ("fire", "plasma", "rock")):
+        family(_name, lambda r, take, n=_name, launch=MAKERS[_name]: makes_way(launch(r, take), n))

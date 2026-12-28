@@ -1,11 +1,13 @@
 """Puts every sound on one page to listen to and judge. Run from the repo root after make.py:
-	python tools/sounds/preview.py
+	python tools/sounds/preview.py [commit]
+With a commit, every sound that was made or changed since then is marked as new, and the page opens with only those.
 Writes tools/out/sounds.html, which holds the sound itself (compressed copies) and opens with a double-click. Needs ffmpeg."""
 import base64
 import html
 import json
 import pathlib
 import subprocess
+import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -19,6 +21,7 @@ GROUPS = [("human", "Humans"), ("elf", "Elves"), ("dwarf", "Dwarves"), ("orc", "
 
 ## Seconds between the footsteps of a walking war machine.
 STEP_SECONDS = 0.42
+BADGE = '<span class="badge">New</span>'
 
 
 def squeezed(path, long):
@@ -50,6 +53,14 @@ def walk(data, name, folder):
     return path
 
 
+def changed(since):
+    """The names of all sound files that differ from a commit."""
+    if not since:
+        return set()
+    git = lambda *words: subprocess.run(["git", *words, "--", "assets/sounds"], cwd=make.ROOT, capture_output=True, text=True, check=True).stdout.split()
+    return {pathlib.Path(f).name for f in git("diff", "--name-only", since) + git("ls-files", "--others", "--exclude-standard")}
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         write(make.listed(), folder)
@@ -57,13 +68,14 @@ def main():
 
 def write(data, folder):
     rows = []
+    fresh = changed(" ".join(sys.argv[1:]))
     for name, entry in data["sounds"].items():
         kind = data["kinds"][entry["kind"]]
         files = [make.path_of(name, entry, take) for take in range(entry["takes"])]
         if all(f.exists() for f in files):
             if entry["kind"] == "engine":
                 files.append(walk(data, name, folder))
-            rows.append(dict(group=entry["group"], id=name, title=entry["title"], when=entry["when"], db=entry.get("db", 0), long=entry["kind"] in make.LOOPS, files=files, bus=kind["bus"]))
+            rows.append(dict(new=any(f.name in fresh for f in files), group=entry["group"], id=name, title=entry["title"], when=entry["when"], db=entry.get("db", 0), long=entry["kind"] in make.LOOPS, files=files, bus=kind["bus"]))
     with ThreadPoolExecutor(4) as pool:
         audio = {f.name: text for f, text in zip([f for row in rows for f in row["files"]],
                  pool.map(lambda job: squeezed(*job), [(f, row["long"]) for row in rows for f in row["files"]]))}
@@ -76,13 +88,13 @@ def write(data, folder):
         for row in here:
             takes = "".join(f'<button class="take" data-file="{f.name}" data-db="{row["db"]}" aria-label="Play {html.escape(row["title"])}, version {i + 1}">{"Walking" if f.stem.endswith("_walking") else i + 1 if len(row["files"]) > 1 else "Play"}</button>'
                             for i, f in enumerate(row["files"]))
-            body.append(f'<div class="row" data-id="{row["id"]}" data-files="{row["files"][0].name if len(row["files"]) == 1 or row["id"].endswith("_engine") else row["id"] + "_1 to " + str(len(row["files"]))}">'
-                        f'<div class="what"><h3>{html.escape(row["title"])}</h3><p>{html.escape(row["when"])}</p></div><div class="takes">{takes}</div>'
+            body.append(f'<div class="row{" new" if row["new"] else ""}" data-id="{row["id"]}" data-files="{row["files"][0].name if len(row["files"]) == 1 or row["id"].endswith("_engine") else row["id"] + "_1 to " + str(len(row["files"]))}">'
+                        f'<div class="what"><h3>{html.escape(row["title"])}{BADGE if row["new"] else ""}</h3><p>{html.escape(row["when"])}</p></div><div class="takes">{takes}</div>'
                         f'<div class="judge"><button class="good" aria-pressed="false">Good</button><button class="redo" aria-pressed="false">Redo</button>'
                         f'<input type="text" placeholder="Note" aria-label="Note on {html.escape(row["title"])}"></div></div>')
         body.append("</section>")
     links = "".join(f'<a href="#{key}">{title}</a>' for key, title in GROUPS if any(row["group"] == key for row in rows))
-    page = PAGE.replace("%LINKS%", links).replace("%BODY%", "".join(body)).replace("%COUNT%", str(len(rows))).replace("%FILES%", str(len(audio))).replace("%AUDIO%", json.dumps(audio))
+    page = PAGE.replace("%NEW%", str(sum(row["new"] for row in rows))).replace("%LINKS%", links).replace("%BODY%", "".join(body)).replace("%COUNT%", str(len(rows))).replace("%FILES%", str(len(audio))).replace("%AUDIO%", json.dumps(audio))
     out = make.ROOT / "tools/out/sounds.html"
     out.write_text(page, "utf-8")
     print(f"{out}: {len(rows)} sounds, {len(audio)} files, {out.stat().st_size / 1e6:.1f} MB")
@@ -117,6 +129,9 @@ section header { display: flex; align-items: center; gap: 14px; margin-bottom: 8
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 330px); gap: 8px 20px; align-items: center; padding: 11px 14px; background: var(--panel); border-bottom: 1px solid rgba(233, 201, 138, .12); transition: background-color 200ms; }
 .row p { margin: 1px 0 0; color: var(--muted); font-size: 14px; }
 .row.on { background: #1b2b54; box-shadow: inset 3px 0 var(--cyan); }
+.badge { margin-left: 9px; padding: 1px 8px; border-radius: 9px; background: var(--good); color: var(--night); font-size: 13px; }
+body.fresh .row:not(.new), body.fresh section:not(:has(.new)) { display: none; }
+#fresh[aria-pressed=true] { color: var(--night); background: var(--good); border-color: var(--good); }
 .takes { display: flex; gap: 6px; }
 .take { min-width: 38px; }
 .take.on { color: var(--night); background: var(--cyan); border-color: var(--cyan); transform: scale(1.08); }
@@ -129,7 +144,7 @@ section header { display: flex; align-items: center; gap: 14px; margin-bottom: 8
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .take.on, button:active { transform: none; } }
 </style></head><body>
 <div class="bar"><div><div class="controls"><h1>Stellar Divide sounds</h1>
-<button id="everything">Play everything</button><button id="stop">Stop</button>
+<button id="fresh" aria-pressed="false">Only new (%NEW%)</button><button id="everything">Play everything</button><button id="stop">Stop</button>
 <label>Volume <input id="volume" type="range" min="0" max="100" value="45"></label>
 <button id="copy">Copy feedback</button></div>
 <nav>%LINKS%</nav><div id="now" aria-live="polite"></div></div></div>
@@ -157,7 +172,7 @@ async function play(button, then) {
 	hush();
 	const mine = turn, row = button.closest(".row");
 	button.classList.add("on"); row.classList.add("on");
-	$("#now").textContent = "Playing: " + $("h3", row).textContent + " (" + button.dataset.file + ")";
+	$("#now").textContent = "Playing: " + $("h3", row).firstChild.textContent + " (" + button.dataset.file + ")";
 	await ready();
 	const bytes = Uint8Array.from(atob(AUDIO[button.dataset.file]), c => c.charCodeAt(0));
 	const sound = await air.decodeAudioData(bytes.buffer);
@@ -178,7 +193,11 @@ function next() {
 	const mine = turn + 1;
 	play(button, () => setTimeout(() => { if (turn === mine + 1) next(); }, 280));
 }
-function run(buttons) { hush(); queue = buttons; next(); }
+function run(buttons) { hush(); queue = buttons.filter(b => b.offsetParent); next(); }
+const onlyNew = on => { document.body.classList.toggle("fresh", on); $("#fresh").setAttribute("aria-pressed", on); };
+$("#fresh").hidden = !$(".new");
+$("#fresh").onclick = () => onlyNew(!document.body.classList.contains("fresh"));
+onlyNew(!!$(".new"));
 all(".take").forEach(b => b.onclick = () => { queue = []; b.classList.contains("on") ? hush() : play(b); });
 all(".all").forEach(b => b.onclick = () => run(all("#" + b.dataset.group + " .take")));
 $("#everything").onclick = () => run(all(".take"));

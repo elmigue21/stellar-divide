@@ -80,12 +80,6 @@ def hit_flames(r, take):
 # --- Shots that go off where they land ---
 
 @sound
-def burst_fire(r, take):
-    debris = [(struck(r, 0.15, r.uniform(500, 1800), STONE, 0.02, 0.8, 0.05), 0.2, r.uniform(0.08, 0.45)) for _ in range(7)]
-    return room(r, mix((blast(r, 0.8, 58 * vary(r, 0.12), 3000, 0.32, 0.8, 3.2), 1.0), (moving_noise(r, count(0.6), [(0, 1200), (1, 300)], 1.1) * decay(count(0.6), 0.16, 0.02), 0.4), *debris), 0.7, 0.2, 2600)
-
-
-@sound
 def burst_spore(r, take):
     """Wet, then a hiss of poison."""
     n = count(0.6)
@@ -99,14 +93,6 @@ def burst_petal(r, take):
     base = (587.3, 659.3, 740)[take]
     notes = [(struck(r, 0.8, base * k, CRYSTAL, 0.16, 0.35, 0.002), 0.25, i * 0.02) for i, k in enumerate((1, 1.5, 2))]
     return room(r, mix((whoosh(r, 0.5, 1400, 4600, 0.12), 0.9), (thump(0.3, 190, 75, 0.07), 0.8), *notes), 0.9, 0.3, 6500)
-
-
-@sound
-def burst_plasma(r, take):
-    n = count(0.6)
-    k = vary(r, 0.1)
-    melt = fm(n, curve(n, (0, 1500 * k), (0.15, 420 * k), (1, 130 * k), log=True), 1.41, curve(n, (0, 6), (1, 0.6))) * decay(n, 0.12)
-    return room(r, mix((melt, 0.8), (blast(r, 0.6, 72 * k, 5200, 0.2, 0.7, 2.4), 0.9), (lightning(r, 0.4), 0.35, 0.03)), 0.8, 0.24, 4500)
 
 
 @sound

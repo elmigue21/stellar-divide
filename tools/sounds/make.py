@@ -14,7 +14,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import book
 import synth
-import voices, weapons, bodies, engines, world, score  # noqa: F401, E401  Each adds its makers to the book.
+import voices, weapons, bodies, engines, impacts, world, score  # noqa: F401, E401  Each adds its makers to the book.
+from weight import weighty
 
 LOOPS = ("music", "ambience", "engine")
 
@@ -51,7 +52,7 @@ def save(path, x):
 
 def make(job):
     name, take, entry, target = job
-    x = book.MAKERS[name](book.dice(name, take), take)
+    x = weighty(name, book.MAKERS[name](book.dice(name, take), take))
     x = joined(x, target) if entry["kind"] in LOOPS else synth.finish(x, target, 0.3 if entry["kind"] == "sting" else 0.02)
     if entry["kind"] == "sting":
         x = np.pad(x, ((synth.count(0.01),) * 2, (0, 0)))  # Packing it as OGG smears the edges a little.

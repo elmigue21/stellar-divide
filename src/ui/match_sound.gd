@@ -132,15 +132,9 @@ func struck(id: int, to: Vector3) -> void:
 	if SoundGate.fade(Sound.focus.distance_to(there), Sound.zoom) <= SoundGate.SILENT:
 		return
 	var victim := _whoever_is_at(to)
-	var weapon := views[id].weapon
-	var flight := Shots.flight(weapon, views[id].position.distance_to(to)) if weapon.has("shot") else 0.0
-	if weapon.get("shot") == "lob":
-		flight = clampf(flight, 0.25, 0.7)
-	var sounds := Sound.book.landing(def_id, state.entities[victim].def_id if victim >= 0 else &"",
-			victim >= 0 and state.entities[victim].shield > 0.0)
-	for after in Sound.book.landing_times(def_id):
-		for sound in sounds:
-			_later(flight + after, sound, there)
+	for arrival in Sound.book.arrivals(def_id, state.entities[victim].def_id if victim >= 0 else &"",
+			victim >= 0 and state.entities[victim].shield > 0.0, views[id].muzzle(), to):
+		_later(arrival[0], arrival[1], there, arrival[2])
 
 
 ## The one whose middle is where a shot was aimed, or -1 when it hits nothing that is still there.
@@ -429,8 +423,8 @@ func _costliest(ids: Array) -> int:
 	return best
 
 
-func _later(seconds: float, sound: StringName, at: Vector2) -> void:
-	_due.append([_clock + seconds, sound, at, 0.0])
+func _later(seconds: float, sound: StringName, at: Vector2, extra := 0.0) -> void:
+	_due.append([_clock + seconds, sound, at, extra])
 
 
 func _spot(id: int) -> Vector2:

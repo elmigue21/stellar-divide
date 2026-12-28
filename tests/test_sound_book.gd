@@ -98,10 +98,47 @@ func test_landings_suit_the_weapon_and_the_victim(t: T) -> void:
 	t.eq(book.landing(&"human_paladin", &"orc_gorefang", false), [&"hit_blazing_flesh"], "the great sword blazes")
 	t.eq(book.landing(&"human_incinerator", &"elf_thornling", false), [&"hit_flames"], "fire burns anything")
 	t.eq(book.landing(&"elf_thornspire", &"orc_gorefang", false), [&"hit_thorn_flesh"], "thorns stick")
-	t.eq(book.landing(&"human_atlas", &"orc_gorefang", false), [&"burst_plasma"], "plasma bursts")
+	t.eq(book.landing(&"human_atlas", &"orc_gorefang", false), [&"impact_plasma"], "plasma bursts")
+	t.eq(book.landing(&"human_demolisher", &"orc_gorefang", false), [&"impact_fire"], "a rocket")
+	t.eq(book.landing(&"dwarf_bombardier", &"orc_gorefang", false), [&"impact_fire_small"], "a bomb is smaller")
+	t.eq(book.landing(&"dwarf_behemoth", &"orc_gorefang", false), [&"impact_fire_big"], "a great gun is bigger")
+	t.eq(book.landing(&"dwarf_stonebreaker_cannon", &"orc_gorefang", false), [&"impact_rock"], "a boulder")
 	t.eq(book.landing(&"dwarf_iron_golem", &"human_aegis", false), [&"burst_rock", &"hit_hammer_metal"], "the rune hammer falls and the ground breaks")
 	t.eq(book.landing_times(&"human_incinerator"), [0.0], "a jet is one long sound")
 	t.ok(book.landing_times(&"human_suppressor").size() > 3, "a machine gun hits again and again")
+
+
+func test_missiles_are_heard_when_they_land(t: T) -> void:
+	var defs := Defs.load_all()
+	var book := SoundBook.new(defs)
+	var from := Vector3(1, 1, 0)
+	for id: StringName in defs.weapons:
+		var weapon := defs.weapon(id)
+		if weapon.get("shot") != "rocket" and not weapon.get("burst", "") in ["fire", "plasma", "rock"]:
+			continue
+		var before := 0.0
+		for metres: float in [4.0, 8.0, 11.0]:
+			var to := from + Vector3(metres, 0, 0)
+			var impacts := book.arrivals(id, &"", false, from, to).filter(func(a: Array) -> bool: return book.entry(a[1]).kind == "impact")
+			t.eq(impacts.size(), book.landing_times(id).size(), "%s: every round hits" % id)
+			t.near(impacts[0][0], Shots.travel(weapon, from, to), 0.0001, "%s is heard as it is seen, %.0f m away" % [id, metres])
+			t.ok(impacts[0][0] > 0.1, "%s is not heard when it is fired" % id)
+			t.ok(impacts[0][0] > before or weapon.shot == "lob", "%s takes longer to go further" % id)
+			before = impacts[0][0]
+			if impacts.size() > 1:
+				t.near(impacts[1][0] - impacts[0][0], weapon.gap, 0.0001, "%s: the second round follows the first" % id)
+
+
+func test_impacts_outweigh_launches(t: T) -> void:
+	var defs := Defs.load_all()
+	var book := SoundBook.new(defs)
+	for id: StringName in defs.weapons:
+		for arrival in book.arrivals(id, &"", false, Vector3.ZERO, Vector3(8, 0, 0)):
+			var hit := book.entry(arrival[1])
+			if hit.kind == "impact":
+				var launch := book.entry(book.attack(id))
+				t.ok(hit.loud + hit.get("db", 0.0) + arrival[2] > launch.loud + launch.get("db", 0.0) + 1.0, "%s lands harder than it leaves" % id)
+				t.ok(hit.rank > launch.rank, "%s: and it is more important" % id)
 
 
 func test_refusals_have_a_reason_to_hear(t: T) -> void:
