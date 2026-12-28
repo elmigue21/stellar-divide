@@ -4,7 +4,7 @@ import torch
 from .human_vanguard import GUN, PLATE, TEAM, UNDER, Power, at, slats
 from .sculpt import T, along, block, bump, cylinder, hexa, hanging, length, metal, over, sculpture, shine, smax, step, tubes, weathered
 
-AMBER, AZURE = hexa("ffae2e"), hexa("2f6fc4")
+AMBER, AZURE, GLASS, LAMP = hexa("ffae2e"), hexa("2f6fc4"), hexa("1f78d8"), hexa("5cc0ff")
 AXLE, TYRE = 0.19, 0.19
 
 
@@ -62,15 +62,15 @@ def human_worker(m):
     k.plate("Body", at(-0.03, 0.245, 0), (0.440, 0.062, 0.165), 0.030, colour=UNDER * 1.5, tris=70, groove=0,
             inset=lambda q: slats(q[:, 0], 0.050) * step(0.028, 0.024, q[:, 1].abs()))
     k.plate("Body", at(0.385, 0.300, 0, rz=14), (0.045, 0.062, 0.155), 0.026, colour=GUN, tris=60)
-    # Hood: a sloping steel nose with a wide panel, a grille and amber lamps
+    # Hood: a sloping steel nose with a wide panel, a grille and blue headlights
     place = at(0.305, 0.425, 0, rz=-13)
     hood = k.plate("Body", place, (0.150, 0.075, 0.215), 0.045, (0.10, 0.12), tris=100)
     k.inlay("Body", hood, lambda p: torch.stack([(place(p)[:, 0] + 0.01).abs() - 0.105, place(p)[:, 2].abs() - 0.125, 0.045 - place(p)[:, 1]], 1).amax(1), 60)
     for s in (1, -1):
         k.plate("Body", at(0.437, 0.395, s * 0.135, rz=-13), (0.020, 0.026, 0.040), 0.010, colour=GUN, tris=44, groove=0)
-        m.part("Body", "Main", lambda p, s=s: block(at(0.452, 0.395, s * 0.135, rz=-13)(p), (0.012, 0.017, 0.030), 0.008), lambda c: shine(c, AMBER), 30)
+        m.part("Body", "Main", lambda p, s=s: block(at(0.452, 0.395, s * 0.135, rz=-13)(p), (0.012, 0.017, 0.030), 0.008), lambda c: shine(c, LAMP), 30)
 
-    # Cab: a steel cage round amber glass, with a roof plate, a light bar and an aerial
+    # Cab: a steel cage round blue glass, with a roof plate, a light bar and an aerial
     cab = at(0.065, 0.575, 0)
     glass = lambda q: torch.maximum(
         step(0.004, 0.0, torch.maximum(q[:, 2].abs() - 0.128, (q[:, 1] - 0.012).abs() - 0.056)) * (q[:, 0].abs() > 0.105),
@@ -81,7 +81,7 @@ def human_worker(m):
         q = cab(c.p)
         weathered(c, PLATE, 0.6)
         over(c, step(-0.062, -0.066, q[:, 1]), weathered, GUN, 0.6)
-        over(c, glass(q), shine, AMBER, 0.85)
+        over(c, glass(q), shine, GLASS, 0.85)
         gleam = bump((q[:, 1] + 0.6 * (q[:, 0] + q[:, 2])) % 0.13 - 0.05, 0.016)
         c.glow = c.glow * (1 - 0.45 * step(0.03, -0.045, q[:, 1]))[:, None] + (glass(q) * gleam * 0.25)[:, None]
     m.part("Body", "Main", body, cab_paint, 170, lambda p: -0.006 * glass(cab(p)), 120, 1.3)
@@ -110,7 +110,7 @@ def human_worker(m):
     # Arm: shoulder on the nose, up to the elbow, then down to a two-fingered claw
     shoulder, elbow, wrist = (0.435, 0.330, 0), (0.560, 0.535, 0), (0.685, 0.365, 0)
     joint = lambda node, at_, r, w, lit: m.part(node, "Main", lambda p: cylinder(p, at_, (0, 0, 1), r, w, 0.007), lambda c: (
-        weathered(c, GUN, 0.6), over(c, step(0.62 * r, 0.56 * r, length((c.p - T(*at_))[:, :2])), shine if lit else weathered, AMBER if lit else PLATE)), 90)
+        weathered(c, GUN, 0.6), over(c, step(0.62 * r, 0.56 * r, length((c.p - T(*at_))[:, :2])), weathered, AZURE if lit else PLATE)), 90)
     for s in (1, -1):
         k.plate("Body", at(0.415, 0.325, s * 0.068), (0.048, 0.050, 0.014), 0.018, tris=44, colour=PLATE)
     m.node("Arm", shoulder)

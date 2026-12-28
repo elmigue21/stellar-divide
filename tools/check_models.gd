@@ -11,7 +11,7 @@ const MAX_MACHINE_NODES := 16
 ## Cloth, hair, chains and the like that the game swings: Loose_<Kind>_<number>, hanging from a rigid node.
 const MAX_LOOSE := 4
 const MAX_MATERIALS := 6
-const MIN_TEAM := 0.25
+const MIN_TEAM := 0.10
 const GRID := 160
 ## Lowest and highest allowed height, and the collision radius, by unit class.
 ## Dwarves may be shorter and orcs taller.
