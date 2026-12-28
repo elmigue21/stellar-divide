@@ -222,7 +222,7 @@ func _aimed_at(id: int) -> Vector3:
 func _fights(side: int, other: int) -> bool:
 	if side < 0 or other < 0:
 		return side != other
-	return Session.info.sides[side].team != Session.info.sides[other].team
+	return selection.sides[side].team != selection.sides[other].team
 
 
 # --- Picking a spot on the ground ---

@@ -39,6 +39,7 @@ func _ready() -> void:
 	box.add_child(Style.note("To play over the internet, the host must forward UDP port 7777\n"
 			+ "or everyone must use a virtual network such as ZeroTier."))
 	_status.add_theme_color_override("font_color", Style.WARNING)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.text = notice
 	notice = ""
 	box.add_child(_status)

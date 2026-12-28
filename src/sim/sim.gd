@@ -66,6 +66,7 @@ func step() -> void:
 		e.working = false
 		if (tick + e.id) % 5 == 0:
 			e.flagged = flag_bonus(e)
+	Practice.step(self)
 	Drops.step(self)
 	Fortress.step(self)
 	Combat.step(self)
