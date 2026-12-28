@@ -10,6 +10,7 @@ const ALERT_WAIT := 12.0
 ## How long fighting counts towards the battle music.
 const FIGHT_SECONDS := 3.0
 const BUILD_REACH := 4.5
+const PACE := 0.8
 const ORC_FALL_SECONDS := 1.6
 
 var state: ClientState
@@ -26,8 +27,12 @@ var _due: Array[Array] = []
 var _fights: Array[float] = []
 ## Fighters whose blow is on its way.
 var _swinging: Array[int] = []
-## The last half step of everything heavy enough to hear walking.
+## The last half step of everything that walks.
 var _steps: Dictionary[int, int] = {}
+## [where it was, how far it has gone] of those without a model.
+var _walked: Dictionary[int, Array] = {}
+## Steps heard lately, fading within a second.
+var _marching := 0.0
 var _winding: Dictionary[int, bool] = {}
 var _tools: Dictionary[int, bool] = {}
 ## What each thing looked like at the last scan.
@@ -90,6 +95,7 @@ func _process(delta: float) -> void:
 			if job[0] <= _clock:
 				Sound.play(job[1], job[2], job[3])
 		_due = _due.filter(func(job: Array) -> bool: return job[0] > _clock)
+	_marching *= exp(-delta * 2.0)
 	_hear_moves()
 	if _picking:
 		_answer_pick()
@@ -150,14 +156,14 @@ func _hear_moves() -> void:
 		elif views[id].motion.is_swinging():
 			_swing(id)
 	for id in _steps:
-		if not views.has(id) or views[id].motion == null:
+		if not views.has(id):
 			continue
 		var motion := views[id].motion
-		var half := int(motion.phase * 2.0)
+		var half := int(motion.phase * 2.0) if motion != null else _paces(id)
 		if half != _steps[id]:
 			_steps[id] = half
-			Sound.play(Sound.book.step(state.entities[id].def_id), _spot(id))
-		if motion.melee and motion.is_winding_up() != _winding.get(id, false):
+			_tread(id)
+		if motion != null and motion.melee and motion.is_winding_up() != _winding.get(id, false):
 			_winding[id] = not _winding.get(id, false)
 			if _winding[id]:
 				Sound.play(Sound.book.windup(state.entities[id].def_id), _spot(id))
@@ -169,6 +175,21 @@ func _hear_moves() -> void:
 			var building := _site_near(id)
 			Sound.play(&"dig" if building == "" else StringName("%s_build" % building), _spot(id))
 		_tools[id] = down
+
+
+## A foot comes down. The more are on the march, the quieter each of them is.
+func _tread(id: int) -> void:
+	_marching += 1.0
+	Sound.play(Sound.book.step(state.entities[id].def_id), _spot(id), -minf(10.0, 3.0 * log(maxf(1.0, _marching / 6.0)) / log(2.0)))
+
+
+## Counts the steps of something without a model of its own to watch, by the ground it covers.
+func _paces(id: int) -> int:
+	var at := _spot(id)
+	var walked: Array = _walked.get_or_add(id, [at, 0.0])
+	walked[1] += minf(at.distance_to(walked[0]), 1.0)
+	walked[0] = at
+	return int(walked[1] / PACE) % 2
 
 
 ## Whose unfinished building a worker is working on, or "".
@@ -191,7 +212,7 @@ func _meet(id: int) -> void:
 		_growing[id] = _clock + randf_range(0.3, 1.0)
 	if def.get("class", "") == "worker":
 		_tools[id] = false
-	elif Sound.book.step(e.def_id) != &"":
+	if not def.is_empty():
 		_steps[id] = 0
 
 
@@ -224,7 +245,7 @@ func _on_gone(id: int, died: bool) -> void:
 	var replaced := e.changing and e.hp > 0.05 or not e.finished and _race_of(id) == "orc" and e.hp > 0.9
 	if died and not replaced:
 		Sound.play(Sound.book.death(e.def_id), _spot(id), 0.0 if e.finished else -6.0)
-	for memory: Dictionary in [_steps, _winding, _tools, _before, _growing]:
+	for memory: Dictionary in [_steps, _walked, _winding, _tools, _before, _growing]:
 		memory.erase(id)
 
 

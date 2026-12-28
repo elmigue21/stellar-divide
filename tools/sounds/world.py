@@ -116,7 +116,7 @@ def orc_built(r, take):
 
 @sound
 def human_trained(r, take):
-    return mix((servo(r, 0.3, [(0, 180), (0.6, 520), (1, 420)]) * swell(count(0.3), 0.2, 0.4, 0.4), 0.5), (struck(r, 0.35, 330 * vary(r), PLATE, 0.07), 0.6, 0.2), (tick(r, 1600, 0.05), 0.4), (moving_noise(r, count(0.3), [(0, 2600), (1, 900)], 0.8) * decay(count(0.3), 0.08, 0.01), 0.3))
+    return uneven(mix((servo(r, 0.3, [(0, 180), (0.6, 520), (1, 420)]) * swell(count(0.3), 0.2, 0.4, 0.4), 0.5), (struck(r, 0.35, 330 * vary(r), PLATE, 0.07), 0.6, 0.2), (tick(r, 1600, 0.05), 0.4), (moving_noise(r, count(0.3), [(0, 2600), (1, 900)], 0.8) * decay(count(0.3), 0.08, 0.01), 0.3)), take, 0.07)
 
 
 @sound

@@ -24,12 +24,9 @@ func test_every_unit_has_its_sounds(t: T) -> void:
 		var def := defs.unit(id)
 		_check_attack(t, book, defs, id)
 		t.ok(book.sounds.has(book.death(id)), "%s dies with %s" % [id, book.death(id)])
-		if def["class"] in ["heavy", "mech"]:
-			t.ok(book.sounds.has(book.step(id)), "%s steps" % id)
-			if def.race != "alien":
-				t.ok(book.sounds.has(book.windup(id)), "%s winds up" % id)
-		else:
-			t.eq(book.step(id), &"", "%s is too light to hear walking" % id)
+		t.ok(book.sounds.has(book.step(id)), "%s steps with %s" % [id, book.step(id)])
+		if def["class"] in ["heavy", "mech"] and def.race != "alien":
+			t.ok(book.sounds.has(book.windup(id)), "%s winds up" % id)
 		if def.race != "alien":
 			for mood: StringName in [&"select", &"move", &"attack"]:
 				var line := book.answer(id, mood)
@@ -113,8 +110,16 @@ func test_refusals_have_a_reason_to_hear(t: T) -> void:
 func test_every_unit_has_its_lines(t: T) -> void:
 	var speakers: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/voices.json"))
 	var defs := Defs.load_all()
+	var book := SoundBook.new(defs)
 	for id: StringName in defs.units:
-		if defs.unit(id).race != "alien":
+		if defs.unit(id).race == "alien":
+			continue
+		if id == &"dwarf_iron_golem":
+			t.ok(not speakers.has(id), "a golem has no words")
+			for mood: StringName in [&"select", &"move", &"attack"]:
+				t.eq(book.files(book.answer(id, mood)).size(), 3, "but it answers to %s" % mood)
+			t.eq(book.death(id), &"dwarf_iron_golem_death", "and falls apart in its own way")
+		else:
 			for mood: String in ["select", "move", "attack"]:
 				t.eq(speakers[id].lines[mood].size(), 3, "%s has something to say to %s" % [id, mood])
 	for race: String in RACES:
