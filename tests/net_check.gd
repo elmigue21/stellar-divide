@@ -86,9 +86,19 @@ func _host() -> void:
 	var quitter := _launch("quitter")
 	await _until(func() -> bool: return session.players.size() == 2)
 	session.start_match()
-	await session.state.ended
-	check(session.state.defeated.has(1), "a player who crashes is out")
+	await session.state.side_taken_over
+	check(session.state.taken_over.has(1) and session._host.sim.sides[1].alive, "a computer plays on for a player who crashes")
 	await _until(func() -> bool: return not OS.is_process_running(quitter))
+	session.host("Host")
+	session.add_computer()
+	session.add_computer()
+	session.set_computer_choice(-2, &"orc", 0)
+	check(session.players.map(func(p: Dictionary) -> String: return p.name) == ["Host", "Computer 1", "Computer 2"], "adds computers")
+	check(session.players[2].race == &"orc" and session.players[2].team == 0, "the host picks for them")
+	session.remove_computer(-1)
+	session.start_match()
+	await create_timer(1.0).timeout
+	check(session._host.sim.sides.size() == 2 and session._host._computers.keys() == [1], "and plays against them")
 	session.host("Host")
 	var orphan := _launch("orphan")
 	await _until(func() -> bool: return session.players.size() == 2)

@@ -68,6 +68,7 @@ func _play() -> void:
 	await _controls(game, sim)
 	await _battle(game, sim)
 	await _join_as_guest()
+	await _play_computer()
 	print("%d failed" % failures)
 	_finish(1 if failures > 0 else 0)
 
@@ -260,6 +261,26 @@ func _open_ground(game: Node, sim: Sim) -> Vector2:
 			return at
 	check(false, "found open ground")
 	return sim.map.starts[0]
+
+
+func _play_computer() -> void:
+	await _press("Host a match")
+	await _until(func() -> bool: return _scene() == "lobby", "lobby again")
+	await _frames(3)
+	await _press("Add computer")
+	await _until(func() -> bool: return Session.players.size() == 2, "computer added")
+	await _frames(5)
+	await _shot("10_computer_lobby")
+	await _press("Start match")
+	await _until(func() -> bool: return _scene() == "match", "playing a computer")
+	Engine.time_scale = 10.0
+	var sim: Sim = Session._host.sim
+	await _until(func() -> bool: return sim.sides[1].population(sim) >= 2, "it trains troops")
+	Engine.time_scale = 1.0
+	get_tree().current_scene.rig.look_at_spot(sim.map.camps[0])
+	Session._host.sim.vision.reveal(0, sim.map.camps[0], 14.0)
+	await _frames(6)
+	await _shot("11_aliens")
 
 
 func _own(sim: Sim, id: StringName) -> Array:

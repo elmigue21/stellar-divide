@@ -74,6 +74,8 @@ func _ready() -> void:
 	_state.refused.connect(say)
 	_state.ended.connect(_on_ended)
 	_state.side_defeated.connect(_on_defeated)
+	_state.side_taken_over.connect(func(side: int) -> void:
+		say("%s left. A computer plays on for them." % _selection.sides[side].name))
 	_refresh()
 
 

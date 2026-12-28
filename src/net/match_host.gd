@@ -11,6 +11,8 @@ const OWN_STEPS := 4
 const FOG_STEPS := 8
 
 var sim: Sim
+## The computers playing, by side. Nothing is sent for their sides.
+var _computers: Dictionary[int, Computer] = {}
 var _behind := 0.0
 ## For each side: what it can see now and which `arrivals` it was told of, and where the buildings it remembers stand.
 var _seen: Array[Dictionary] = []
@@ -31,7 +33,16 @@ func advance(delta: float) -> void:
 	while _behind >= Sim.DT - 0.00001:
 		_behind -= Sim.DT
 		sim.step()
+		for side_id in _computers:
+			_computers[side_id].step()
 		_report()
+
+
+## Lets a computer play a side from now on. `replaces_player` tells everyone that someone has left.
+func take_over(side_id: int, replaces_player := false) -> void:
+	_computers[side_id] = Computer.new(sim, side_id)
+	if replaces_player and sim.sides[side_id].alive:
+		_tell_all({type = &"taken_over", side = side_id})
 
 
 func submit(side_id: int, order: Dictionary) -> String:
@@ -46,7 +57,7 @@ func _report() -> void:
 		return
 	if sim.tick % POSITION_STEPS == 0 or sim.winner_team != -1:
 		_send_positions()
-	for side in sim.sides:
+	for side in _people():
 		if (sim.tick + side.id) % OWN_STEPS == 0:
 			outgoing.emit(side.id, &"own", _own(side))
 		if (sim.tick + side.id) % FOG_STEPS == 0:
@@ -60,14 +71,18 @@ func _report() -> void:
 		_tell_all({type = &"ended", team = sim.winner_team})
 
 
+func _people() -> Array[Side]:
+	return sim.sides.filter(func(side: Side) -> bool: return not _computers.has(side.id))
+
+
 func _tell_all(event: Dictionary) -> void:
-	for side in sim.sides:
+	for side in _people():
 		outgoing.emit(side.id, &"event", event)
 
 
 func _send_positions() -> void:
 	var packed: Dictionary[int, PackedByteArray] = {}
-	for side in sim.sides:
+	for side in _people():
 		var list: Array[PackedByteArray] = []
 		var now := {}
 		for e: Entity in sim.entities.values():

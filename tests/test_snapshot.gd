@@ -217,3 +217,19 @@ func test_each_race_reports_its_state(t: T) -> void:
 	wire.sim.sides[1].drop_wait = 30.0
 	wire.run(0.5)
 	t.near(wire.clients[1].own.drop_wait, 29.5, 0.3, "wait for the next drop")
+
+
+func test_computer_takes_over(t: T) -> void:
+	var wire := Wire.new(World.make(2))
+	wire.run(1.0)
+	var sent: Array[int] = []
+	wire.host.outgoing.connect(func(side: int, _channel: StringName, _payload: Variant) -> void: sent.append(side))
+	wire.host.take_over(1, true)
+	t.ok(wire.clients[0].taken_over.has(1), "the others are told")
+	sent.clear()
+	wire.run(20.0)
+	t.ok(not sent.has(1), "nothing is sent for a computer's side")
+	t.ok(wire.sim.sides[1].alive, "the side plays on")
+	t.ok(wire.sim.structures.any(func(e: Entity) -> bool: return e.side == 1 and e.def.role == "melee"), "and builds")
+	t.ok(not wire.sim.structures.any(func(e: Entity) -> bool: return e.side == 0 and e.def.role == "melee"),
+			"nobody plays for the human")
