@@ -21,7 +21,7 @@ var _turret: Node3D
 var _legs: Array[Node3D] = []
 var _stride := 0.0
 var _last_at := Vector2.INF
-static var _team_paints: Dictionary[int, Material] = {}
+static var _team_paints: Dictionary[String, StandardMaterial3D] = {}
 var _ring: MeshInstance3D
 var _flash: MeshInstance3D
 var _flash_left := 0.0
@@ -296,11 +296,18 @@ static func _load_model(def_id: StringName, side: int) -> Node3D:
 		for i in part.mesh.get_surface_count():
 			var paint := part.mesh.surface_get_material(i)
 			if paint != null and paint.resource_name == "Team":
-				if not _team_paints.has(side):
-					_team_paints[side] = paint.duplicate()
-					_team_paints[side].albedo_color = color_of(side)
-				part.set_surface_override_material(i, _team_paints[side])
+				part.set_surface_override_material(i, team_paint(paint, def_id, side))
 	return model
+
+
+## A model's team material in its side's colour, shared by every unit of that kind.
+static func team_paint(paint: StandardMaterial3D, def_id: StringName, side: int) -> StandardMaterial3D:
+	# Plain ones look alike on every model, so those are shared to draw faster.
+	var key := "%d %s" % [side, def_id if paint.albedo_texture != null else &""]
+	if not _team_paints.has(key):
+		_team_paints[key] = paint.duplicate()
+		_team_paints[key].albedo_color = color_of(side)
+	return _team_paints[key]
 
 
 func _part(mesh: Mesh, paint: Material, at: Vector3, lying := false, parent: Node3D = null) -> MeshInstance3D:
