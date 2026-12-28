@@ -1,0 +1,68 @@
+extends RefCounted
+
+const HALL := &"human_command_nexus"
+const WORKER := &"human_worker"
+const VANGUARD := &"human_vanguard"
+const HERE := Vector2(20, 20)
+
+
+func _make() -> Selection:
+	var state := ClientState.new(96)
+	var list := [[1, VANGUARD, 0, true], [2, WORKER, 0, true], [3, HALL, 0, true], [4, HALL, 0, false],
+			[5, VANGUARD, 1, true], [6, &"human_rally_flag", 0, true], [7, VANGUARD, 2, true], [8, &"deposit", -1, true]]
+	for item: Array in list:
+		state.apply(&"event", {type = &"show", id = item[0], def = item[1], side = item[2],
+				pos = Vector2(item[0], 5), finished = item[3]})
+	var sides := [{name = "A", team = 0}, {name = "B", team = 1}, {name = "C", team = 0}]
+	return Selection.new(state, Defs.load_all(), sides, 0)
+
+
+func test_right_click(t: T) -> void:
+	var s := _make()
+	s.pick([1, 2])
+	t.eq(s.order_for_click(5, HERE), {type = &"attack", units = [1, 2], target = 5}, "enemy: attack")
+	t.eq(s.order_for_click(-1, HERE), {type = &"move", units = [1, 2], pos = HERE}, "ground: move")
+	t.eq(s.order_for_click(7, HERE).type, &"move", "ally: move")
+	t.eq(s.order_for_click(8, HERE).type, &"move", "deposit: move")
+	t.eq(s.order_for_click(4, HERE), {type = &"join", units = [1, 2], target = 4}, "own site with a worker: help build")
+	s.pick([1])
+	t.eq(s.order_for_click(4, HERE).type, &"move", "own site without workers: move")
+	s.pick([3])
+	t.eq(s.order_for_click(-1, HERE), {type = &"rally", units = [3], pos = HERE}, "building: rally point")
+	t.eq(s.order_for_click(6, HERE), {type = &"rally", units = [3], pos = Vector2(6, 5)}, "building on flag: rally there")
+	s.pick([])
+	t.eq(s.order_for_click(-1, HERE), {}, "nothing selected: nothing")
+	s.pick([5])
+	t.eq(s.order_for_click(-1, HERE), {}, "enemies take no orders")
+
+
+func test_box(t: T) -> void:
+	var s := _make()
+	s.pick_box([1, 2, 3, 5, 6, 7])
+	t.eq(s.ids, [1, 2], "own units only")
+	s.pick_box([3, 5])
+	t.eq(s.ids, [3], "own buildings when no units")
+	s.pick_box([5])
+	t.eq(s.ids, [], "never enemies")
+
+
+func test_dead_leave_selection_and_groups(t: T) -> void:
+	var s := _make()
+	s.pick([1, 2])
+	s.save_group(1)
+	s.state.apply(&"event", {type = &"died", id = 1})
+	t.eq(s.ids, [2], "selection")
+	s.pick([])
+	s.recall_group(1)
+	t.eq(s.ids, [2], "group")
+	s.recall_group(5)
+	t.eq(s.ids, [2], "an empty group changes nothing")
+
+
+func test_why_not(t: T) -> void:
+	var s := _make()
+	s.state.own = {minerals = 100.0, upgrades = [], buildings = {}}
+	t.eq(s.why_not(&"human_extraction_refinery"), "", "affordable")
+	t.eq(s.why_not(&"human_war_academy"), "Not enough minerals.", "too dear")
+	t.ok(s.why_not(&"human_bastion_turret").begins_with("Needs a War Academy or Ballistics Foundry"), "missing building")
+	t.ok(s.why_not(&"human_weapons_2").begins_with("Needs Weapons I"), "missing upgrade")

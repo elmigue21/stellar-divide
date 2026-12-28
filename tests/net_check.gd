@@ -17,6 +17,8 @@ func _initialize() -> void:
 		session = load("res://src/net/session.gd").new()
 		session.name = "Session"
 		root.add_child(session)
+	if OS.get_cmdline_user_args().size() > 1:
+		session.port = int(OS.get_cmdline_user_args()[1])
 	create_timer(LIMIT_SECONDS).timeout.connect(func() -> void:
 		print("FAIL %s: ran out of time" % role)
 		quit(1))
@@ -47,6 +49,16 @@ func _play() -> void:
 			await session.match_started
 			await create_timer(1.0).timeout
 			OS.kill(OS.get_process_id())
+		"guest":
+			session.join("127.0.0.1", "Guest")
+			await session.match_started
+			await session.state.ended
+		"brief_host":
+			session.host("Brief")
+			await _until(func() -> bool: return session.players.size() == 2)
+			session.start_match()
+			await create_timer(3.0).timeout
+			session.leave()
 		"orphan":
 			session.join("127.0.0.1", "Orphan")
 			await session.match_started

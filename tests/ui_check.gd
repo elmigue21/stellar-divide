@@ -1,0 +1,274 @@
+extends Node
+## Plays the game through its real window with simulated clicks and keys.
+## Run: godot --path . res://tests/ui_check.tscn -- <folder for screenshots>
+## It gives itself money and speeds up time so every building and unit fits in about a minute.
+
+## Not the usual port, so a real game can stay open meanwhile.
+const PORT := 7790
+const LIMIT_MSEC := 75000
+
+var folder := "user://"
+var failures := 0
+
+
+func _ready() -> void:
+	if not OS.get_cmdline_user_args().is_empty():
+		folder = OS.get_cmdline_user_args()[0]
+	_play.call_deferred()
+
+
+func _process(_delta: float) -> void:
+	if Time.get_ticks_msec() > LIMIT_MSEC:
+		print("FAIL: ran out of time")
+		_finish(1)
+
+
+func _play() -> void:
+	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
+	Session.port = PORT
+	get_tree().current_scene = null  # or changing scene would delete this node
+	get_tree().change_scene_to_file("res://src/ui/menu.tscn")
+	await _frames(5)
+	await _shot("1_menu")
+	await _press("Host a match")
+	await _frames(5)
+	OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+			"-s", "tests/net_check.gd", "--", "guest", str(PORT)])
+	await _until(func() -> bool: return Session.players.size() == 2, "guest joined")
+	await _frames(5)
+	await _shot("2_lobby")
+	await _press("Start match")
+	await _until(func() -> bool: return _scene() == "match" and not Session.state.own.is_empty(), "match opened")
+	var game := get_tree().current_scene
+	var sim: Sim = Session._host.sim
+	game.rig.edge_pan = false
+	await _frames(20)
+	await _shot("3_start")
+	await _build_everything(game, sim)
+	await _shot("4_base")
+	await _train_everything(game, sim)
+	await _shot("5_army")
+	await _controls(game, sim)
+	await _battle(game, sim)
+	await _join_as_guest()
+	print("%d failed" % failures)
+	_finish(1 if failures > 0 else 0)
+
+
+func _build_everything(game: Node, sim: Sim) -> void:
+	Engine.time_scale = 5.0
+	sim.sides[0].minerals = 50000
+	var home := sim.map.starts[0]
+	game.rig.zoom(3)
+	await _frames(3)
+	for id in game.defs.ids_for(&"human", &"building"):
+		var def: Dictionary = game.defs.building(id)
+		await _select_workers(game)
+		var spot := Vector2.INF
+		for i in 400:
+			var at := home + Vector2.from_angle(i * 2.4) * (4.0 + i * 0.02)
+			if def.role == "resource":
+				at = sim.map.deposits[0]
+			at = Construction.snap(sim, def, at)
+			var screen: Vector2 = game.rig.camera.unproject_position(Vector3(at.x, 0, at.y))
+			# Leave a walkway around it.
+			var roomy: bool = def.role == "resource" or sim.nav.is_free(NavGrid.corner(at, int(def.size) + 2), int(def.size) + 2)
+			if roomy and Construction.can_place(sim, 0, id, at) == "" and Rect2(20, 50, 1240, 400).has_point(screen):
+				spot = at
+				break
+		check(spot != Vector2.INF, "found room for %s" % def.name)
+		await _press("%s (%d)" % [def.name, def.cost])
+		await _click(game.rig.camera.unproject_position(Vector3(spot.x, 0, spot.y)))
+		await _until(func() -> bool: return _own(sim, id).any(func(e: Entity) -> bool: return e.pos == spot), "placed %s" % def.name)
+		if def.role == "melee":
+			await _until(func() -> bool: return _own(sim, id)[-1].progress > 0.4, "half built")
+			await _shot("3b_building")
+		await _until(func() -> bool: return _own(sim, id).all(func(e: Entity) -> bool: return e.finished), "finished %s" % def.name)
+
+
+func _train_everything(game: Node, sim: Sim) -> void:
+	for id in game.defs.ids_for(&"human", &"unit"):
+		var def: Dictionary = game.defs.unit(id)
+		var building: Entity = _own(sim, def.from)[-1]
+		await _click(game._on_screen(building.id))
+		check(game.selection.ids == [building.id], "clicking selects %s" % building.def.name)
+		var before := building.queue.size()
+		await _press("%s (%d)" % [def.name, def.cost])
+		await _until(func() -> bool: return building.queue.size() == before + 1, "queued %s" % def.name)
+	await _shot("4b_queue")
+	for id in game.defs.ids_for(&"human", &"unit"):
+		await _until(func() -> bool: return not _own(sim, id).is_empty(), "trained %s" % id)
+
+
+func _controls(game: Node, sim: Sim) -> void:
+	var lab: Entity = _own(sim, &"human_military_research_complex")[0]
+	await _click(game._on_screen(lab.id))
+	await _press("Weapons I (150)")
+	await _until(func() -> bool: return lab.queue.size() == 1, "researching")
+	var army: Array = sim.units.filter(func(e: Entity) -> bool: return e.side == 0 and e.def.pop == 1)
+	await _drag(Vector2(5, 45), Vector2(1275, 470))
+	check(game.selection.ids.size() >= army.size(), "dragging a box selects the army")
+	await _key(KEY_1, true)
+	var chosen: Array = game.selection.ids.duplicate()
+	await _click(Vector2(1000, 60))
+	await _key(KEY_1)
+	check(game.selection.ids == chosen, "Ctrl+1 then 1 brings the group back")
+	var goal: Vector2 = game.rig.ground_at(Vector2(640, 330))
+	await _click(Vector2(640, 330), MOUSE_BUTTON_RIGHT)
+	await _until(func() -> bool: return army.any(func(e: Entity) -> bool: return e.order.get("type") == &"move"), "right-click moves")
+	await _key(KEY_S)
+	await _until(func() -> bool: return army.all(func(e: Entity) -> bool: return e.order.is_empty()), "S stops")
+	await _key(KEY_A)
+	await _click(Vector2(640, 330))
+	await _until(func() -> bool: return army.any(func(e: Entity) -> bool: return e.order.get("type") == &"attack_move"), "A attack-moves")
+	await _press("Rally Flag (50)")
+	await _key(KEY_ESCAPE)
+	await _click(Vector2(640, 300))
+	await _frames(10)
+	check(sim.flags.is_empty(), "Escape cancels")
+	await _press("Rally Flag (50)")
+	await _click(game.rig.camera.unproject_position(Vector3(goal.x, 0, goal.y)))
+	await _until(func() -> bool: return sim.flags.size() == 1, "flag planted")
+	var barracks: Entity = _own(sim, &"human_war_academy")[0]
+	await _click(game._on_screen(barracks.id))
+	await _click(Vector2(500, 350), MOUSE_BUTTON_RIGHT)
+	await _until(func() -> bool: return barracks.rally != Vector2.INF, "right-click sets a rally point")
+	var map: Control = game.hud.minimap
+	await _click(map.global_position + map.size * 0.5)
+	check(Vector2(game.rig.position.x, game.rig.position.z).distance_to(Vector2.ONE * sim.map.size / 2) < 3.0, "minimap moves the camera")
+	await _shot("6_minimap")
+	var before: float = game.rig._distance
+	await _click(Vector2(640, 300), MOUSE_BUTTON_WHEEL_UP)
+	check(game.rig._distance < before, "wheel zooms")
+
+
+func _battle(game: Node, sim: Sim) -> void:
+	Engine.time_scale = 1.0
+	var army: Array[Entity] = []
+	army.assign(sim.units.filter(func(e: Entity) -> bool: return e.side == 0 and e.def.pop == 1))
+	var place := sim.nav.nearest_free(sim.map.starts[0].lerp(Vector2.ONE * sim.map.size / 2, 0.45))
+	var ids: Array = game.defs.ids_for(&"human", &"unit").filter(func(id: StringName) -> bool: return id != &"human_worker")
+	for i in 22:
+		sim.spawn(ids[i % ids.size()], 0, sim.nav.nearest_free(place + Vector2(-6 - i % 3, i / 3 * 1.5 - 5)))
+		sim.spawn(ids[i % ids.size()], 1, sim.nav.nearest_free(place + Vector2(6 + i % 3, i / 3 * 1.5 - 5)))
+	game.rig.look_at_spot(place)
+	await get_tree().create_timer(2.0).timeout
+	await _drag(Vector2(5, 45), Vector2(1275, 470))
+	await _shot("7_battle")
+	for button: Button in game.hud.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree():
+			check(get_viewport().get_visible_rect().encloses(button.get_global_rect()), "'%s' fits with a big army selected" % button.text)
+	check(game.hud.minimap.get_global_rect().position.y > 460, "the panel stays low")
+	check(sim.units.any(func(e: Entity) -> bool: return e.hp < e.max_hp), "they fight")
+	print("frames per second in battle: %d" % Engine.get_frames_per_second())
+	sim.remove(_side_hall(sim, 1).id)
+	await _until(func() -> bool: return Session.state.winner_team == 0, "won")
+	await _frames(5)
+	await _shot("8_victory")
+	await _press("Leave")
+	await _until(func() -> bool: return _scene() == "menu", "back at the menu")
+
+
+func _scene() -> String:
+	return get_tree().current_scene.name if get_tree().current_scene != null else ""
+
+
+func _join_as_guest() -> void:
+	OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+			"-s", "tests/net_check.gd", "--", "brief_host", str(PORT)])
+	await get_tree().create_timer(1.5).timeout
+	await _press("Join")
+	await _until(func() -> bool: return _scene() == "match" and not Session.state.own.is_empty(), "joined and playing")
+	check(Session.my_side() == 1, "as the second side")
+	await _frames(30)
+	await _shot("9_guest")
+	await _until(func() -> bool: return _scene() == "menu", "sent back when the host leaves")
+	await _frames(3)
+	var texts := get_tree().root.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	check(texts.has("The host left, so the match has ended."), "and told why")
+
+
+func _own(sim: Sim, id: StringName) -> Array:
+	return sim.entities.values().filter(func(e: Entity) -> bool: return e.side == 0 and e.def_id == id)
+
+
+func _side_hall(sim: Sim, side: int) -> Entity:
+	return sim.structures.filter(func(e: Entity) -> bool: return e.side == side and e.kind == Entity.Kind.BUILDING)[0]
+
+
+## Selects by clicking a worker, then shift-clicking the rest.
+func _select_workers(game: Node) -> void:
+	game.selection.pick(Session.state.entities.values().filter(func(e: ClientState.Seen) -> bool:
+		return e.side == 0 and e.def_id == &"human_worker").map(func(e: ClientState.Seen) -> int: return e.id))
+	await _frames(2)
+
+
+func _press(text: String) -> void:
+	for button: Button in get_tree().root.find_children("*", "Button", true, false):
+		if button.text == text and button.is_visible_in_tree():
+			check(not button.disabled, "'%s' is available" % text)
+			check(get_viewport().get_visible_rect().encloses(button.get_global_rect()), "'%s' is on screen" % text)
+			await _click(button.get_global_rect().get_center())
+			return
+	check(false, "there is a button '%s'" % text)
+
+
+func _click(at: Vector2, which := MOUSE_BUTTON_LEFT) -> void:
+	await _mouse(at, which, true)
+	await _mouse(at, which, false)
+
+
+func _drag(from: Vector2, to: Vector2) -> void:
+	await _mouse(from, MOUSE_BUTTON_LEFT, true)
+	await _mouse(to, MOUSE_BUTTON_LEFT, false)
+
+
+func _mouse(at: Vector2, which: MouseButton, pressed: bool) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	get_viewport().push_input(move, true)
+	var event := InputEventMouseButton.new()
+	event.position = at
+	event.button_index = which
+	event.pressed = pressed
+	get_viewport().push_input(event, true)
+	await _frames(2)
+
+
+func _key(code: Key, ctrl := false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.ctrl_pressed = ctrl
+	event.pressed = true
+	get_viewport().push_input(event, true)
+	await _frames(2)
+
+
+func _until(condition: Callable, what: String) -> void:
+	var limit := Time.get_ticks_msec() + 10000
+	while not condition.call():
+		if Time.get_ticks_msec() > limit:
+			check(false, what)
+			return
+		await get_tree().process_frame
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+func _shot(shot_name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(folder.path_join(shot_name + ".png"))
+
+
+func check(passed: bool, what: String) -> void:
+	if not passed:
+		failures += 1
+		print("FAIL: ", what)
+
+
+func _finish(code: int) -> void:
+	Session.leave()
+	get_tree().quit(code)

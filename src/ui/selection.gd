@@ -1,0 +1,128 @@
+class_name Selection
+extends RefCounted
+## What the player has selected, and what a click means for it.
+
+signal changed
+
+var state: ClientState
+var defs: Defs
+var sides: Array
+var my_side: int
+var ids: Array[int] = []
+var _groups: Dictionary[int, Array] = {}
+
+
+func _init(state_: ClientState, defs_: Defs, sides_: Array, my_side_: int) -> void:
+	state = state_
+	defs = defs_
+	sides = sides_
+	my_side = my_side_
+	state.gone.connect(_forget)
+
+
+func pick(list: Array) -> void:
+	ids.assign(list)
+	changed.emit()
+
+
+## Selects the player's units among these, or their buildings if there are no units.
+func pick_box(list: Array) -> void:
+	var mine := list.filter(func(id: int) -> bool: return is_mine(id))
+	var units := mine.filter(is_unit)
+	pick(units if not units.is_empty() else mine.filter(is_building))
+
+
+func add(list: Array) -> void:
+	for id: int in list:
+		if ids.has(id):
+			ids.erase(id)
+		else:
+			ids.append(id)
+	changed.emit()
+
+
+func save_group(number: int) -> void:
+	_groups[number] = ids.duplicate()
+
+
+func recall_group(number: int) -> void:
+	if not _groups.get(number, []).is_empty():
+		pick(_groups[number])
+
+
+func is_mine(id: int) -> bool:
+	return state.entities.has(id) and state.entities[id].side == my_side
+
+
+func is_unit(id: int) -> bool:
+	return not defs.unit(state.entities[id].def_id).is_empty()
+
+
+func is_building(id: int) -> bool:
+	return not defs.building(state.entities[id].def_id).is_empty()
+
+
+func is_worker(id: int) -> bool:
+	return defs.unit(state.entities[id].def_id).get("class") == "worker"
+
+
+func is_enemy(id: int) -> bool:
+	var side := state.entities[id].side
+	return side >= 0 and sides[side].team != sides[my_side].team
+
+
+func my_units() -> Array:
+	return ids.filter(func(id: int) -> bool: return is_mine(id) and is_unit(id))
+
+
+func my_buildings() -> Array:
+	return ids.filter(func(id: int) -> bool: return is_mine(id) and is_building(id))
+
+
+## The obvious order for a right-click. `target_id` is -1 for open ground. Empty means do nothing.
+func order_for_click(target_id: int, pos: Vector2) -> Dictionary:
+	var units := my_units()
+	if units.is_empty():
+		var buildings := my_buildings()
+		if buildings.is_empty():
+			return {}
+		if target_id >= 0 and is_mine(target_id) and state.entities[target_id].def_id == &"human_rally_flag":
+			pos = state.entities[target_id].pos
+		return {type = &"rally", units = buildings, pos = pos}
+	if target_id >= 0:
+		if is_enemy(target_id):
+			return {type = &"attack", units = units, target = target_id}
+		if is_mine(target_id) and is_building(target_id) and not state.entities[target_id].finished \
+				and units.any(is_worker):
+			return {type = &"join", units = units, target = target_id}
+	return {type = &"move", units = units, pos = pos}
+
+
+## Why the player can't afford or unlock something yet, or "". The host has the final say.
+func why_not(def_id: StringName) -> String:
+	var def := {}
+	for table: Dictionary in [defs.units, defs.buildings, defs.upgrades, defs.specials]:
+		def = table.get(def_id, def)
+	var upgrades: Array = state.own.get("upgrades", [])
+	if defs.upgrades.has(def_id):
+		if upgrades.has(def_id):
+			return "You already have that."
+		for need: String in def.needs:
+			if not upgrades.has(StringName(need)):
+				return "Needs %s first." % defs.upgrade(need).name
+	elif not def.get("needs", []).is_empty():
+		var owned := state.entities.values().any(func(e: ClientState.Seen) -> bool:
+			return e.side == my_side and e.finished and def.needs.has(String(e.def_id)))
+		if not owned:
+			return "Needs a %s first." % " or ".join(def.needs.map(func(id: String) -> String: return defs.building(id).name))
+	if state.own.get("minerals", 0.0) < def.cost:
+		return "Not enough minerals."
+	return ""
+
+
+func _forget(id: int, _died: bool) -> void:
+	for number in _groups:
+		_groups[number].erase(id)
+	if ids.has(id):
+		ids.erase(id)
+		changed.emit()

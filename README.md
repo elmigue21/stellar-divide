@@ -2,6 +2,40 @@
 
 A multiplayer RTS made with Godot 4.8 (standard edition).
 
+## Play
+
+Open the project in Godot 4.8 and press F5, or run `godot --path .` with the Godot 4.8 executable.
+
+- **Host a match** opens a lobby. Friends enter your IP address and press **Join**.
+- Over the internet, forward UDP port 7777 on the host's router, or put everyone on a virtual network such as ZeroTier.
+- Starting alone gives you a match with no opponent that never ends, handy for trying things out.
+
+| Control | Does |
+|---|---|
+| Left-click, drag | Select |
+| Shift + left-click | Add to or remove from the selection |
+| Right-click | Move, attack, help build, or set a rally point |
+| A, then left-click | Attack-move |
+| S | Stop |
+| Ctrl + number, number | Save a group, bring it back |
+| Arrow keys, screen edge, minimap | Move the camera |
+| Mouse wheel | Zoom |
+| Esc | Cancel placing |
+
 ## Tests
 
-Set `GODOT` to the Godot console executable, then run `sh tests/run.sh`.
+Set `GODOT` to the Godot console executable (`godot_console`), then:
+
+| Command | Checks |
+|---|---|
+| `sh tests/run.sh` | The rules, state updates and selection |
+| `"$GODOT" --headless --path . -s tests/net_check.gd` | Real matches between separate processes; needs port 7777 free |
+| `"$GODOT" --path . res://tests/ui_check.tscn -- <folder>` | A whole match through the real window, with screenshots |
+| `"$GODOT" --headless --path . -s tests/bench.gd` | Speed with 480 units |
+
+## Layout
+
+- `data/`: every number and name, as JSON
+- `src/sim/`: the rules, with no drawing or networking; runs only on the host
+- `src/net/`: connection, and what each player is told
+- `src/ui/`: everything on screen
