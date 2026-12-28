@@ -1159,3 +1159,5 @@ Not built or changed until the owner says what they should look like:
 
 | Model | Points met | Not met |
 |---|---|---|
+| `orc_warbrute` | 7 of 8 | As wide as tall: seen whole, with its legs, it is taller than wide |
+| `orc_bombardier` | 7 of 8 | Head low, about to charge: it stands upright on straight legs |

@@ -533,7 +533,7 @@ def orc_gorefang(m):
 @sculpture
 def orc_warbrute(m):
     """The Brute: a wall of meat under layered red plates and horns, with a saw-toothed maul as long as its arm."""
-    m.thrift = 0.86
+    m.thrift = 0.83
     m.scale = 1.24, 1.20, 1.18
     k = Brawler(m)
     k.joints()
