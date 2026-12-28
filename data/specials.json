@@ -1,3 +1,4 @@
 {
-	"human_rally_flag": {"name": "Rally Flag", "race": "human", "cost": 50, "limit": 5, "hp": 100, "sight": 10, "radius": 10, "speed": 0.15, "damage": 0.1}
+	"human_rally_flag": {"name": "Rally Flag", "race": "human", "cost": 50, "limit": 5, "hp": 100, "sight": 10, "radius": 10, "speed": 0.15, "damage": 0.1},
+	"elf_lifebloom": {"name": "Lifebloom", "race": "elf", "cost": 50, "limit": 10, "hp": 60, "sight": 10, "radius": 8, "heal": 3, "patients": 2}
 }
