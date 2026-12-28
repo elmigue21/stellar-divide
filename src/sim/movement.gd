@@ -6,15 +6,12 @@ const PATHS_PER_STEP := 8
 const SHARE_DISTANCE := 12.0
 const SPACING := 1.1
 const STUCK_CHECK_STEPS := 20
+const SHORT := 1.5
 
 
 static func step(sim: Sim) -> void:
-	var budget := PATHS_PER_STEP
+	_find_paths(sim)
 	for e in sim.units:
-		if e.needs_path and budget > 0:
-			budget -= 1
-			e.needs_path = false
-			follow(e, sim.nav.path(e.pos, e.path[-1]))
 		if not e.path.is_empty() and not e.needs_path and e.move_speed() > 0.0:
 			_walk(sim, e)
 	# Half the units each step: spacing doesn't need to be exact, and this is costly in crowds.
@@ -23,13 +20,40 @@ static func step(sim: Sim) -> void:
 			_separate(sim, e)
 
 
+## Works out a few of the paths asked for, carrying on next step where it left off so everyone gets a turn.
+static func _find_paths(sim: Sim) -> void:
+	var budget := PATHS_PER_STEP
+	var count := sim.units.size()
+	var first := sim.path_turn
+	for i in count:
+		var at := (first + i) % count
+		var e := sim.units[at]
+		if not e.needs_path:
+			continue
+		var goal := e.path[-1]
+		e.needs_path = false
+		follow(e, sim.nav.path(e.pos, goal))
+		e.path_short = e.path[-1].distance_to(goal) > SHORT
+		budget -= 1
+		if budget == 0:
+			sim.path_turn = at + 1
+			return
+
+
 ## Sends one unit somewhere. The path is worked out within the next few steps.
 static func send(e: Entity, goal: Vector2) -> void:
 	e.path = PackedVector2Array([goal])
 	e.path_index = 0
 	e.needs_path = true
+	e.path_short = false
+	set_off(e)
+
+
+## Starts watching afresh for getting stuck.
+static func set_off(e: Entity) -> void:
 	e.repaths = 0
 	e.check_pos = e.pos
+	e.walked = 0
 
 
 ## Sends a group, spread out around the goal. Units close together share a path.
@@ -86,7 +110,8 @@ static func _walk(sim: Sim, e: Entity) -> void:
 		return
 	e.facing = to_point.angle()
 	move_by(sim, e, to_point.normalized() * stride)
-	if (sim.tick + e.id) % STUCK_CHECK_STEPS == 0:
+	e.walked += 1
+	if e.walked % STUCK_CHECK_STEPS == 0:
 		_check_stuck(e)
 
 

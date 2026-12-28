@@ -91,7 +91,7 @@ func order_for_click(target_id: int, pos: Vector2) -> Dictionary:
 		return {type = &"rally", units = buildings, pos = pos}
 	if target_id >= 0:
 		if is_enemy(target_id):
-			return {type = &"attack", units = units, target = target_id}
+			return {type = &"attack", units = units, target = target_id, pos = state.entities[target_id].pos}
 		if is_mine(target_id) and is_building(target_id) and not state.entities[target_id].finished \
 				and units.any(is_worker):
 			return {type = &"join", units = units, target = target_id}

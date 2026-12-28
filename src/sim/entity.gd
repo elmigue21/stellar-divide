@@ -67,8 +67,17 @@ var target_id := -1
 var path := PackedVector2Array()
 var path_index := 0
 var needs_path := false
+## The last path stopped well short of where it was meant to go.
+var path_short := false
 var repaths := 0
+## For noticing that it is stuck: where it was at the last check, and steps walked since setting off.
 var check_pos := Vector2.ZERO
+var walked := 0
+## A target it couldn't get to, and how long to leave it alone.
+var avoid_id := -1
+var avoid_left := 0.0
+## Shot at recently, so it goes after enemies from further away.
+var provoked_left := 0.0
 
 
 ## Whether it can move and fight at the moment.
@@ -106,6 +115,7 @@ func edge_distance(point: Vector2) -> float:
 func go_idle() -> void:
 	order = {}
 	target_id = -1
+	path_short = false
 	halt()
 
 

@@ -15,6 +15,11 @@ const CHASE_SPARE := 2.0
 ## Added to the distance of targets that can't fight back, so they come last.
 const HARMLESS := 100.0
 const CLOSE := 3.0
+const AVOID_SECONDS := 4.0
+const PROVOKED_SECONDS := 6.0
+const PROVOKED_REACH := 20.0
+## How near someone has to be to help a unit under fire.
+const HELP_DISTANCE := 6.0
 
 
 static func step(sim: Sim) -> void:
@@ -24,6 +29,8 @@ static func step(sim: Sim) -> void:
 		e.since_hit += Sim.DT
 		e.slow_left = maxf(0.0, e.slow_left - Sim.DT)
 		e.root_left = maxf(0.0, e.root_left - Sim.DT)
+		e.avoid_left = maxf(0.0, e.avoid_left - Sim.DT)
+		e.provoked_left = maxf(0.0, e.provoked_left - Sim.DT)
 		e.root_wait = maxf(0.0, e.root_wait - Sim.DT)
 		if e.poison_left > 0.0:
 			e.poison_left -= Sim.DT
@@ -42,22 +49,27 @@ static func _fight(sim: Sim, e: Entity) -> void:
 	var on_command: bool = type == &"attack"
 	if type == &"move" or type == &"build" or (not on_command and e.def.get("class") == "worker"):
 		return
+	var scanning := (sim.tick + e.id) % SCAN_STEPS == 0
+	if on_command and not _keep_track(sim, e, scanning):
+		return
 	var target: Entity = sim.entities.get(e.target_id)
 	if target != null and not can_hit(e, target):
 		target = null  # It has landed, taken off or changed shape.
 	var reach: float = e.def.range
 	var notice := reach if e.is_structure() or e.anchored else maxf(reach + 3.0, 8.0)
-	var scanning := (sim.tick + e.id) % SCAN_STEPS == 0
+	var leash := maxf(notice + CHASE_SPARE, PROVOKED_REACH if e.provoked_left > 0.0 else 0.0)
 	var gap := e.gap_to(target) if target != null else INF
-	if target != null and ((not on_command and gap > notice + CHASE_SPARE)
-			or (scanning and not sim.can_see(e.side, target))):
+	if target != null and not on_command and (gap > leash or (scanning and not sim.can_see(e.side, target))):
 		target = null
 	if on_command and target == null:
 		e.go_idle()
 		return
 	if not on_command and scanning and (target == null or gap > reach):
-		target = _find_target(sim, e, notice)
-		gap = e.gap_to(target) if target != null else INF
+		var found := _find_target(sim, e, notice)
+		# Something harmless nearby is no reason to forget who is shooting.
+		if target == null or e.provoked_left <= 0.0 or (found != null and not _harmless(found)):
+			target = found
+			gap = e.gap_to(target) if target != null else INF
 	if target == null:
 		if e.target_id >= 0:
 			e.target_id = -1
@@ -67,6 +79,7 @@ static func _fight(sim: Sim, e: Entity) -> void:
 		return
 	if e.target_id != target.id:
 		e.target_id = target.id
+		e.path_short = false
 		e.halt()
 	if gap <= reach:
 		e.halt()
@@ -79,7 +92,33 @@ static func _fight(sim: Sim, e: Entity) -> void:
 		_chase(sim, e, target)
 
 
+## Follows the target of an attack order. Returns whether it is in sight; if not, the unit walks to
+## where it was last seen. Whether it still exists must make no difference until that spot is in view.
+static func _keep_track(sim: Sim, e: Entity, scanning: bool) -> bool:
+	var target: Entity = sim.entities.get(e.order.target)
+	if scanning or target == null or not e.order.seen:
+		e.order.seen = target != null and sim.can_see(e.side, target)
+	if e.order.seen:
+		e.order.pos = target.pos
+		e.target_id = target.id
+		return true
+	e.target_id = -1
+	if e.anchored or sim.is_visible(e.side, e.order.pos) or (e.path.is_empty() and e.path_short):
+		e.go_idle()
+	elif e.path.is_empty():
+		Movement.send(e, e.order.pos)
+	return false
+
+
 static func _chase(sim: Sim, e: Entity, target: Entity) -> void:
+	if e.path.is_empty() and e.path_short:
+		# There is no way to it. Leave it for a while; something else may be in the way.
+		e.path_short = false
+		e.avoid_id = target.id
+		e.avoid_left = AVOID_SECONDS
+		e.provoked_left = 0.0
+	if e.avoid_id == target.id and e.avoid_left > 0.0:
+		return
 	var goal := target.pos
 	if target.kind == Entity.Kind.BUILDING:
 		var margin := Vector2.ONE * (target.radius + 0.5)
@@ -87,9 +126,11 @@ static func _chase(sim: Sim, e: Entity, target: Entity) -> void:
 	if not e.path.is_empty() and e.path[-1].distance_to(goal) < 1.5:
 		return
 	if e.pos.distance_to(goal) < 15.0 and sim.nav.line_clear(e.pos, goal):
+		if e.path.is_empty():
+			Movement.set_off(e)
 		Movement.follow(e, PackedVector2Array([goal]))
 		e.needs_path = false
-		e.check_pos = e.pos
+		e.path_short = false
 	elif not e.needs_path:
 		Movement.send(e, goal)
 
@@ -110,12 +151,18 @@ static func _closest(sim: Sim, e: Entity, distance: float, limit: float) -> Enti
 		if other.team == e.team or not can_hit(e, other):
 			continue
 		var score := e.gap_to(other)
-		if not other.def.has("damage") or other.def.get("class") == "worker" or other.kind == Entity.Kind.SPECIAL:
+		if other.id == e.avoid_id and e.avoid_left > 0.0 and score > e.def.range:
+			continue
+		if _harmless(other):
 			score += HARMLESS
 		if score < best_score and sim.can_see(e.side, other):
 			best = other
 			best_score = score
 	return best
+
+
+static func _harmless(other: Entity) -> bool:
+	return not other.def.has("damage") or other.def.get("class") == "worker" or other.kind == Entity.Kind.SPECIAL
 
 
 static func can_hit(e: Entity, other: Entity) -> bool:
@@ -154,7 +201,27 @@ static func hit(sim: Sim, e: Entity, victim: Entity) -> void:
 	for other in struck:
 		if other.kind == Entity.Kind.UNIT:
 			_afflict(e, other)
+			_provoke(sim, other, e)
 		hurt(sim, other, damage(sim, e, other), e.side)
+
+
+## Sends a unit, and friends close by, after whoever is shooting at it, unless they have something to do.
+static func _provoke(sim: Sim, victim: Entity, by: Entity) -> void:
+	if victim.target_id == by.id:
+		victim.provoked_left = PROVOKED_SECONDS
+	elif _free_to_answer(sim, victim, by):
+		for e in sim.units_near(victim.pos, HELP_DISTANCE):
+			if e.team == victim.team and _free_to_answer(sim, e, by):
+				e.target_id = by.id
+				e.path_short = false
+				e.halt()
+				e.provoked_left = PROVOKED_SECONDS
+
+
+static func _free_to_answer(sim: Sim, e: Entity, by: Entity) -> bool:
+	return e.target_id < 0 and e.can_act() and not e.anchored and e.def["class"] != "worker" \
+			and e.order.get("type", &"attack_move") == &"attack_move" \
+			and not (e.avoid_id == by.id and e.avoid_left > 0.0) and can_hit(e, by) and sim.can_see(e.side, by)
 
 
 static func _afflict(e: Entity, victim: Entity) -> void:

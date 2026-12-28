@@ -158,7 +158,8 @@ func _use_spot(screen: Vector2, again: bool) -> void:
 		&"attack_move":
 			var target := entity_at(screen)
 			if target >= 0 and selection.is_enemy(target):
-				Session.send_order({type = &"attack", units = selection.my_units(), target = target})
+				Session.send_order({type = &"attack", units = selection.my_units(), target = target,
+						pos = state.entities[target].pos})
 			else:
 				Session.send_order({type = &"attack_move", units = selection.my_units(), pos = pos})
 	if not again:

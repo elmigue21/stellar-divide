@@ -18,6 +18,8 @@ var units: Array[Entity] = []
 var structures: Array[Entity] = []
 ## Rally flags and healing sprouts.
 var specials: Array[Entity] = []
+## Whose turn it is to have a path worked out, as a place in `units`.
+var path_turn := 0
 var vision: Vision
 var tick := 0
 ## The team that has won, or -1 while the match is on.

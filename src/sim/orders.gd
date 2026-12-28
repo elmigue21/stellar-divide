@@ -64,16 +64,19 @@ static func _move(sim: Sim, side_id: int, order: Dictionary) -> String:
 
 static func _attack(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var target := _target(sim, order)
-	if target == null or target.side < 0 or target.team == sim.sides[side_id].team or not sim.can_see(side_id, target):
+	# Something out of sight is attacked where the player last saw it. The answer mustn't depend on
+	# what is really there, or it would give that away.
+	var seen := target != null and sim.can_see(side_id, target)
+	if seen and (target.side < 0 or target.team == sim.sides[side_id].team) or not seen and not _has_pos(sim, order):
 		return "That can't be attacked."
 	var group := _units(sim, side_id, order).filter(func(e: Entity) -> bool:
-		return Combat.can_hit(e, target) and e.can_act())
+		return e.can_act() and (not seen or Combat.can_hit(e, target)))
 	if group.is_empty():
 		return "Nothing there can do that."
 	for e in group:
 		e.go_idle()
-		e.order = {type = &"attack", target = target.id}
-		e.target_id = target.id
+		e.order = {type = &"attack", target = order.target, seen = seen, pos = target.pos if seen else order.pos}
+		e.target_id = target.id if seen else -1
 	return ""
 
 

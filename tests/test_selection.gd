@@ -20,7 +20,8 @@ func _make() -> Selection:
 func test_right_click(t: T) -> void:
 	var s := _make()
 	s.pick([1, 2])
-	t.eq(s.order_for_click(5, HERE), {type = &"attack", units = [1, 2], target = 5}, "enemy: attack")
+	t.eq(s.order_for_click(5, HERE), {type = &"attack", units = [1, 2], target = 5, pos = s.state.entities[5].pos},
+			"enemy: attack")
 	t.eq(s.order_for_click(-1, HERE), {type = &"move", units = [1, 2], pos = HERE}, "ground: move")
 	t.eq(s.order_for_click(7, HERE).type, &"move", "ally: move")
 	t.eq(s.order_for_click(8, HERE).type, &"move", "deposit: move")
