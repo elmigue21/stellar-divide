@@ -4,7 +4,8 @@ extends SceneTree
 
 const DIR := "res://assets/models/"
 const PARTS: Array[String] = ["Body", "Turret", "LegL", "LegR", "ArmL", "ArmR"]
-const MAX_NODES := 5
+## Four legs or two arms and two legs, a body, and a turret or rider on top.
+const MAX_NODES := 6
 ## Workers that are machines or hover, known by their wheels or fins. Their joints may hang from each other.
 const MACHINE := "^(Body|Arm|Fore|Tool|Claw[LR]|Drill|Winch|Track[LR]|Wheel_[FB][LR][1-9]?|Fin_[LR][1-9])$"
 const MAX_MACHINE_NODES := 16
