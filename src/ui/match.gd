@@ -210,7 +210,7 @@ func _aimed_at(id: int) -> Vector3:
 			least = off
 	if best != null:
 		return best.chest()
-	var spot := from + ahead * def.range * 0.8
+	var spot: Vector2 = from + ahead * def.range * 0.8
 	return Vector3(spot.x, 0.8, spot.y)
 
 
