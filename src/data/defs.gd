@@ -8,6 +8,8 @@ var buildings: Dictionary = {}
 var upgrades: Dictionary = {}
 ## Racial specialties that stand on the map, such as rally flags.
 var specials: Dictionary = {}
+## How each unit and tower attacks: how its body moves and what its weapon shoots. Only for show.
+var weapons: Dictionary = {}
 
 
 static func load_all() -> Defs:
@@ -16,6 +18,7 @@ static func load_all() -> Defs:
 	d.buildings = _read("res://data/buildings.json")
 	d.upgrades = _read("res://data/upgrades.json")
 	d.specials = _read("res://data/specials.json")
+	d.weapons = _read("res://data/weapons.json")
 	return d
 
 
@@ -33,6 +36,10 @@ func upgrade(id: StringName) -> Dictionary:
 
 func special(id: StringName) -> Dictionary:
 	return specials.get(id, {})
+
+
+func weapon(id: StringName) -> Dictionary:
+	return weapons.get(id, {})
 
 
 ## Ids in file order, without hidden ones such as walking towers. `kind` is unit, building or upgrade.

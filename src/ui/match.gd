@@ -12,6 +12,7 @@ var hud: Hud
 var _views: Dictionary[int, EntityView] = {}
 ## Fallen, but not gone yet.
 var _dying: Array[EntityView] = []
+var _shots := Shots.new()
 var _mode: StringName = &""
 var _mode_def: StringName = &""
 var _ghost: Placement
@@ -43,6 +44,7 @@ func _ready() -> void:
 	fog.position.z = -1.0
 	_vines = VineView.new(state, defs, Session.info.sides, Session.my_side())
 	add_child(_vines)
+	add_child(_shots)
 	hud = Hud.new(selection)
 	hud.minimap.state = state
 	hud.minimap.rig = rig
@@ -66,6 +68,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var crowded := _views.size() > CROWD
+	_shots.detail = 0.45 if crowded else 1.0
 	for id in _views:
 		var view := _views[id]
 		var e := state.entities[id]
@@ -79,10 +82,14 @@ func _process(delta: float) -> void:
 		view.set_arrival(e, state.now)
 		view.feel(e.hp + e.shield)
 		# Out of sight, out of mind: only what is on the screen gets animated.
-		if rig.camera.is_position_in_frustum(view.position + Vector3.UP) or rig.camera.is_position_in_frustum(view.position + Vector3.UP * view.height):
+		var on_screen := rig.camera.is_position_in_frustum(view.position + Vector3.UP) \
+				or rig.camera.is_position_in_frustum(view.position + Vector3.UP * view.height)
+		if on_screen:
 			# In a big crowd each one moves every other frame, which nobody can see.
 			if not crowded or (id + Engine.get_process_frames()) % 2 == 0:
 				view.animate(delta * (2.0 if crowded else 1.0), e.facing, e.working)
+		if view.loose(on_screen):
+			_shots.fire(view, view.weapon, _aimed_at(id))
 		if selection.is_unit(id):
 			view.set_carrying(e.carrying)
 			_watch_load(id, e.carrying)
@@ -176,6 +183,41 @@ func _finish_select(to: Vector2, adding: bool) -> void:
 	var box := Rect2(_drag_from, to - _drag_from).abs()
 	var inside := _views.keys().filter(func(id: int) -> bool: return box.has_point(_on_screen(id)))
 	selection.pick_box(inside)
+
+
+## Where something is shooting. The host doesn't say, but it always faces its target, so it is
+## whatever stands closest to that line.
+func _aimed_at(id: int) -> Vector3:
+	var view := _views[id]
+	var e := state.entities[id]
+	var def := defs.unit(e.def_id)
+	if def.is_empty():
+		def = defs.building(e.def_id)
+	var from := Vector2(view.position.x, view.position.z)
+	var ahead := Vector2.from_angle(e.facing)
+	var best: EntityView = null
+	var least := INF
+	for other: EntityView in _views.values() + _dying:
+		if other == view or not _fights(view.side, other.side):
+			continue
+		var gap := Vector2(other.position.x, other.position.z) - from
+		var along := gap.dot(ahead)
+		if along <= 0.0 or along > def.range + view.radius + other.radius + 1.5:
+			continue
+		var off := maxf(0.0, absf(gap.cross(ahead)) - other.radius * 0.5) + along * 0.03
+		if off < least and off < other.radius + 0.8:
+			best = other
+			least = off
+	if best != null:
+		return best.chest()
+	var spot: Vector2 = from + ahead * def.range * 0.8
+	return Vector3(spot.x, 0.8, spot.y)
+
+
+func _fights(side: int, other: int) -> bool:
+	if side < 0 or other < 0:
+		return side != other
+	return Session.info.sides[side].team != Session.info.sides[other].team
 
 
 # --- Picking a spot on the ground ---

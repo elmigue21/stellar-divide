@@ -92,18 +92,29 @@ def card(at, out, size, roll, box, lean=(0, 0, 0)):
             np.array([(0, 1, 2), (0, 2, 3)], np.int32))
 
 
-def on_crown(total, seed):
+def on_crown(total, seed, crown=CROWN):
     """Evenly spread points on the outside of the crown, and which way is out."""
-    area = [r[0] * r[1] for _, r in CROWN]
-    for n, (c, r) in enumerate(CROWN):
+    area = [r[0] * r[1] for _, r in crown]
+    for n, (c, r) in enumerate(crown):
         count = round(total * area[n] / sum(area))
         for i in range(count):
             y = 1 - 2 * (i + 0.5) / count
             a, flat = i * 2.39996 + seed + n, max(1 - y * y, 0) ** 0.5
             way = np.array([flat * cos(a), y, flat * sin(a)])
             at, out = way * r + c, way / np.array(r)
-            if all(np.linalg.norm((at - c2) / r2) > 0.97 for j, (c2, r2) in enumerate(CROWN) if j != n):
+            if all(np.linalg.norm((at - c2) / r2) > 0.97 for j, (c2, r2) in enumerate(crown) if j != n):
                 yield at, out / np.linalg.norm(out)
+
+
+def leaf_sheet(m):
+    """Four painted sprigs as the Team texture, from sunlit to deep in the shade."""
+    k = SMOOTHING
+    maps, filled = np.zeros((SIZE * k, SIZE * k, 12), np.float32), np.zeros((SIZE * k, SIZE * k), bool)
+    half = SIZE * k // 2
+    for n, tone in enumerate((1.14, 1.02, 0.84, 0.60)):
+        spot = np.s_[n // 2 * half:(n // 2 + 1) * half, n % 2 * half:(n % 2 + 1) * half]
+        maps[spot], filled[spot] = sprig(46, n + 3, tone, k)
+    m.painted["Team"], m.painted["Blossom"] = cut_out(maps, filled), cut_out(*flower(k))
 
 
 @sculpture
@@ -233,14 +244,7 @@ def elf_elderheart(m):
     m.part("Body", "Main", tubes(vines, 0.004), lambda c: painted(c, MOSS), 420, grid=190)
 
     # Leaves: hundreds of painted sprigs on the crown; the lower ones are painted darker
-    k = SMOOTHING
-    maps, filled = np.zeros((SIZE * k, SIZE * k, 12), np.float32), np.zeros((SIZE * k, SIZE * k), bool)
-    half = SIZE * k // 2
-    for n, tone in enumerate((1.14, 1.02, 0.84, 0.60)):
-        spot = np.s_[n // 2 * half:(n // 2 + 1) * half, n % 2 * half:(n % 2 + 1) * half]
-        maps[spot], filled[spot] = sprig(46, n + 3, tone, k)
-    m.painted["Team"], m.painted["Blossom"] = cut_out(maps, filled), cut_out(*flower(k))
-
+    leaf_sheet(m)
     rng = np.random.default_rng(3)
     for at, out in on_crown(1500, 0):
         bright = out[1] + 0.5 * (at[1] - 2.9) + rng.uniform(-0.35, 0.35)

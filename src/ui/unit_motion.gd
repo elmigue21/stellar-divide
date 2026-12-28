@@ -18,7 +18,23 @@ const SINK := 1.4
 const CHOP := [[2.5, -0.25, -0.55, 0.22, -0.16, 0.1, -0.5], [0.25, 0.3, 0.5, -0.42, 0.42, 0.24, 0.45]]
 const SLASH := [[1.35, -1.25, -0.75, 0.08, -0.1, 0.12, 0.5], [1.15, 1.0, 0.75, -0.24, 0.36, 0.18, -0.55]]
 const THRUST := [[-0.75, -0.1, -0.6, 0.1, -0.2, 0.16, 0.6], [1.35, 0.15, 0.65, -0.32, 0.48, 0.16, -0.4]]
-const SHOT := [[-0.05, 0.0, -0.05, -0.05, 0.03, 0.06, 0.0], [0.17, 0.0, 0.08, 0.16, -0.2, 0.05, -0.08]]
+const BITE := [[0.35, 0.0, 0.0, 0.34, -0.34, 0.16, 0.35], [-0.3, 0.0, 0.0, -0.5, 0.62, 0.05, -0.3]]
+const MOVES := {"chop": CHOP, "slash": SLASH, "thrust": THRUST, "bite": BITE}
+## Ways to shoot: the wind-up pose, the pose as it goes off, seconds of wind-up and of recovery,
+## how much it shakes while firing, and how much the body swells first.
+const AIMS := {
+	"rifle": [[-0.05, 0.0, -0.05, -0.05, 0.03, 0.06, 0.0], [0.17, 0.0, 0.08, 0.16, -0.2, 0.05, -0.08], 0.14, 0.4, 0.3, 0.0],
+	"snipe": [[-0.03, 0.0, -0.16, -0.16, 0.08, 0.2, 0.0], [0.2, 0.0, 0.16, 0.18, -0.34, 0.1, -0.15], 0.3, 0.6, 0.0, 0.0],
+	"stream": [[0.05, 0.0, -0.1, 0.08, -0.1, 0.16, 0.05], [0.04, 0.0, 0.05, -0.14, 0.05, 0.2, 0.04], 0.18, 0.4, 1.0, 0.0],
+	"pump": [[-0.12, 0.0, -0.2, -0.12, 0.1, 0.12, 0.1], [0.4, 0.0, 0.3, 0.2, -0.3, 0.08, -0.3], 0.16, 0.45, 0.0, 0.0],
+	"hose": [[0.1, 0.0, -0.3, 0.2, -0.22, 0.12, 0.0], [0.0, 0.0, 0.0, -0.2, 0.24, 0.2, 0.0], 0.22, 0.4, 0.35, 0.0],
+	"launch": [[0.05, 0.0, -0.12, -0.14, 0.08, 0.26, 0.2], [0.15, 0.0, 0.12, 0.22, -0.4, 0.12, -0.3], 0.24, 0.55, 0.0, 0.0],
+	"lob": [[-0.5, 0.0, -0.35, -0.2, -0.05, 0.32, -0.4], [0.9, 0.0, 0.4, 0.24, 0.08, -0.05, 0.6], 0.24, 0.5, 0.0, 0.1],
+	"puff": [[-0.4, 0.0, 0.0, 0.3, -0.22, 0.05, -0.4], [0.6, 0.0, 0.0, -0.36, 0.3, 0.16, 0.6], 0.26, 0.45, 0.0, 0.16],
+	"cast": [[1.9, -0.6, -0.7, 0.24, -0.2, 0.08, -0.6], [1.2, 0.3, 0.6, -0.3, 0.34, 0.14, 0.7], 0.28, 0.5, 0.0, 0.0],
+	"cannon": [[-0.05, 0.0, 0.0, -0.08, 0.06, 0.1, -0.05], [0.16, 0.0, 0.05, 0.1, -0.34, 0.12, 0.16], 0.16, 0.55, 0.0, 0.0],
+	"barrage": [[-0.1, 0.0, 0.0, -0.14, 0.05, 0.22, -0.1], [0.3, 0.0, 0.0, 0.2, -0.22, 0.14, 0.3], 0.22, 0.5, 0.7, 0.05],
+}
 
 static var _paints: Dictionary[Material, ShaderMaterial] = {}
 
@@ -54,7 +70,16 @@ var _squash := Vector2.ZERO
 ## The attack under way: seconds into it, or -1. `_let_go` once the blow has really been struck.
 var _act := -1.0
 var _let_go := false
+var _loosed := false
 var _attack: Array = CHOP
+var _moves: Array = ["chop", "slash", "thrust"]
+## How it shoots, from AIMS, or empty for blades and fists.
+var _aiming: Array = []
+## Seconds it goes on shooting, for weapons that fire many rounds, and seconds between them.
+var _hold := 0.0
+var _gap := 0.0
+var _sweeps := false
+var _throws := false
 var _main_arm := 1
 var _strikes := 0
 var _since_strike := 100.0
@@ -64,14 +89,21 @@ var _death := 0.0
 var _fall_side := 1.0
 
 
-func _init(model: Node3D, def: Dictionary, height: float, seed_value: int) -> void:
+func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapon := {}) -> void:
 	_model = model
 	_tall = height
 	_seed = fmod(seed_value * 1.618, 10.0)
 	_age = _seed
 	weight = WEIGHT.get(def.get("class", ""), 0.3)
-	# Some reach far with a blade or a fist.
-	melee = def.get("range", 1.0) <= MELEE_REACH or def.get("swings", false)
+	_moves = weapon.get("moves", _moves)
+	# Some reach far with a blade or a fist, and some shoot from close by.
+	melee = weapon.has("moves") or not weapon.has("pose") and def.get("range", 1.0) <= MELEE_REACH
+	if not melee:
+		_aiming = AIMS[weapon.get("pose", "rifle")]
+		_gap = weapon.get("gap", 0.0)
+		_hold = _gap * (weapon.get("rounds", 1) - 1)
+		_sweeps = weapon.get("pose") == "hose"
+		_throws = weapon.get("pose") in ["cast", "lob", "puff"]
 	_cooldown = def.get("cooldown", 1.0)
 	_body = model.find_child("Body", true, false)
 	_turret = model.find_child("Turret", true, false)
@@ -159,18 +191,36 @@ func _begin_attack() -> void:
 	_let_go = false
 	_strikes += 1
 	_main_arm = 1
-	_attack = SHOT
+	_loosed = false
+	_attack = _aiming
 	if melee:
 		var both := _arms[0] != null and _arms[1] != null
-		_attack = [CHOP, SLASH, THRUST][(_strikes + int(_seed)) % 3]
+		_attack = MOVES[_moves[(_strikes + int(_seed)) % _moves.size()]]
 		_main_arm = 0 if both and _strikes % 3 == 0 else 1
+
+
+## Whether the blow lands or the shot goes off right now. True once for each attack.
+func loose() -> bool:
+	if _loosed or not _let_go:
+		return false
+	var spans := timing()
+	# Guns go off as the kick begins, but whatever is swung or thrown leaves at the end of the swing.
+	if _act >= 0.0 and _act < spans.x + (spans.y if melee or _throws else 0.0):
+		return false
+	_loosed = true
+	return true
+
+
+## Which way a sweeping nozzle points, from side to side, as it goes from 0 to 1.
+static func sweep(share: float) -> float:
+	return 0.26 * sin(TAU * share) * (1.0 - 0.3 * share)
 
 
 ## Seconds of wind-up, blow and recovery. Heavy things take longer over each.
 func timing() -> Vector3:
 	var spans := Vector3(0.3, 0.09, 0.4) + Vector3(0.22, 0.05, 0.35) * weight if melee \
-			else Vector3(0.14, 0.05, 0.4) + Vector3(0.12, 0.03, 0.4) * weight
-	return spans * minf(1.0, _cooldown * 0.94 / (spans.x + spans.y + spans.z))
+			else Vector3(_aiming[2], 0.05, _aiming[3]) + Vector3(0.12, 0.03, 0.35) * weight
+	return spans * minf(1.0, (_cooldown * 0.94 - _hold) / (spans.x + spans.y + spans.z))
 
 
 # --- Every frame ---
@@ -293,13 +343,31 @@ func _action(delta: float, working: bool) -> Array[float]:
 			_act = -1.0
 	if _act >= spans.x + spans.y and _act - delta < spans.x + spans.y and melee:
 		_squash.y -= 0.6
-	if _act >= spans.x + spans.y + spans.z:
+	if _act >= spans.x + spans.y + _hold + spans.z:
 		_act = -1.0
-	return _blend(_attack, _act if _act >= 0.0 else 1000.0, spans)
+	var pose := _blend(_attack, _act if _act >= 0.0 else 1000.0, spans, _hold)
+	if not melee and _act >= 0.0:
+		_add_shooting(pose, spans)
+	return pose
+
+
+## What firing itself does to the body: each round jolts it, a hose swings, and a bellows swells.
+func _add_shooting(pose: Array[float], spans: Vector3) -> void:
+	if _act < spans.x:
+		_squash.x += (float(_aiming[5]) * sin(PI * 0.5 * _act / spans.x) - _squash.x) * 0.4
+	elif _hold > 0.0 and _act < spans.x + spans.y + _hold:
+		var since := _act - spans.x
+		var jolt := (1.0 - fmod(since, _gap) / _gap) * float(_aiming[4])
+		pose[4] -= 0.1 * jolt
+		pose[3] += 0.05 * jolt
+		pose[0] += 0.07 * jolt
+		pose[6] += 0.07 * jolt
+		if _sweeps:
+			pose[2] += sweep(clampf(since / _hold, 0.0, 1.0)) * smoothstep(0.0, 0.1, since)
 
 
 ## Eases into the wind-up, snaps through the blow, holds it a moment and swings back past rest.
-static func _blend(attack: Array, at: float, spans: Vector3) -> Array[float]:
+static func _blend(attack: Array, at: float, spans: Vector3, hold := 0.0) -> Array[float]:
 	var pose: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var ready := 0.0
 	var struck := 0.0
@@ -310,8 +378,10 @@ static func _blend(attack: Array, at: float, spans: Vector3) -> Array[float]:
 		var u := (at - spans.x) / spans.y
 		struck = u * u
 		ready = 1.0 - struck
-	elif at < spans.x + spans.y + spans.z:
-		var u := (at - spans.x - spans.y) / spans.z
+	elif at < spans.x + spans.y + hold:
+		struck = 1.0
+	elif at < spans.x + spans.y + hold + spans.z:
+		var u := (at - spans.x - spans.y - hold) / spans.z
 		struck = 1.0 + 0.06 * u / 0.2 if u < 0.2 else 1.06 * _settle((u - 0.2) / 0.8)
 	for i in pose.size():
 		pose[i] = attack[0][i] * ready + attack[1][i] * struck

@@ -105,7 +105,7 @@ func _practise() -> void:
 	await _until(func() -> bool: return not sim.specials.is_empty(), "a dummy stands there")
 	var dummy: Entity = sim.specials[0]
 	var army: Array[int] = []
-	for id: StringName in [&"human_vanguard", &"human_breacher", &"human_juggernaut", &"human_rifleman", &"human_aegis", &"human_paladin"]:
+	for id: StringName in [&"human_marksman", &"human_suppressor", &"human_incinerator", &"human_demolisher", &"human_atlas", &"human_paladin", &"elf_vineweaver", &"dwarf_longshot"]:
 		army.append(sim.spawn(id, 0, sim.nav.nearest_free(place + Vector2(-6.0, army.size() * 1.6 - 4.0))).id)
 	await _until(func() -> bool: return game._views.has(army[-1]) and game._views.has(dummy.id), "all on screen")
 	await _frames(20)
@@ -120,6 +120,7 @@ func _practise() -> void:
 		await get_tree().create_timer(0.23).timeout
 		await _shot("d3_attack_%d" % i)
 	check(sim.entities.has(dummy.id), "it is still standing")
+	check(game._shots.drawn > 100, "their shots show")
 	game._views[army[0]].die()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0

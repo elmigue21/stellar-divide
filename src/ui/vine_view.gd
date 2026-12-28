@@ -18,9 +18,8 @@ func _init(state: ClientState, defs: Defs, sides: Array, my_side: int) -> void:
 	_defs = defs
 	_sides = sides
 	_my_side = my_side
-	var vine := BoxMesh.new()
-	vine.size = Vector3(1.0, 0.16, 0.3)
-	_prepare(_vines, vine, EntityView.material(Color(0.2, 0.6, 0.25)))
+	_prepare(_vines, EntityView.tube(), EntityView.root_paint())
+	_vines.extra_cull_margin = 2.0
 	var disc := CylinderMesh.new()
 	disc.top_radius = Network.REACH
 	disc.bottom_radius = Network.REACH
@@ -63,9 +62,7 @@ func _process(delta: float) -> void:
 				discs.append(Transform3D(Basis(), Vector3(to.x, 0.05 + discs.size() * 0.002, to.y)))
 			if links[id] >= 0:
 				var from := _state.entities[links[id]].pos
-				var middle := (from + to) / 2.0
-				var turn := Basis(Vector3.UP, -(to - from).angle()) * Basis.from_scale(Vector3(from.distance_to(to), 1, 1))
-				vines.append(Transform3D(turn, Vector3(middle.x, 0.08, middle.y)))
+				vines.append(EntityView.tube_between(Vector3(from.x, 0.05, from.y), Vector3(to.x, 0.05, to.y), 0.15))
 	_fill(_vines.multimesh, vines)
 	_fill(_reach.multimesh, discs)
 

@@ -16,6 +16,9 @@ var _body := Node3D.new()
 var _race := ""
 ## What stands around a building site: scaffold, vine, homeworld line or landing mark.
 var _site: Node3D
+## The vine that grows an elven building.
+var _root: MeshInstance3D
+static var _tube: CylinderMesh
 var _pod: Node3D
 var _turret: Node3D
 ## Moves units that have a model. Everything else only turns and rocks.
@@ -32,9 +35,13 @@ var _death := -1.0
 static var _ring_paints: Dictionary[Color, Material] = {}
 static var _team_paints: Dictionary[String, StandardMaterial3D] = {}
 var _ring: MeshInstance3D
-var _flash: MeshInstance3D
-var _flash_left := 0.0
-static var _flash_look: ShaderMaterial
+var side := -1
+## What it attacks with, from data/weapons.json.
+var weapon := {}
+## An attack that has been ordered but has not left the weapon yet.
+var _pending := false
+## Where the weapon ends: [part, spot on that part], and more for more barrels.
+var _muzzles: Array[Array] = []
 var _selected := false
 var _hovered := false
 var _ring_color := Color.WHITE
@@ -56,6 +63,8 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 	if def.is_empty():
 		def = defs.building(def_id)
 	view._race = def.get("race", "")
+	view.side = side
+	view.weapon = defs.weapon(def_id)
 	var has_model := view._use_model(def_id, side, def)
 	if def.has("class"):
 		view.radius = Entity.RADIUS[def["class"]]
@@ -90,8 +99,6 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 				var spot := Vector2.from_angle(i * 2.4) * sqrt(i) * 0.5
 				view._part(_cylinder(0.0, 0.35, 0.9), paint, Vector3(spot.x, 0.45, spot.y))
 	view._ring = view._extra(_ring_mesh(view.radius + 0.15), material(Color.WHITE, true), Vector3(0, 0.06, 0))
-	view._flash = view._extra(_flash_mesh(), _flash_paint(),
-			Vector3(view.radius + 0.4, view.height * 0.6, 0))
 	return view
 
 
@@ -166,6 +173,9 @@ func set_progress(progress: float) -> void:
 	match _race:
 		"elf":
 			_body.scale = Vector3.ONE * lerpf(0.1, 1.0, progress)
+			if _root != null:
+				# It creeps in first, feeds the building, then draws back.
+				_root.set_instance_shader_parameter("grown", smoothstep(0.0, 0.15, progress) * (1.0 - smoothstep(0.93, 1.0, progress)))
 		"orc":
 			_body.position.y = DROP_HEIGHT * (1.0 - progress)
 		_:
@@ -208,15 +218,9 @@ func animate(delta: float, facing: float, working := false) -> void:
 	else:
 		_heading = lerp_angle(_heading, facing, 1.0 - exp(-delta * 12.0))
 		_stand(delta)
-	_flash.position = Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, -_aim if motion != null else -_heading)
 	if _blink_left > 0.0:
 		_blink_left -= delta
 		_show_ring()
-	if _flash_left > 0.0:
-		_flash_left -= delta
-		_flash.scale = Vector3.ONE * lerpf(0.3, 1.2, clampf(_flash_left / 0.09, 0.0, 1.0))
-		if _flash_left <= 0.0:
-			_flash.visible = false
 
 
 ## Things without legs: turrets turn and kick back, and anything struck rocks and settles.
@@ -255,9 +259,80 @@ func attacked() -> void:
 		motion.strike()
 	else:
 		_kick = 0.3
-	if motion == null or not motion.melee:
-		_flash.visible = true
-		_flash_left = 0.09
+	_pending = true
+
+
+## Whether its attack leaves the weapon right now. Something nobody sees moving doesn't wait for it.
+func loose(moving: bool) -> bool:
+	if not _pending or (moving and motion != null and not motion.loose()):
+		return false
+	_pending = false
+	return true
+
+
+func is_dying() -> bool:
+	return _death >= 0.0
+
+
+## Where its weapon ends, for one round after another: barrels take turns.
+func muzzle(turn := 0) -> Vector3:
+	if _muzzles.is_empty():
+		_find_muzzles()
+	if _muzzles.is_empty():
+		return position + Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, -_heading)
+	var end := _muzzles[turn % _muzzles.size()]
+	var spot: Vector3 = end[1]
+	var part: Node3D = end[0]
+	while part != null and part != self:
+		spot = part.transform * spot
+		part = part.get_parent() as Node3D
+	return transform * spot
+
+
+## The middle of it, where shots should go.
+func chest() -> Vector3:
+	return position + Vector3.UP * (height * 0.55 + (_pod.position.y if _pod != null else 0.0))
+
+
+## Finds the foremost points of whatever holds the weapon: what is on top, else the arms, else the body.
+func _find_muzzles() -> void:
+	var holders: Array[Node] = [_turret]
+	if _turret == null:
+		holders = [find_child("ArmR", true, false)]
+		if weapon.get("both", false):
+			holders.append(find_child("ArmL", true, false))
+		if holders[0] == null:
+			holders = [find_child("Body", true, false)]
+	for part in holders:
+		if part is MeshInstance3D:
+			for spot in _foremost(part):
+				_muzzles.append([part, spot])
+
+
+## The front end of a part, or both ends when there is one on each side.
+static func _foremost(part: MeshInstance3D) -> Array[Vector3]:
+	var points := PackedVector3Array()
+	for i in part.mesh.get_surface_count():
+		points.append_array(part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+	# Big models have more points than it takes to find this out.
+	var skip := maxi(1, points.size() / 5000)
+	var front := -INF
+	for i in range(0, points.size(), skip):
+		front = maxf(front, points[i].x)
+	var slack := part.mesh.get_aabb().size.x * 0.06
+	var sums: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var counts := [0, 0]
+	for i in range(0, points.size(), skip):
+		if points[i].x > front - slack:
+			var right := int(points[i].z > 0.0)
+			sums[right] += points[i]
+			counts[right] += 1
+	if counts[0] > 0 and counts[1] > 0:
+		var left: Vector3 = sums[0] / counts[0]
+		var right: Vector3 = sums[1] / counts[1]
+		if right.z - left.z > 0.35 and mini(counts[0], counts[1]) * 4 > maxi(counts[0], counts[1]):
+			return [left, right]
+	return [(sums[0] + sums[1]) / maxi(1, counts[0] + counts[1])]
 
 
 ## Tells it how much of its health and shield is left, so that it can react to losing some.
@@ -276,7 +351,6 @@ func hurt(strength: float) -> void:
 
 func die() -> void:
 	_ring.visible = false
-	_flash.visible = false
 	if _load != null:
 		_load.visible = false
 	if motion != null:
@@ -423,24 +497,56 @@ func add_site(at: Vector2, map_size: float) -> void:
 	add_child(_site)
 	match _race:
 		"elf":
-			_from_edge(at, map_size, 0.35, 0.2, 0.2, material(Color(0.2, 0.6, 0.25)))
+			_root = _from_edge(at, map_size, 0.3, 0.12, 0.12, root_paint())
+			_root.set_instance_shader_parameter("grown", 0.0)
 		"dwarf":
-			_from_edge(at, map_size, 0.08, height, 14.0, material(Color(0.4, 0.8, 1.0), true))
+			_from_edge(at, map_size, 0.16, height, 14.0, _paint_with("res://src/ui/tether.gdshader"))
 		"orc":
 			_part(_ring_mesh(radius), material(Color(1.0, 0.3, 0.1), true), Vector3(0, 0.06, 0), false, _site)
 		_:
 			_add_scaffold()
 
 
-func _from_edge(at: Vector2, map_size: float, thick: float, near_height: float, far_height: float, paint: Material) -> void:
+## Something long that comes in from beyond the nearest edge of the map.
+func _from_edge(at: Vector2, map_size: float, thick: float, near_height: float, far_height: float, paint: Material) -> MeshInstance3D:
 	var edge := Vector2(0.0 if at.x < map_size / 2.0 else map_size, at.y)
 	if minf(at.y, map_size - at.y) < absf(edge.x - at.x):
 		edge = Vector2(at.x, 0.0 if at.y < map_size / 2.0 else map_size)
 	var out := edge + at.direction_to(edge) * 10.0 - at
-	var from := Vector3(0, near_height, 0)
-	var to := Vector3(out.x, far_height, out.y)
-	var line := _part(_cylinder(thick, thick, from.distance_to(to)), paint, (from + to) / 2.0, false, _site)
-	line.quaternion = Quaternion(Vector3.UP, from.direction_to(to))
+	var line := _part(tube(), paint, Vector3.ZERO, false, _site)
+	line.transform = tube_between(Vector3(out.x, far_height, out.y), Vector3(0, near_height, 0), thick)
+	# It bends more than the engine can know, so it must not vanish at the edge of the screen.
+	line.extra_cull_margin = 2.0
+	return line
+
+
+## A tube one unit long, with enough rings to bend.
+static func tube() -> CylinderMesh:
+	if _tube == null:
+		_tube = CylinderMesh.new()
+		_tube.top_radius = 1.0
+		_tube.bottom_radius = 1.0
+		_tube.height = 1.0
+		_tube.radial_segments = 10
+		_tube.rings = 90
+	return _tube
+
+
+## Stretches that tube from one point to another.
+static func tube_between(from: Vector3, to: Vector3, thick: float) -> Transform3D:
+	var ahead := from.direction_to(to)
+	var side := ahead.cross(Vector3.UP).normalized()
+	return Transform3D(Basis(side * thick, to - from, side.cross(ahead) * thick), (from + to) / 2.0)
+
+
+static func root_paint() -> Material:
+	return _paint_with("res://src/ui/root.gdshader")
+
+
+static func _paint_with(path: String) -> Material:
+	var paint := ShaderMaterial.new()
+	paint.shader = load(path)
+	return paint
 
 
 func _add_scaffold() -> void:
@@ -480,7 +586,7 @@ func _use_model(def_id: StringName, side: int, def: Dictionary) -> bool:
 	if _turret != null:
 		_turret_rest = _turret.position
 	if def.has("class"):
-		motion = UnitMotion.new(model, def, height, get_instance_id())
+		motion = UnitMotion.new(model, def, height, get_instance_id(), weapon)
 	return true
 
 
@@ -551,19 +657,6 @@ static func _sphere(size: float) -> SphereMesh:
 	mesh.radial_segments = 16
 	mesh.rings = 8
 	return mesh
-
-
-static func _flash_mesh() -> QuadMesh:
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2.ONE * 0.95
-	return mesh
-
-
-static func _flash_paint() -> Material:
-	if _flash_look == null:
-		_flash_look = ShaderMaterial.new()
-		_flash_look.shader = load("res://src/ui/muzzle_flash.gdshader")
-	return _flash_look
 
 
 static func _ring_mesh(size: float) -> TorusMesh:
