@@ -692,10 +692,12 @@ def orc_bombardier(m):
     m.thrift = 0.98
     m.scale = 1.55, 1.55, 1.50
     m.reach = 1.35
-    k = Brawler(m)
-    m.node("Turret", (-0.16, 0.88, 0))
+    m.node("Turret", (-0.23, 0.88, 0))
     for name, x, z in (("ArmL", 0.16, -0.20), ("ArmR", 0.16, 0.20), ("LegL", -0.40, -0.18), ("LegR", -0.40, 0.18)):
-        m.node(name, (x, 0.54, z))
+        m.node(name, (x - 0.07, 0.54, z))
+    # Everything sits a little back, so the long head doesn't reach too far past its middle
+    m = Placed(m, lambda p: p + T(0.07, 0, 0))
+    k = Brawler(m)
 
     # The hide behind, dark fur over neck and chest, a spiked collar of scrap
     barrel = tubes([spline([(-0.470, 0.580, 0, 0.170), (-0.330, 0.620, 0, 0.225), (-0.080, 0.625, 0, 0.235), (0.160, 0.640, 0, 0.255)])], 0.03)
@@ -761,13 +763,13 @@ def orc_bombardier(m):
             k.horn(name, (x + 0.030, 0.042, z + d), (x + 0.165 - 0.4 * abs(d), 0.010, z + 1.25 * d), 0.036, 30)
 
     # Saddle cloth in the team's colour, girth straps, packs behind the rider
-    cloth_edge = lambda p: torch.stack([p[:, 0] - 0.060, -0.330 - p[:, 0], 0.500 + 0.030 * torch.sin(p[:, 0] * 40).abs() - p[:, 1]], 1).amax(1)
+    cloth_edge = lambda p: torch.stack([p[:, 0] - 0.060, -0.390 - p[:, 0], 0.430 + 0.030 * torch.sin(p[:, 0] * 40).abs() - p[:, 1]], 1).amax(1)
     m.part("Body", "Team", lambda p: smax((barrel(p) - 0.022).abs() - 0.010, cloth_edge(p), 0.004), lambda c: (cloth(c, TEAM, 1.0), over(c, step(-0.030, -0.024, cloth_edge(c.p)), leather, HIDE * 0.7)), 230, lambda p: 0.006 * noise(p, 20, 2))
     for x in (-0.230, -0.030):
         m.part("Body", "Main", lambda p, x=x: smax(barrel(p) - 0.036, (p[:, 0] - x).abs() - 0.020, 0.004), lambda c: leather(c, HIDE * 0.6), 80)
     for s in (1, -1):
         k.scrap("Body", at(-0.430, 0.780, s * 0.170, rx=s * 16, rz=14), (0.075, 0.095, 0.065), 0.022, colour=HIDE * 0.8, tris=50)
-        m.part("Body", "Main", lambda p, s=s: cylinder(p, (-0.450, 0.905, 0), (0, 0, 1), 0.062, 0.200, 0.012), lambda c: leather(c, HIDE), 40) if s > 0 else None
+        m.part("Body", "Team", lambda p, s=s: cylinder(p, (-0.450, 0.905, 0), (0, 0, 1), 0.070, 0.215, 0.012), lambda c: cloth(c, TEAM, 1.0), 44) if s > 0 else None
         m.part("Body", "Main", tubes([[(-0.150, 0.905, s * 0.090, 0.082), (0.010, 0.840, s * 0.270, 0.066)], [(0.010, 0.835, s * 0.275, 0.058), (-0.060, 0.660, s * 0.300, 0.050)], [(-0.060, 0.640, s * 0.300, 0.050), (0.040, 0.630, s * 0.305, 0.044)]], 0.01),
                lambda c: leather(c, hexa("33291f")), 100)
 
