@@ -104,6 +104,10 @@ func test_landings_suit_the_weapon_and_the_victim(t: T) -> void:
 	t.eq(book.landing(&"dwarf_behemoth", &"orc_gorefang", false), [&"impact_fire_big"], "a great gun is bigger")
 	t.eq(book.landing(&"dwarf_stonebreaker_cannon", &"orc_gorefang", false), [&"impact_rock"], "a boulder")
 	t.eq(book.landing(&"dwarf_iron_golem", &"human_aegis", false), [&"burst_rock", &"hit_hammer_metal"], "the rune hammer falls and the ground breaks")
+	t.eq(book.landing(&"dwarf_ironguard", &"orc_gorefang", false), [&"hit_iron_flesh"], "a dwarven axe is iron all through")
+	t.eq(book.landing(&"dwarf_bulwark", &"training_dummy", false), [&"hit_anvil_metal"], "a dwarven shield falls like an anvil")
+	t.eq(book.placed("dwarf"), &"dwarf_place", "dwarves drive in a stake")
+	t.eq(book.placed("elf"), &"ui_spot_good", "others don't")
 	t.eq(book.landing_times(&"human_incinerator"), [0.0], "a jet is one long sound")
 	t.ok(book.landing_times(&"human_suppressor").size() > 3, "a machine gun hits again and again")
 

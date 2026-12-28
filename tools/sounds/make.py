@@ -14,10 +14,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import book
 import synth
-import voices, weapons, bodies, engines, impacts, world, score  # noqa: F401, E401  Each adds its makers to the book.
+import voices, weapons, bodies, impacts, dwarves, mechs, world, score  # noqa: F401, E401  Each adds its makers to the book.
 from weight import weighty
 
-LOOPS = ("music", "ambience", "engine")
+LOOPS = ("music", "ambience")
 
 
 def listed():

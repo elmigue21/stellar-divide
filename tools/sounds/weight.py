@@ -9,7 +9,7 @@ UNITS = json.loads((ROOT / "data/units.json").read_text("utf-8"))
 ## below 150 Hz for a blow or a shot, and for a swing through the air.
 SIZES = {"light": (68, 0.034, 0.32, 0.22), "heavy": (55, 0.062, 0.5, 0.36), "mech": (45, 0.105, 0.66, 0.5)}
 ## What lands, by the beginning of its name. The rest is light.
-HITS = {"hit_blunt": "heavy", "hit_ball": "heavy", "hit_dummy": "heavy", "hit_blazing": "mech", "hit_hammer": "mech", "burst_rock": "mech",
+HITS = {"hit_blunt": "heavy", "hit_ball": "heavy", "hit_dummy": "heavy", "hit_blazing": "mech", "hit_hammer": "mech", "hit_iron": "heavy", "hit_anvil": "heavy", "burst_rock": "mech",
         "burst_spore": "heavy", "burst_petal": "heavy", "burst_flak": "heavy", "burst_bolt": "heavy", "burst_rail": "heavy"}
 ## Never louder than this many times the sound's own peak, so that a blade still sounds like a blade.
 MOST = 1.5
@@ -37,7 +37,7 @@ def place(name):
     """[size, the moments in seconds, whether it is a swing] for an attack or a hit, or nothing for any other sound."""
     if name.startswith(("hit_", "burst_")):
         return next((size for start, size in HITS.items() if name.startswith(start)), "light"), [0.0], False
-    if name == "worker_swing":
+    if name.endswith("worker_swing"):
         return "light", [LANDS["light"]], True
     owner = max((id_ for id_ in WEAPONS if name == id_ or name.startswith(id_ + "_")), key=len, default="")
     weapon = WEAPONS.get(owner, {})

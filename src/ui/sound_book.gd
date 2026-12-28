@@ -163,17 +163,19 @@ func step(def_id: StringName) -> StringName:
 	return own if sounds.has(own) else StringName("%s_%s_step" % [def.race, def["class"]])
 
 
-## What runs inside a mech while it walks.
-func engine(def_id: StringName) -> StringName:
+## A machine setting off or coming to rest. What is alive has no gears.
+func gear(def_id: StringName, going: bool) -> StringName:
 	var def := _defs.unit(def_id)
-	if def.get("class", "") != "mech":
+	if def.get("class", "") != "mech" or def_id == &"dwarf_iron_golem":
 		return &""
-	return &"dwarf_tower_engine" if def.has("tower") else StringName("%s_engine" % def_id)
+	var id := StringName("%s_mech_%s" % [def.race, "start" if going else "stop"])
+	return id if sounds.has(id) else &""
 
 
-## What an engine lets out with every step, if anything.
-func puff(def_id: StringName) -> StringName:
-	return StringName(sounds.get(engine(def_id), {}).get("puff", ""))
+## What marks the spot of a new building.
+func placed(race: String) -> StringName:
+	var own := StringName("%s_place" % race)
+	return own if sounds.has(own) else &"ui_spot_good"
 
 
 ## Heavy things can be heard drawing back for a blow.

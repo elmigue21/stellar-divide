@@ -21,6 +21,8 @@ GROUPS = [("human", "Humans"), ("elf", "Elves"), ("dwarf", "Dwarves"), ("orc", "
 
 ## Seconds between the footsteps of a walking war machine.
 STEP_SECONDS = 0.42
+## The footsteps that also get a button with the whole walk.
+WALKERS = ("human_mech_step", "human_paladin_step", "elf_mech_step", "elf_spore_titan_step", "dwarf_mech_step", "dwarf_behemoth_step", "dwarf_iron_golem_step", "dwarf_tower_step", "orc_mech_step", "orc_dreadmaw_step")
 BADGE = '<span class="badge">New</span>'
 
 
@@ -32,22 +34,19 @@ def squeezed(path, long):
 
 
 def walk(data, name, folder):
-    """An engine as the game plays it: it revs up, walks for a few seconds and winds down, with its footsteps."""
-    entry = data["kinds"]["engine"] | data["sounds"][name]
-    going = 5.0
-    n = synth.count(going + entry["down"] + 0.3)
-    t = synth.times(n)
-    revs = np.clip(np.minimum(t / entry["up"], 1 - (t - going) / entry["down"]), 0, 1)
-    loop = wavfile.read(make.path_of(name, entry, 0))[1] / 32768.0
-    at = np.cumsum(entry["low"] + (1 - entry["low"]) * revs) % len(loop)
-    out = np.interp(at, np.arange(len(loop) + 1), np.append(loop, loop[0])) * revs ** 0.7
-    steps = [s for s in (name.replace("_engine", "_step"), name.split("_")[0] + "_mech_step") if s in data["sounds"]][0]
-    for i, late in enumerate(np.arange(0.35, going, STEP_SECONDS)):
-        for sound in filter(None, (steps, entry.get("puff"))):
-            beat = wavfile.read(make.path_of(sound, data["sounds"][sound], i % data["sounds"][sound]["takes"]))[1] / 32768.0
-            begin = synth.count(late)
-            beat = beat[:n - begin] * 10 ** ((data["sounds"][sound].get("db", 0) - entry.get("db", 0)) / 20)
-            out[begin:begin + len(beat)] += beat
+    """A war machine on the move as the game plays it: it sets off, takes its steps and stops."""
+    works = name.split("_")[0] + "_mech"
+    going = 4.0
+    heard = [(name, i, late) for i, late in enumerate(np.arange(0.35, going, STEP_SECONDS))]
+    if works + "_start" in data["sounds"] and "golem" not in name:
+        heard += [(works + "_start", 0, 0.0), (works + "_stop", 0, going + 0.2)]
+    out = np.zeros(synth.count(going + 1.6))
+    for sound, i, late in heard:
+        entry = data["sounds"][sound]
+        beat = wavfile.read(make.path_of(sound, entry, i % entry["takes"]))[1] / 32768.0
+        begin = synth.count(late)
+        beat = beat[:len(out) - begin] * 10 ** ((entry.get("db", 0) - data["sounds"][name].get("db", 0)) / 20)
+        out[begin:begin + len(beat)] += beat
     path = pathlib.Path(folder) / f"{name}_walking.wav"
     make.save(path, out)
     return path
@@ -73,9 +72,9 @@ def write(data, folder):
         kind = data["kinds"][entry["kind"]]
         files = [make.path_of(name, entry, take) for take in range(entry["takes"])]
         if all(f.exists() for f in files):
-            if entry["kind"] == "engine":
+            if name in WALKERS:
                 files.append(walk(data, name, folder))
-            rows.append(dict(new=any(f.name in fresh for f in files), group=entry["group"], id=name, title=entry["title"], when=entry["when"], db=entry.get("db", 0), long=entry["kind"] in make.LOOPS, files=files, bus=kind["bus"]))
+            rows.append(dict(takes=entry["takes"], new=any(f.name in fresh for f in files), group=entry["group"], id=name, title=entry["title"], when=entry["when"], db=entry.get("db", 0), long=entry["kind"] in make.LOOPS, files=files, bus=kind["bus"]))
     with ThreadPoolExecutor(4) as pool:
         audio = {f.name: text for f, text in zip([f for row in rows for f in row["files"]],
                  pool.map(lambda job: squeezed(*job), [(f, row["long"]) for row in rows for f in row["files"]]))}
@@ -88,7 +87,7 @@ def write(data, folder):
         for row in here:
             takes = "".join(f'<button class="take" data-file="{f.name}" data-db="{row["db"]}" aria-label="Play {html.escape(row["title"])}, version {i + 1}">{"Walking" if f.stem.endswith("_walking") else i + 1 if len(row["files"]) > 1 else "Play"}</button>'
                             for i, f in enumerate(row["files"]))
-            body.append(f'<div class="row{" new" if row["new"] else ""}" data-id="{row["id"]}" data-files="{row["files"][0].name if len(row["files"]) == 1 or row["id"].endswith("_engine") else row["id"] + "_1 to " + str(len(row["files"]))}">'
+            body.append(f'<div class="row{" new" if row["new"] else ""}" data-id="{row["id"]}" data-files="{row["files"][0].name if len(row["files"]) == 1 else row["id"] + "_1 to " + str(row["takes"])}">'
                         f'<div class="what"><h3>{html.escape(row["title"])}{BADGE if row["new"] else ""}</h3><p>{html.escape(row["when"])}</p></div><div class="takes">{takes}</div>'
                         f'<div class="judge"><button class="good" aria-pressed="false">Good</button><button class="redo" aria-pressed="false">Redo</button>'
                         f'<input type="text" placeholder="Note" aria-label="Note on {html.escape(row["title"])}"></div></div>')
@@ -148,7 +147,7 @@ body.fresh .row:not(.new), body.fresh section:not(:has(.new)) { display: none; }
 <label>Volume <input id="volume" type="range" min="0" max="100" value="45"></label>
 <button id="copy">Copy feedback</button></div>
 <nav>%LINKS%</nav><div id="now" aria-live="polite"></div></div></div>
-<main><p class="about">%COUNT% sounds in %FILES% files. Numbered buttons are versions of the same sound; the game picks one at random. "Walking" plays an engine as the game does: it starts, walks and stops, with its footsteps. Loudness between sounds is as in the game, before distance. Sounds on this page are compressed copies, so the game's own files are slightly cleaner. The answers of the troops are missing here: spoken voices are being made for them. Choices and notes stay in this browser. Press Copy feedback when you are done and paste the result in the chat.</p>
+<main><p class="about">%COUNT% sounds in %FILES% files. Numbered buttons are versions of the same sound; the game picks one at random. "Walking" plays a war machine on the move: it sets off, walks and stops. Loudness between sounds is as in the game, before distance. Sounds on this page are compressed copies, so the game's own files are slightly cleaner. The answers of the troops are missing here: spoken voices are being made for them. Choices and notes stay in this browser. Press Copy feedback when you are done and paste the result in the chat.</p>
 <textarea id="text" hidden aria-label="Feedback to copy"></textarea>%BODY%</main>
 <script>
 const AUDIO = %AUDIO%;

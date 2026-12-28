@@ -53,10 +53,6 @@ def steam(r, seconds, hz=3600):
     return moving_noise(r, n, [(0, hz), (1, hz * 0.5)], 0.9) * decay(n, seconds / 3.5, 0.008)
 
 
-def motor(r, seconds, *pitch):
-    return servo(r, seconds, pitch) * swell(count(seconds), 0.2, 0.4, 0.4)
-
-
 def burn(r, seconds, hz, rough=0.4):
     """A rocket's engine going away."""
     n = count(seconds)
@@ -130,8 +126,8 @@ def rattle(r, seconds, many, lo, hi, ratios, tau=0.02):
 ## Fighter: (size, pitch of its swing, level of its swing, what else is heard and when). Blades have their own way, below.
 FIGHTERS = {
     "human_vanguard": ("light",),
-    "human_juggernaut": ("light", 0.7, 0.9, lambda r: [(motor(r, 0.2, (0, 140), (0.6, 430), (1, 200)), 0.35, 0), (steam(r, 0.25), 0.45, 0.07), (struck(r, 0.3, 190 * vary(r), PLATE, 0.06), 0.35, 0.08)]),
-    "human_aegis": ("heavy", 0.9, 0.8, lambda r: [(lightning(r, 0.32), 0.6, 0.05), (motor(r, 0.3, (0, 110), (0.6, 300), (1, 150)), 0.3, 0), (fm(count(0.25), 220, 1.5, 3.0) * swell(count(0.25), 0.4, 0.1, 0.5), 0.3, 0)]),
+    "human_juggernaut": ("light", 0.7, 0.9, lambda r: [(steam(r, 0.25), 0.45, 0.07), (struck(r, 0.3, 190 * vary(r), PLATE, 0.06), 0.35, 0.08)]),
+    "human_aegis": ("heavy", 0.9, 0.8, lambda r: [(lightning(r, 0.32), 0.6, 0.05), (fm(count(0.25), 220, 1.5, 3.0) * swell(count(0.25), 0.4, 0.1, 0.5), 0.3, 0)]),
     "human_paladin": ("mech",),
     "elf_thornling": ("light", 1.3, 0.35, lambda r: [(claws(r, 1500), 0.9, 0), (creak(r, 0.14, [(0, 140), (1, 260)], 900 * vary(r)), 0.3, 0.02)]),
     "elf_sylvan_stalker": ("light",),
@@ -141,17 +137,11 @@ FIGHTERS = {
     "elf_carnivora": ("heavy", 1.2, 0.6, lambda r: [(mix(struck(r, 0.2, 330 * vary(r), WOOD, 0.04, 0.8), (tick(r, 1900, 0.04), 0.7)), 0.9, 0.11), (squelch(r, 0.28, 520), 0.6, 0.12),
                                                      (throat(r, 0.3, [(0, 90), (0.5, 150), (1, 70)], [(0, "e"), (1, "a")], 0.7, 0.7, 0.6) * swell(count(0.3), 0.3, 0.3, 0.4), 0.4, 0)]),
     "elf_treant_colossus": ("mech", 1.0, 0.9, lambda r: [(creak(r, 0.75, [(0, 12), (0.3, 46), (1, 14)], 85 * vary(r), tau=0.07), 0.8, 0), (thump(0.8, 85, 34, 0.2), 0.8, 0.12), (whoosh(r, 0.6, 1800, 4200, 0.3), 0.25, 0)]),
-    "dwarf_ironguard": ("light", 0.9, 1.0, lambda r: [(struck(r, 0.4, 720 * vary(r), BAR, 0.09, 0.45), 0.2, 0.05), (grunt(r, 104, 0.86, 0.3, 0.1), 0.3, 0)]),
-    "dwarf_rune_berserker": ("light", 1.1, 0.7, lambda r: [(whoosh(r, 0.24, 900, 3400, 0.4, 0.5), 0.6, 0.07), (rune(r, 0.35, 294 * vary(r, 0.02)), 0.4, 0), (grunt(r, 128, 0.88, 0.7, 0.2, 1), 0.55, 0)]),
-    "dwarf_mountainbreaker": ("light", 0.6, 0.9, lambda r: [(steam(r, 0.35, 4400), 0.6, 0.06), (struck(r, 0.35, 240 * vary(r), PLATE, 0.07, 0.65), 0.5, 0.07), (struck(r, 0.12, 820, BAR, 0.02), 0.25, 0)]),
-    "dwarf_bulwark": ("heavy", 0.8, 0.9, lambda r: [(struck(r, 0.3, 150 * vary(r), STONE, 0.06, 0.7), 0.7, 0.09), (struck(r, 0.4, 330 * vary(r), BAR, 0.09, 0.5), 0.25, 0.1), (rattle(r, 0.12, 4, 500, 900, PLATE), 0.2, 0)]),
-    "dwarf_runewarden": ("heavy", 1.3, 0.8, lambda r: [(rune(r, 0.5, 147 * vary(r, 0.02)), 0.6, 0), (struck(r, 0.7, 587, BELL, 0.16, 0.45, 0.002), 0.18, 0.08)]),
-    "dwarf_iron_golem": ("mech", 0.9, 0.9, lambda r: [(moving_noise(r, count(0.6), [(0, 260), (0.3, 520), (1, 200)], 0.9, 0.8) * swell(count(0.6), 0.25, 0.2, 0.55), 0.7, 0), (struck(r, 0.7, 98 * vary(r), PLATE, 0.18, 0.6), 0.45, 0.1), (rune(r, 0.6, 65), 0.45, 0)]),
     "orc_gretchin_raider": ("light",),
     "orc_gorefang": ("light",),
     "orc_warbrute": ("light", 0.5, 1.0, lambda r: [(rattle(r, 0.2, 9, 1100, 2100, BAR, 0.015), 0.3, 0), (grunt(r, 76, 0.68, 0.95, 0.3, 1), 0.55, 0), (thump(0.35, 125, 48, 0.09), 0.6, 0.07)]),
-    "orc_crusher": ("heavy", 0.8, 0.8, lambda r: [(engine(r, 0.4, [(0, 24), (0.6, 60), (1, 30)], 85) * swell(count(0.4), 0.2, 0.4, 0.4), 0.55, 0), (steam(r, 0.3, 2200), 0.35, 0.09), (struck(r, 0.4, 210 * vary(r), PLATE, 0.06, 0.88, 0.07), 0.45, 0.1)]),
-    "orc_stomper": ("mech", 0.9, 0.6, lambda r: [(engine(r, 0.6, [(0, 40), (1, 16)], 65), 0.5, 0), (struck(r, 0.7, 92 * vary(r), PLATE, 0.13, 0.85, 0.06), 0.6, 0.12), (thump(0.9, 95, 32, 0.22), 0.9, 0.12), (steam(r, 0.4, 1800), 0.25, 0.14)]),
+    "orc_crusher": ("heavy", 0.8, 0.8, lambda r: [(steam(r, 0.3, 2200), 0.35, 0.09), (struck(r, 0.4, 210 * vary(r), PLATE, 0.06, 0.88, 0.07), 0.45, 0.1)]),
+    "orc_stomper": ("mech", 0.9, 0.6, lambda r: [(struck(r, 0.7, 92 * vary(r), PLATE, 0.13, 0.85, 0.06), 0.6, 0.12), (thump(0.9, 95, 32, 0.22), 0.9, 0.12), (steam(r, 0.4, 1800), 0.25, 0.14)]),
     "alien_small": ("light", 1.4, 0.7, lambda r: [(fm(count(0.2), curve(count(0.2), (0, 900), (0.4, 1900 * vary(r, 0.1)), (1, 700), log=True), 0.51, 3.0) * swell(count(0.2), 0.2, 0.2, 0.6), 0.45, 0),
                                                   *[(tick(r, r.uniform(1800, 3200), 0.02), 0.5, 0.06 + i * 0.02) for i in range(4)]]),
     "alien_large": ("heavy", 0.8, 0.8, lambda r: [(throat(r, 0.45, [(0, 60), (0.25, 140 * vary(r)), (1, 48)], [(0, "u"), (0.4, "a"), (1, "o")], 0.5, 0.8, 0.3) * swell(count(0.45), 0.15, 0.2, 0.65), 0.8, 0),
@@ -169,7 +159,7 @@ def fight(name, move, r):
         seconds, hz = GLOWS[name]
         out = glow_swing(r, LANDS[FIGHTERS[name][0]], seconds, hz * vary(r, 0.05), move)
         if name == "human_paladin":
-            out = room(r, mix((out, 1.0), (motor(r, 0.45, (0, 90), (0.5, 230), (1, 110)), 0.2)), 0.5, 0.14, 3600)
+            out = room(r, out, 0.5, 0.14, 3600)
         return out
     if name in STEEL:
         out = steel_swing(r, LANDS["light"], STEEL[name] * vary(r, 0.06), move)
@@ -194,11 +184,11 @@ def worker_swing(r, take):
 
 @sound
 def human_breacher(r, take):
-    """A scattergun: a wide roar, then the pump."""
-    k = vary(r)
+    """A scattergun: one dry, wide blast that stops dead. No room around it, or its tail sounds hollow."""
+    k = count(0.26)
     spray = high(noise(r, count(0.16)), 2400) * decay(count(0.16), 0.035)
-    pump = [(struck(r, 0.12, 700, PLATE, 0.025, 0.7), 0.25, 0.3), (struck(r, 0.12, 860, PLATE, 0.025, 0.7), 0.25, 0.4)]
-    return room(r, mix((blast(r, 0.5, 88 * k, 6500, 0.17, 1.3, 3.0), 1.0), (spray, 0.6), *pump), 0.4, 0.16, 3600)
+    shot = mix((blast(r, 0.26, 88 * vary(r), 6500, 0.07, 1.3, 3.0), 1.0), (spray, 0.6), (thump(0.24, 130, 62, 0.05, 0.012), 0.7))[:k]
+    return shot * np.minimum(1, (k - np.arange(len(shot))) / count(0.12)) ** 1.5
 
 
 @sound
@@ -226,8 +216,7 @@ def human_suppressor(r, take):
     times_ = rounds("human_suppressor")
     shots = [(blast(r, 0.18, 108 * vary(r, 0.03), 5200, 0.06, 1.1, 2.4), r.uniform(0.85, 1.0), t) for t in times_]
     casings = [(struck(r, 0.12, r.uniform(2600, 3600), BAR, 0.02), 0.07, t + 0.12) for t in times_[::2]]
-    spin = motor(r, 1.0, (0, 260), (0.2, 520), (0.7, 520), (1, 180))
-    return room(r, mix(*shots, *casings, (spin, 0.16)), 0.45, 0.16, 4000)
+    return room(r, mix(*shots, *casings), 0.45, 0.16, 4000)
 
 
 @sound
@@ -257,7 +246,7 @@ def human_atlas(r, take):
         bolt = fm(n, curve(n, (0, 900 * k), (0.15, 210 * k), (1, 90 * k), log=True), 1.5, curve(n, (0, 5), (1, 0.5))) * decay(n, 0.13)
         return mix((blast(r, 0.8, 54 * k, 4200, 0.34, 1.1, 2.8), 1.0), (bolt, 0.7))
     return room(r, mix(*[(shot(vary(r, 0.03) * (1 + 0.07 * i)), 1.0 - 0.1 * i, t) for i, t in enumerate(rounds("human_atlas"))],
-                       (struck(r, 0.5, 135, PLATE, 0.12), 0.3, 0.02), (motor(r, 0.4, (0, 260), (1, 110)), 0.14, 0.45)), 1.1, 0.25, 3000)
+                       (struck(r, 0.5, 135, PLATE, 0.12), 0.3, 0.02)), 1.1, 0.25, 3000)
 
 
 @sound
@@ -333,57 +322,6 @@ def elf_sporewatch(r, take):
 
 # --- Dwarves ---
 
-@sound
-def dwarf_thunderer(r, take):
-    return room(r, powder(r, 0.45, 95 * vary(r), 4600, 0.15), 0.6, 0.2, 3400)
-
-
-@sound
-def dwarf_longshot(r, take):
-    """Runes light up in a row along the barrel and a slug leaves faster than sound."""
-    k = vary(r, 0.03)
-    n = count(0.6)
-    ring = fm(n, curve(n, (0, 2100 * k), (0.05, 590 * k), (1, 440 * k), log=True), 2.76, curve(n, (0, 3), (1, 0.6))) * decay(n, 0.14)
-    return room(r, mix((blast(r, 0.6, 76 * k, 8500, 0.2, 1.8, 2.6), 1.0), (ring, 0.5), (rune(r, 0.6, 196 * k), 0.35), (lightning(r, 0.25), 0.3, 0.01)), 1.2, 0.32, 4500)
-
-
-@sound
-def dwarf_bombardier(r, take):
-    """A stubby mortar: a hollow tube, then the bomb goes over."""
-    k = vary(r)
-    tube = struck(r, 0.35, 165 * k, [1, 2.02, 3.05, 4.1], 0.07, 0.5)
-    return room(r, mix((tube, 1.0), (powder(r, 0.4, 74 * k, 2200, 0.12), 0.8), (toss(r, 0.5, 950 * k), 0.3, 0.08)), 0.7, 0.2, 2600)
-
-
-@sound
-def dwarf_siegebreaker(r, take):
-    k = vary(r)
-    return room(r, mix((powder(r, 0.9, 52 * k, 3200, 0.38), 1.0), (struck(r, 0.8, 145 * k, PLATE, 0.18, 0.6), 0.4, 0.02), (struck(r, 0.4, 420, BAR, 0.08), 0.15, 0.36)), 1.0, 0.25, 2400)
-
-
-@sound
-def dwarf_behemoth(r, take):
-    """Two charges, almost as one, out of a bore you could sleep in."""
-    k = vary(r, 0.04)
-    booms = [(powder(r, 1.1, (42 + 5 * i) * k, 3000, 0.5), 1.0 - 0.12 * i, t) for i, t in enumerate(rounds("dwarf_behemoth"))]
-    return room(r, mix(*booms, (struck(r, 1.0, 88 * k, PLATE, 0.28, 0.65), 0.5, 0.02), (steam(r, 0.5, 4200), 0.2, 0.5)), 1.4, 0.3, 2200)
-
-
-@sound
-def dwarf_stonebreaker_cannon(r, take):
-    k = vary(r)
-    # It throws a boulder: stone grinding up the bore, a short deep cough and an iron ring.
-    grind = [(struck(r, 0.12, r.uniform(240, 700), STONE, 0.02, 0.8), r.uniform(0.3, 0.6), 0.02 + i * 0.022) for i in range(8)]
-    return room(r, mix((powder(r, 0.45, 66 * k, 1500, 0.14), 1.0), *grind, (struck(r, 0.5, 118 * k, STONE, 0.1), 0.9), (struck(r, 1.0, 523 * k, BAR, 0.26, 0.6), 0.45, 0.02),
-                       (toss(r, 0.6, 700), 0.35, 0.1)), 0.7, 0.2, 2800)
-
-
-@sound
-def dwarf_stormhammer_battery(r, take):
-    """A rune-struck anvil that throws lightning."""
-    k = vary(r)
-    return room(r, mix((lightning(r, 0.5), 1.0), (struck(r, 0.7, 410 * k, BAR, 0.14, 0.5), 0.4), (thump(0.4, 180, 50, 0.1), 0.9)), 1.0, 0.3, 4500)
-
 
 # --- Orcs ---
 
@@ -425,9 +363,9 @@ def orc_bombardier(r, take):
 
 @sound
 def orc_dreadnought(r, take):
-    """Two lead-spitters hammering out of step with a coughing engine."""
+    """Two lead-spitters hammering out of step."""
     shots = [(blast(r, 0.16, (118 if i % 2 else 88) * vary(r, 0.06), 3200, 0.05, 0.9, 5.0), r.uniform(0.75, 1.0), t) for i, t in enumerate(rounds("orc_dreadnought"))]
-    return room(r, mix(*shots, (engine(r, 0.95, [(0, 38), (0.5, 66), (1, 26)], 120, 0.6) * swell(count(0.95), 0.06, 0.6, 0.34), 0.45), (rattle(r, 0.8, 10, 1400, 3200, PLATE, 0.015), 0.12)), 0.4, 0.14, 3000)
+    return room(r, mix(*shots, (rattle(r, 0.8, 10, 1400, 3200, PLATE, 0.015), 0.12)), 0.4, 0.14, 3000)
 
 
 @sound
@@ -455,7 +393,8 @@ def orc_skymauler_flak_tower(r, take):
 
 @sound
 def human_windup(r, take):
-    return servo(r, 0.45, [(0, 90 * vary(r, 0.2)), (1, 420 * vary(r, 0.25))], 0.3) * swell(count(0.45), 0.5, 0.3, 0.2)
+    """Armour locks, one catch after the other. No motor: nothing in the game revs."""
+    return mix(*[(struck(r, 0.2, hz * vary(r, 0.15), PLATE, 0.03, 0.7), level, i * 0.13 * vary(r, 0.15)) for i, (hz, level) in enumerate(((240, 0.6), (205, 0.8), (165, 1.0)))])
 
 
 @sound
@@ -464,15 +403,9 @@ def elf_windup(r, take):
 
 
 @sound
-def dwarf_windup(r, take):
-    k = vary(r, 0.2)
-    clicks = [(struck(r, 0.1, 620 * k, BAR, 0.025), 0.4 + i * 0.12, i * 0.07 * vary(r, 0.15)) for i in range(4 + take % 2)]
-    return mix((rune(r, 0.5, 82 * vary(r, 0.12)), 0.6), *clicks)
-
-
-@sound
 def orc_windup(r, take):
-    return engine(r, 0.5, [(0, 16), (1, 58 * vary(r, 0.15))], 80 * vary(r, 0.15), 0.5) * swell(count(0.5), 0.4, 0.4, 0.2)
+    """Loose scrap rattles as something big leans back."""
+    return mix((rattle(r, 0.4, 7, 260, 900, PLATE), 0.8), (struck(r, 0.4, 150 * vary(r, 0.2), PLATE, 0.06, 0.8, 0.06), 1.0, 0.12 * vary(r, 0.4)))
 
 
 # --- Rockets, bombs and shells step aside for their own landing ---
