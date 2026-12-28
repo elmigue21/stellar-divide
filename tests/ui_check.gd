@@ -12,6 +12,8 @@ var folder := "user://"
 var failures := 0
 var race: StringName = &"human"
 
+var _helpers: Array[int] = []
+
 
 func _ready() -> void:
 	if not OS.get_cmdline_user_args().is_empty():
@@ -30,15 +32,20 @@ func _process(_delta: float) -> void:
 
 func _play() -> void:
 	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
+	get_window().size = Vector2i(1600, 900)
 	Session.port = port
+	# Edge panning holds the mouse in the window, which would take it from whoever is using this PC.
+	get_tree().node_added.connect(func(node: Node) -> void:
+		if node is CameraRig:
+			node.edge_pan = false)
 	get_tree().current_scene = null  # or changing scene would delete this node
 	get_tree().change_scene_to_file("res://src/ui/menu.tscn")
 	await _frames(5)
 	await _shot("1_menu")
 	await _press("Host a match")
 	await _frames(5)
-	OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-			"-s", "tests/net_check.gd", "--", "guest", str(port)])
+	_helpers.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+			"-s", "tests/net_check.gd", "--", "guest", str(port)]))
 	await _until(func() -> bool: return Session.players.size() == 2, "guest joined")
 	await _frames(5)
 	for choice: OptionButton in get_tree().root.find_children("*", "OptionButton", true, false):
@@ -97,7 +104,16 @@ func _build_everything(game: Node, sim: Sim) -> void:
 				spot = at
 				break
 		check(spot != Vector2.INF, "found room for %s" % def.name)
+		await _press("Build (B)")
+		if def.role == "melee":
+			await _shot("3a_build_page")
 		await _press("%s (%d)" % [def.name, def.cost])
+		check(game.hud._commands.get_children().any(func(b: CommandButton) -> bool: return b.label == "Build (B)" or race == &"orc"), "the page closes again")
+		if def.role == "melee":
+			await _mouse(game.rig.camera.unproject_position(Vector3(spot.x, 0, spot.y)), MOUSE_BUTTON_LEFT, false)
+			await _frames(3)
+			check(game._ghost_problem == "", "the preview says it fits: %s" % game._ghost_problem)
+			await _shot("3c_preview")
 		await _click(game.rig.camera.unproject_position(Vector3(spot.x, 0, spot.y)))
 		await _until(func() -> bool: return _own(sim, id).any(func(e: Entity) -> bool: return e.pos == spot), "placed %s" % def.name)
 		if def.role == "melee":
@@ -170,6 +186,17 @@ func _controls(game: Node, sim: Sim) -> void:
 	await _press("Weapons I (150)")
 	await _until(func() -> bool: return lab.queue.size() == 1, "researching")
 	var army: Array = sim.units.filter(func(e: Entity) -> bool: return e.side == 0 and e.def.pop == 1)
+	var trooper: Entity = army[0]
+	await _click(game._on_screen(trooper.id))
+	await _mouse(game._on_screen(trooper.id), MOUSE_BUTTON_LEFT, true, true)
+	await _mouse(game._on_screen(trooper.id), MOUSE_BUTTON_LEFT, false)
+	check(game.selection.ids.size() >= 1 and game.selection.ids.all(func(id: int) -> bool: return sim.entities[id].def_id == sim.entities[game.selection.ids[0]].def_id), "double-click picks one kind")
+	var digger: Entity = _own(sim, &"human_worker")[0]
+	game.selection.pick([digger.id])
+	sim.issue(0, {type = &"stop", units = [digger.id]})
+	await _until(func() -> bool: return game.hud._idle.visible, "idle workers are pointed out")
+	await _click(game._on_screen(_own(sim, &"human_extraction_refinery")[0].id), MOUSE_BUTTON_RIGHT)
+	await _until(func() -> bool: return digger.order.get("type") == &"gather", "right-click on minerals mines them")
 	await _drag(Vector2(5, 45), Vector2(1275, 470))
 	check(game.selection.ids.size() >= army.size(), "dragging a box selects the army")
 	await _key(KEY_1, true)
@@ -178,12 +205,15 @@ func _controls(game: Node, sim: Sim) -> void:
 	await _key(KEY_1)
 	check(game.selection.ids == chosen, "Ctrl+1 then 1 brings the group back")
 	var goal := _open_ground(game, sim)
-	await _click(Vector2(640, 330), MOUSE_BUTTON_RIGHT)
+	await _click(game.rig.camera.unproject_position(Vector3(goal.x, 0, goal.y)), MOUSE_BUTTON_RIGHT)
+	check(not game.find_children("*", "ClickMarker", true, false).is_empty(), "a marker shows where")
+	await _shot("5d_move_marker")
 	await _until(func() -> bool: return army.any(func(e: Entity) -> bool: return e.order.get("type") == &"move"), "right-click moves")
 	await _key(KEY_S)
 	await _until(func() -> bool: return army.all(func(e: Entity) -> bool: return e.order.is_empty()), "S stops")
 	await _key(KEY_A)
 	await _click(Vector2(640, 330))
+	await _shot("5e_attack_marker")
 	await _until(func() -> bool: return army.any(func(e: Entity) -> bool: return e.order.get("type") == &"attack_move"), "A attack-moves")
 	var some: int = game.hud._tiles.keys()[0]
 	await _click(game.hud._tiles[some].get_global_rect().get_center())
@@ -247,8 +277,8 @@ func _scene() -> String:
 
 
 func _join_as_guest() -> void:
-	OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-			"-s", "tests/net_check.gd", "--", "brief_host", str(port)])
+	_helpers.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+			"-s", "tests/net_check.gd", "--", "brief_host", str(port)]))
 	await get_tree().create_timer(4.0).timeout
 	await _press("Join")
 	await _until(func() -> bool: return _scene() == "match" and not Session.state.own.is_empty(), "joined and playing")
@@ -285,6 +315,17 @@ func _play_computer() -> void:
 	await _shot("10_computer_lobby")
 	await _press("Start match")
 	await _until(func() -> bool: return _scene() == "match", "playing a computer")
+	await get_tree().create_timer(6.5).timeout
+	var fresh: Node = get_tree().current_scene
+	var loaded := func() -> Array: return fresh.state.entities.values().filter(func(e: ClientState.Seen) -> bool: return e.carrying)
+	fresh.rig.zoom(-6)
+	if race != &"orc":
+		await _until(func() -> bool: return loaded.call().size() >= 2, "workers carry minerals")
+		if loaded.call().size() > 0:
+			fresh.rig.look_at_spot(loaded.call()[0].pos)
+	await _frames(8)
+	await _shot("10b_mining")
+	fresh.rig.zoom(6)
 	Engine.time_scale = 10.0
 	var sim: Sim = Session._host.sim
 	await _until(func() -> bool: return sim.sides[1].population(sim) >= 2, "it trains troops")
@@ -330,16 +371,25 @@ func _drag(from: Vector2, to: Vector2) -> void:
 	await _mouse(to, MOUSE_BUTTON_LEFT, false)
 
 
-func _mouse(at: Vector2, which: MouseButton, pressed: bool) -> void:
+func _mouse(at: Vector2, which: MouseButton, pressed: bool, double := false) -> void:
 	var move := InputEventMouseMotion.new()
 	move.position = at
-	get_viewport().push_input(move, true)
+	_feed(move)
 	var event := InputEventMouseButton.new()
 	event.position = at
 	event.button_index = which
 	event.pressed = pressed
-	get_viewport().push_input(event, true)
+	event.double_click = double
+	_feed(event)
 	await _frames(2)
+
+
+## Goes in where the system's own mouse events do, in window pixels.
+func _feed(event: InputEventMouse) -> void:
+	event.position = get_window().get_final_transform() * event.position
+	event.global_position = event.position
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func _key(code: Key, ctrl := false) -> void:
@@ -377,5 +427,8 @@ func check(passed: bool, what: String) -> void:
 
 
 func _finish(code: int) -> void:
+	for pid in _helpers:
+		if OS.is_process_running(pid):
+			OS.kill(pid)
 	Session.leave()
 	get_tree().quit(code)

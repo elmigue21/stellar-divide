@@ -1,6 +1,7 @@
 extends SceneTree
 ## Plays real matches between separate Godot processes on this PC.
 ## The process started without a role hosts; it launches the others and checks how they ended.
+## Uses port 7777; to pick another, pass `host <port>`.
 
 const LIMIT_SECONDS := 55.0
 
@@ -31,7 +32,7 @@ func _play() -> void:
 	match role:
 		"host": await _host()
 		"second_host":
-			check(session.host("B") == "Could not host: port 7777 is already in use.", "says the port is taken")
+			check(session.host("B") == "Could not host: port %d is already in use." % session.port, "says the port is taken")
 		"no_answer":
 			session.port = 7799
 			var began := Time.get_ticks_msec()
@@ -131,7 +132,7 @@ func _train_worker() -> void:
 
 func _launch(new_role: String) -> int:
 	return OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-			"-s", "tests/net_check.gd", "--", new_role])
+			"-s", "tests/net_check.gd", "--", new_role, str(session.port)])
 
 
 func _expect_success(pid: int) -> void:

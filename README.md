@@ -24,15 +24,18 @@ After getting new models, open it in the editor once (or run `godot --headless -
 |---|---|
 | Left-click, drag | Select |
 | Shift + left-click | Add to or remove from the selection |
-| Right-click | Move, attack, help build, or set a rally point |
+| Double-click, or Ctrl + left-click | Select everything of that kind on the screen |
+| Right-click | Move (green marker), attack (red), mine or help build (gold), or set a rally point |
 | A, then left-click | Attack-move |
+| B | Open the page of buildings, with workers selected |
+| F1 | Go to the next worker with nothing to do |
 | S | Stop |
 | Ctrl + number, number | Save a group, bring it back |
 | Arrow keys, screen edge, minimap | Move the camera |
 | Click a unit icon in the group | Pick just that one (Ctrl: all of its kind, Shift: drop it) |
 | F10 | Menu, with surrender |
 | Mouse wheel | Zoom |
-| Esc | Cancel placing |
+| Esc | Cancel placing, or leave the page of buildings |
 
 ## Tests
 
@@ -41,7 +44,7 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 | Command | Checks |
 |---|---|
 | `sh tests/run.sh` | The rules, state updates and selection |
-| `"$GODOT" --headless --path . -s tests/net_check.gd` | Real matches between separate processes; needs port 7777 free |
+| `"$GODOT" --headless --path . -s tests/net_check.gd` | Real matches between separate processes; needs port 7777 free, or add `-- host <port>` |
 | `"$GODOT" --path . res://tests/ui_check.tscn -- <folder> [race]` | A whole match through the real window, with screenshots; `elf`, `dwarf` or `orc` tries that race |
 | `sh tests/matches.sh` | Computers play every pairing of races until one wins |
 | `python tools/ui_art.py` | Repaints the interface art and ground textures (needs numpy and Pillow) |

@@ -50,6 +50,10 @@ var _ending_text := Style.heading("", 40)
 ## [button, def_id] for buttons that depend on money and requirements.
 var _priced: Array[Array] = []
 var _asking := false
+## Whether the command card shows the buildings to choose from.
+var _building := false
+var _idle := Button.new()
+var _last_idle := -1
 var _shown := ""
 var _queue_shown := ""
 
@@ -73,9 +77,12 @@ func _ready() -> void:
 	_make_console(screen)
 	_make_message(screen)
 	_make_tip(screen)
+	_make_idle(screen)
 	_make_menu(screen)
 	_make_ending()
-	_selection.changed.connect(_refresh)
+	_selection.changed.connect(func() -> void:
+		_building = false
+		_refresh())
 	_state.own_changed.connect(_refresh)
 	_state.refused.connect(say)
 	_state.ended.connect(_on_ended)
@@ -100,6 +107,9 @@ func _refresh() -> void:
 	_minerals.text = str(int(_state.own.get("minerals", 0)))
 	_army.text = "%d/%d" % [_state.own.get("army", 0), Production.ARMY_CAP]
 	_workers.text = "%d/%d" % [_state.own.get("workers", 0), Production.WORKER_CAP]
+	var idle: int = _state.own.get("idle", []).size()
+	_idle.visible = idle > 0
+	_idle.text = str(idle)
 	_show_details()
 	_show_queue()
 	var what := _what_to_offer()
@@ -260,12 +270,16 @@ func _producer() -> int:
 
 func _what_to_offer() -> Array:
 	var offer := []
+	if _building:
+		_offer_buildings(offer)
+		offer.append([&"back"])
+		return offer
 	var units := _selection.my_units()
 	if not units.is_empty():
 		offer.append([&"stop"])
 		offer.append([&"attack_move"])
 		if units.any(_selection.is_worker):
-			_offer_buildings(offer)
+			offer.append([&"open_build"])
 		if not _selection.can_drop().is_empty() and _race() == &"orc":
 			offer.append([&"paratroop", &"paratroop"])
 	else:
@@ -284,7 +298,7 @@ func _what_to_offer() -> Array:
 		# Orcs have no workers: they call buildings down with nothing selected, or from their town hall.
 		if _race() == &"orc" and (buildings.is_empty() or producer >= 0
 				and _selection.defs.building(_state.entities[producer].def_id).role == "town_hall"):
-			_offer_buildings(offer)
+			offer.append([&"open_build"])
 	if not _selection.can_detach().is_empty():
 		offer.append([&"detach"])
 	if not _selection.can_anchor().is_empty():
@@ -321,10 +335,21 @@ func _make_buttons(offer: Array) -> void:
 		match item[0]:
 			&"stop":
 				button.set_up("Stop (S)", Style.icon("stop"))
+				button.key = "S"
 				button.pressed.connect(func() -> void: order.emit({type = &"stop", units = _selection.my_units()}))
 			&"attack_move":
 				button.set_up("Attack-move (A)", Style.icon("attack"))
+				button.key = "A"
+				button.about = "Goes somewhere and fights whatever is on the way."
 				button.pressed.connect(func() -> void: wants_spot.emit(&"attack_move", &""))
+			&"open_build":
+				button.set_up("Build (B)", Style.icon("build"))
+				button.key = "B"
+				button.about = "Shows every building you can put up."
+				button.pressed.connect(open_build)
+			&"back":
+				button.set_up("Back (Esc)", Style.icon("back"))
+				button.pressed.connect(close_build)
 			&"cancel":
 				button.set_up("Remove" if _state.entities[item[1]].finished else "Cancel construction", Style.icon("cancel"))
 				button.pressed.connect(func() -> void: order.emit({type = &"cancel", target = item[1]}))
@@ -348,7 +373,9 @@ func _make_buttons(offer: Array) -> void:
 					button.pressed.connect(func() -> void:
 						order.emit({type = item[0], target = _producer(), def = item[1]}))
 				else:
-					button.pressed.connect(func() -> void: wants_spot.emit(item[0], item[1]))
+					button.pressed.connect(func() -> void:
+						close_build()
+						wants_spot.emit(item[0], item[1]))
 
 
 func _show_tip(button: CommandButton) -> void:
@@ -555,6 +582,44 @@ func _make_menu(screen: Control) -> void:
 		_confirm_surrender())
 	box.add_child(give_up)
 	_menu.hide()
+
+
+func open_build() -> void:
+	if _what_to_offer().has([&"open_build"]):
+		_building = true
+		_refresh()
+
+
+## Returns false if it wasn't open.
+func close_build() -> bool:
+	var was := _building
+	_building = false
+	_refresh()
+	return was
+
+
+## Selects the next worker with nothing to do and goes to it.
+func next_idle() -> void:
+	var idle: Array = _state.own.get("idle", []).filter(func(id: int) -> bool: return _state.entities.has(id))
+	if idle.is_empty():
+		return
+	_last_idle = idle[(idle.find(_last_idle) + 1) % idle.size()]
+	_selection.pick([_last_idle])
+	minimap.rig.look_at_spot(_state.entities[_last_idle].pos)
+
+
+func _make_idle(screen: Control) -> void:
+	_idle.focus_mode = Control.FOCUS_NONE
+	_idle.icon = Style.icon("worker")
+	_idle.tooltip_text = "Workers with nothing to do (F1)"
+	_idle.add_theme_constant_override("icon_max_width", 28)
+	_idle.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_idle.offset_left = 8.0
+	_idle.offset_top = -CONSOLE - 50.0
+	_idle.offset_bottom = -CONSOLE - 6.0
+	_idle.pressed.connect(next_idle)
+	_idle.hide()
+	screen.add_child(_idle)
 
 
 func toggle_menu() -> void:

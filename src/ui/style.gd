@@ -9,6 +9,8 @@ const MUTED := Color("8d9bb8")
 const CYAN := Color("60dcff")
 const WARNING := Color("ffb27a")
 const NIGHT := Color("060914")
+static var _pointer := ""
+
 const TIERS := {"1": "I", "2": "II", "3": "III"}
 
 
@@ -130,6 +132,15 @@ static func backdrop() -> TextureRect:
 
 static func health_color(share: float) -> Color:
 	return Color("e5484d").lerp(Color("5fd68b"), share)
+
+
+## Shows one of the game's own mouse pointers: arrow, attack, target or gather.
+static func point(kind: String) -> void:
+	if kind == _pointer or DisplayServer.get_name() == "headless":
+		return
+	_pointer = kind
+	Input.set_custom_mouse_cursor(load("res://assets/ui/cursor_%s.png" % kind), Input.CURSOR_ARROW,
+			Vector2(3, 3) if kind == "arrow" else Vector2(22, 22))
 
 
 static func icon(name: String) -> Texture2D:

@@ -102,7 +102,7 @@ There is no player cap in the lobby or the code. The map generates a start posit
 ### Economy (call)
 
 - One resource: minerals.
-- The resource building is placed on a deposit and produces 5 minerals per second until the deposit's 3,000 run out. Workers don't carry minerals. Every side also gets 1 per second for free, even without a town hall and after deposits run out, so nobody gets stuck.
+- The resource building is placed on a deposit and produces 5 minerals per second until the deposit's 3,000 run out. Workers also mine: right-click a deposit and they dig for 3 seconds, carry 5 minerals to the nearest town hall and go back for more. The first workers and newly trained ones start by themselves, move to another deposit within 25 m when theirs runs out, and return to mining after building. Mining and the resource building can share a deposit and drain it together; an enemy's resource building keeps others off. Orcs have no workers, so they get 3 more per second for free. Every side also gets 1 per second for free, even without a town hall and after deposits run out, so nobody gets stuck.
 - Population cap of 60 army units per side. Workers are capped at 12 separately.
 
 ### Workers

@@ -57,6 +57,11 @@ func zoom(steps: float) -> void:
 	_place()
 
 
+## How far out the camera is, as a share of where it starts.
+func zoom_share() -> float:
+	return _distance / 34.0
+
+
 ## The point on the ground under a point on the screen.
 func ground_at(screen: Vector2) -> Vector2:
 	var from := camera.project_ray_origin(screen)

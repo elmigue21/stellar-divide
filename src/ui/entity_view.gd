@@ -21,10 +21,18 @@ var _turret: Node3D
 var _legs: Array[Node3D] = []
 var _stride := 0.0
 var _last_at := Vector2.INF
+static var _ring_paints: Dictionary[Color, Material] = {}
 static var _team_paints: Dictionary[String, StandardMaterial3D] = {}
 var _ring: MeshInstance3D
 var _flash: MeshInstance3D
 var _flash_left := 0.0
+var _selected := false
+var _hovered := false
+var _ring_color := Color.WHITE
+var _blink_left := 0.0
+## The crystal a worker carries.
+var _load: Node3D
+var _swing := 0.0
 
 
 static func color_of(side: int) -> Color:
@@ -86,7 +94,65 @@ static func material(color: Color, bright := false) -> StandardMaterial3D:
 
 
 func set_selected(selected: bool) -> void:
-	_ring.visible = selected
+	_selected = selected
+	_show_ring()
+
+
+## Own things get green rings, enemies red, everything else gold.
+func set_ring_color(color: Color) -> void:
+	_ring_color = color
+	_show_ring()
+
+
+func set_hovered(hovered: bool) -> void:
+	_hovered = hovered
+	_show_ring()
+
+
+## Flashes the ring a few times to show an order was aimed at this.
+func blink() -> void:
+	_blink_left = 0.75
+
+
+func _show_ring() -> void:
+	var on := _selected or _hovered
+	if _blink_left > 0.0:
+		on = fmod(_blink_left, 0.25) > 0.1
+	_ring.visible = on
+	if on:
+		var faint := _hovered and not _selected and _blink_left <= 0.0
+		_ring.material_override = _ring_paint(Color(_ring_color, 0.55) if faint else _ring_color)
+
+
+static func _ring_paint(color: Color) -> Material:
+	if not _ring_paints.has(color):
+		_ring_paints[color] = material(color, true)
+	return _ring_paints[color]
+
+
+## Shows what a worker is up to: a crystal on its back, and swinging while it digs or builds.
+func set_work(carrying: bool, working: bool, delta: float) -> void:
+	if carrying and _load == null:
+		_load = Node3D.new()
+		_body.add_child(_load)
+		var glow := material(Color(0.45, 0.9, 1.0))
+		glow.emission_enabled = true
+		glow.emission = Color(0.2, 0.7, 1.0)
+		for i in 3:
+			var shard := _part(_cylinder(0.0, 0.13, 0.5 - i * 0.08), glow, Vector3(-0.12 * i, 0, 0.16 * (i - 1)), false, _load)
+			shard.rotation.x = 0.35 * (i - 1)
+		_load.position = Vector3(-radius * 0.9, height * 0.75, 0)
+	if _load != null:
+		_load.visible = carrying
+	if working:
+		var before := _swing
+		_swing += delta * 7.0
+		_body.rotation.z = -0.28 * maxf(0.0, sin(_swing))
+		if int(_swing / TAU) != int(before / TAU):
+			flash()
+	elif _swing > 0.0:
+		_swing = 0.0
+		_body.rotation.z = 0.0
 
 
 func flash() -> void:
@@ -139,6 +205,9 @@ func set_facing(angle: float, delta: float) -> void:
 	var turning := _turret if _turret != null else _body
 	turning.rotation.y = lerp_angle(turning.rotation.y, -angle, minf(1.0, delta * 12.0))
 	_flash.position = Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, turning.rotation.y)
+	if _blink_left > 0.0:
+		_blink_left -= delta
+		_show_ring()
 	if _flash_left > 0.0:
 		_flash_left -= delta
 		if _flash_left <= 0.0:

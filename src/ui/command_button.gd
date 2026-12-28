@@ -4,6 +4,8 @@ extends Button
 
 ## The full wording, shown when the mouse is over it.
 var label := ""
+## The key that does the same, shown in the corner.
+var key := ""
 ## What it does, for the box above the card.
 var about := ""
 var _cost := 0
@@ -31,6 +33,9 @@ func _draw() -> void:
 	var shade := Style.MUTED if disabled else Style.GOLD_BRIGHT
 	if _cost > 0:
 		_write(face, str(_cost), size.y - 6.0, shade)
+	if key != "":
+		draw_string_outline(face, Vector2(9, 19), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 6, Style.NIGHT)
+		draw_string(face, Vector2(9, 19), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, shade)
 	if _tier != "":
 		_write(face, _tier, 19.0, Style.MUTED if disabled else Style.CYAN)
 

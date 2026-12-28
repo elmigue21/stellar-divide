@@ -94,10 +94,25 @@ func order_for_click(target_id: int, pos: Vector2) -> Dictionary:
 	if target_id >= 0:
 		if is_enemy(target_id):
 			return {type = &"attack", units = units, target = target_id, pos = state.entities[target_id].pos}
+		var deposit := _deposit_under(target_id)
+		if deposit >= 0 and units.any(is_worker):
+			return {type = &"gather", units = units.filter(is_worker), target = deposit}
 		if is_mine(target_id) and is_building(target_id) and not state.entities[target_id].finished \
 				and units.any(is_worker):
 			return {type = &"join", units = units, target = target_id}
 	return {type = &"move", units = units, pos = pos}
+
+
+## The deposit that was clicked, or that a clicked refinery of the player's stands on, or -1.
+func _deposit_under(id: int) -> int:
+	var e := state.entities[id]
+	if e.def_id == &"deposit":
+		return id
+	if is_mine(id) and e.finished and defs.building(e.def_id).get("role") == "resource":
+		for other: ClientState.Seen in state.entities.values():
+			if other.def_id == &"deposit" and other.pos.distance_to(e.pos) < 1.0:
+				return other.id
+	return -1
 
 
 ## Why the player can't afford or unlock something yet, or "". The host has the final say.

@@ -163,6 +163,33 @@ def relief(im, path, size, core=None):
     save(path, q[..., :3] / np.maximum(al, .004), al[..., 0])
 
 
+def cursors():
+    def cursor(name, draw, tint=None):
+        im, d = canvas(); co, c = canvas()
+        draw(d, c)
+        path = 'assets/ui/cursor_%s.png' % name
+        relief(im, path, 44, co)
+        if tint:
+            a = np.asarray(Image.open(path), float)
+            lum = a[..., :3].mean(2, keepdims=True) / 255
+            a[..., :3] = np.clip(np.array(tint) * lum * 1.7, 0, 255)
+            Image.fromarray(a.astype(np.uint8)).save(path)
+    arrow = lambda d, c: (d.polygon(poly((.04, .03), (.8, .5), (.49, .56), (.66, .9), (.5, .97), (.35, .64), (.12, .86)), fill=255), c.polygon(poly((.17, .2), (.52, .45), (.34, .48), (.2, .6)), fill=255))
+    cursor('arrow', arrow)
+    def aim(d, c):
+        d.ellipse((.18 * S, .18 * S, .82 * S, .82 * S), outline=255, width=40)
+        for a, b in [((.5, .02), (.5, .32)), ((.5, .68), (.5, .98)), ((.02, .5), (.32, .5)), ((.68, .5), (.98, .5))]:
+            line(d, [a, b], .075)
+        dot(d, .5, .5, .06)
+    cursor('attack', aim, (255, 84, 64))
+    cursor('target', aim, (110, 235, 140))
+    def pick(d, c):
+        line(d, [(.2, .92), (.66, .3)], .09)
+        d.polygon(curve((.3, .16), (.6, .12), (.86, .32), (.92, .66), (.76, .44), (.54, .28)), fill=255)
+        dot(c, .67, .29, .05)
+    cursor('gather', pick)
+
+
 def crests():
     # Humans: a winged shield around a star reactor.
     im, d = canvas(); co, c = canvas()
@@ -218,8 +245,10 @@ def crests():
     relief(im, 'assets/ui/crest_orc.png', 160, co)
 
 
-def icons():
+def icons(only=None):
     def icon(name, draw):
+        if only and name not in only:
+            return
         im, d = canvas(); co, c = canvas()
         draw(d, c)
         relief(im, 'assets/ui/icon_%s.png' % name, 72, co)
@@ -335,6 +364,18 @@ def icons():
         line(d, [(.24, .08), (.24, .94)], .05); d.polygon(curve((.26, .12), (.5, .2), (.86, .14), (.78, .34), (.86, .56), (.5, .54), (.26, .5)), fill=255)
         line(d, [(.4, .24), (.68, .46)], .05, 0); line(d, [(.68, .24), (.4, .46)], .05, 0)
     icon('surrender', surrender)
+
+    def build(d, c):
+        line(d, [(.24, .9), (.58, .42)], .1)
+        d.polygon(poly((.36, .26), (.52, .08), (.9, .42), (.76, .6)), fill=255)
+        d.polygon(poly((.3, .36), (.4, .24), (.5, .34), (.4, .46)), fill=255)
+        c.polygon(poly((.56, .2), (.62, .14), (.82, .33), (.76, .4)), fill=255)
+    icon('build', build)
+
+    def back(d, c):
+        d.polygon(poly((.06, .5), (.46, .14), (.46, .36), (.92, .36), (.92, .64), (.46, .64), (.46, .86)), fill=255)
+        line(c, [(.3, .5), (.8, .5)], .05)
+    icon('back', back)
 
 
 # --- The menu picture: a world split by a rift, over an old kingdom with new machines ---
@@ -495,4 +536,5 @@ def tuft():
     save('assets/map/tuft.png', np.asarray(rgb, float), np.asarray(mask, float) / 255)
 
 
-clouds(); tuft(); panels(); crests(); icons(); backdrop(); ground()
+if __name__ == '__main__':
+    clouds(); tuft(); panels(); cursors(); crests(); icons(); backdrop(); ground()

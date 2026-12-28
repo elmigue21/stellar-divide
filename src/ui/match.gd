@@ -11,7 +11,16 @@ var hud: Hud
 var _views: Dictionary[int, EntityView] = {}
 var _mode: StringName = &""
 var _mode_def: StringName = &""
-var _ghost: MeshInstance3D
+var _ghost: Placement
+var _ghost_problem := ""
+## What the mouse is over, looked up a few times a second.
+var _hovered := -1
+var _mouse := Vector2.ZERO
+var _hover_wait := 0.0
+## Left-click ripples and earnings floating up: {at, age, text}.
+var _ripples: Array[Dictionary] = []
+var _loaded: Dictionary[int, bool] = {}
+var _face := Style.font(700)
 var _vines: VineView
 var _map: MapData
 var _drag_from := Vector2.INF
@@ -66,9 +75,21 @@ func _process(delta: float) -> void:
 		view.set_progress(progress)
 		view.set_arrival(e, state.now)
 		view.walk(Vector2(view.position.x, view.position.z), delta)
+		if selection.is_unit(id):
+			view.set_work(e.carrying, e.working, delta)
+			_watch_load(id, e.carrying)
 	rig.hold_mouse = not hud.menu_open()
 	_move_ghost()
+	_look_under_mouse(delta)
+	for ripple in _ripples:
+		ripple.age += delta
+	_ripples = _ripples.filter(func(ripple: Dictionary) -> bool: return ripple.age < (0.3 if ripple.text == "" else 1.2))
 	hud.overlay.queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_mouse = event.position
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -88,12 +109,16 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 			if _mode != &"":
 				_end_mode()
 			else:
-				var order := selection.order_for_click(entity_at(event.position), rig.ground_at(event.position))
+				var order := selection.order_for_click(entity_at(event.position), _ground(event.position))
 				if not order.is_empty():
 					Session.send_order(order)
+					_show_order(order, entity_at(event.position))
 		MOUSE_BUTTON_LEFT when event.pressed:
+			_ripples.append({at = event.position, age = 0.0, text = ""})
 			if _mode != &"":
 				_use_spot(event.position, event.shift_pressed)
+			elif event.double_click or event.ctrl_pressed:
+				_pick_kind(entity_at(event.position))
 			else:
 				_drag_from = event.position
 		MOUSE_BUTTON_LEFT:
@@ -105,7 +130,14 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 func _on_key(event: InputEventKey) -> void:
 	match event.keycode:
 		KEY_ESCAPE:
-			_end_mode()
+			if _mode != &"":
+				_end_mode()
+			else:
+				hud.close_build()
+		KEY_F1:
+			hud.next_idle()
+		KEY_B:
+			hud.open_build()
 		KEY_F10:
 			hud.toggle_menu()
 		KEY_A when not selection.my_units().is_empty():
@@ -140,11 +172,7 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 	_mode = mode
 	_mode_def = def_id
 	if mode == &"build":
-		_ghost = MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(defs.building(def_id).size, 0.5, defs.building(def_id).size)
-		_ghost.mesh = box
-		_ghost.material_override = EntityView.material(Color(Style.CYAN, 0.4), true)
+		_ghost = Placement.new(def_id, defs, Session.my_side())
 		add_child(_ghost)
 	_vines.show_reach(mode in [&"build", &"sprout"])
 	var what := {&"build": "Choose where to build.", &"flag": "Choose where to plant the flag.",
@@ -162,31 +190,104 @@ func _end_mode() -> void:
 
 
 func _use_spot(screen: Vector2, again: bool) -> void:
-	var pos := rig.ground_at(screen)
+	var pos := _ground(screen)
+	var order := {}
 	match _mode:
 		&"build":
-			Session.send_order({type = &"build", units = selection.my_units(), def = _mode_def, pos = _snap(pos)})
+			order = {type = &"build", units = selection.my_units(), def = _mode_def, pos = _snap(pos)}
 		&"flag":
-			Session.send_order({type = &"flag", pos = pos})
+			order = {type = &"flag", pos = pos}
 		&"sprout":
-			Session.send_order({type = &"sprout", pos = pos})
+			order = {type = &"sprout", pos = pos}
 		&"paratroop":
-			Session.send_order({type = &"paratroop", units = selection.can_drop(), pos = pos})
+			order = {type = &"paratroop", units = selection.can_drop(), pos = pos}
 		&"attack_move":
 			var target := entity_at(screen)
 			if target >= 0 and selection.is_enemy(target):
-				Session.send_order({type = &"attack", units = selection.my_units(), target = target,
-						pos = state.entities[target].pos})
+				order = {type = &"attack", units = selection.my_units(), target = target,
+						pos = state.entities[target].pos}
 			else:
-				Session.send_order({type = &"attack_move", units = selection.my_units(), pos = pos})
+				order = {type = &"attack_move", units = selection.my_units(), pos = pos}
+	Session.send_order(order)
+	_show_order(order)
 	if not again:
 		_end_mode()
 
 
 func _move_ghost() -> void:
 	if _ghost != null:
-		var pos := _snap(rig.ground_at(get_viewport().get_mouse_position()))
-		_ghost.position = Vector3(pos.x, 0.25, pos.y)
+		var pos := _snap(_ground(_mouse))
+		_ghost.position = Vector3(pos.x, 0, pos.y)
+		var me: Dictionary = Session.info.sides[Session.my_side()]
+		_ghost_problem = Placement.problem(state, defs, _map, StringName(me.race), Session.my_side(), _mode_def, pos)
+		_ghost.show_allowed(_ghost_problem == "")
+
+
+# --- Showing what a click did ---
+
+## Marks where an order went: green to move, red to attack, gold for work.
+func _show_order(order: Dictionary, target := -1) -> void:
+	var color := ClickMarker.WORK
+	match order.type:
+		&"move":
+			color = ClickMarker.MOVE
+		&"attack", &"attack_move":
+			color = ClickMarker.ATTACK
+	var pos: Vector2 = order.get("pos", Vector2.INF)
+	var size := 3.4 * rig.zoom_share()
+	target = order.get("target", target if order.type == &"rally" else -1)
+	if _views.has(target):
+		pos = Vector2(_views[target].position.x, _views[target].position.z)
+		size = maxf(size, _views[target].radius * 3.4)
+		_views[target].blink()
+	if pos != Vector2.INF:
+		add_child(ClickMarker.make(pos, color, size))
+
+
+## Everything of one kind on the screen, as a double-click asks for.
+func _pick_kind(id: int) -> void:
+	if id < 0 or not selection.is_mine(id):
+		return
+	var kind := state.entities[id].def_id
+	var screen := get_viewport().get_visible_rect()
+	selection.pick(_views.keys().filter(func(other: int) -> bool:
+		return selection.is_mine(other) and state.entities[other].def_id == kind and screen.has_point(_on_screen(other))))
+
+
+func _look_under_mouse(delta: float) -> void:
+	_hover_wait -= delta
+	if _hover_wait > 0.0:
+		return
+	_hover_wait = 0.08
+	var over_ui := get_viewport().gui_get_hovered_control() != null
+	var now := -1 if over_ui or _ghost != null else entity_at(_mouse)
+	if now != _hovered:
+		if _views.has(_hovered):
+			_views[_hovered].set_hovered(false)
+		_hovered = now
+		if _views.has(_hovered):
+			_views[_hovered].set_hovered(true)
+	var kind := "arrow"
+	if over_ui:
+		pass
+	elif _mode == &"attack_move":
+		kind = "attack"
+	elif _mode != &"":
+		kind = "target"
+	elif now >= 0 and not selection.my_units().is_empty():
+		match selection.order_for_click(now, Vector2.ZERO).get("type"):
+			&"attack":
+				kind = "attack"
+			&"gather":
+				kind = "gather"
+	Style.point(kind)
+
+
+## Floats the amount up when one of the player's workers hands in its load.
+func _watch_load(id: int, carrying: bool) -> void:
+	if _loaded.get(id, false) and not carrying and selection.is_mine(id):
+		_ripples.append({at = _views[id].position + Vector3.UP * 1.6, age = 0.0, text = "+%d" % Mining.LOAD})
+	_loaded[id] = carrying
 
 
 func _snap(pos: Vector2) -> Vector2:
@@ -201,6 +302,11 @@ func _snap(pos: Vector2) -> Vector2:
 # --- Things on the map ---
 
 ## What is drawn under a point on the screen, or -1.
+## The spot on the map under a point on the screen, or the nearest one when that is past the edge.
+func _ground(screen: Vector2) -> Vector2:
+	return rig.ground_at(screen).clamp(Vector2.ONE * 0.5, Vector2.ONE * (_map.size - 0.5))
+
+
 func entity_at(screen: Vector2) -> int:
 	var best := -1
 	var best_score := 1.0
@@ -232,6 +338,7 @@ func _show(id: int) -> void:
 	if not e.finished:
 		view.add_site(e.pos, state.map_size)
 	_views[id] = view
+	view.set_ring_color(ClickMarker.MOVE if selection.is_mine(id) else ClickMarker.ATTACK if selection.is_enemy(id) else ClickMarker.WORK)
 	view.set_selected(selection.ids.has(id))
 
 
@@ -239,6 +346,7 @@ func _hide(id: int, _died: bool) -> void:
 	if _views.has(id):
 		_views[id].queue_free()
 		_views.erase(id)
+		_loaded.erase(id)
 
 
 func _mark_selected() -> void:
@@ -264,8 +372,21 @@ func _draw_overlay() -> void:
 		var rally: Vector2 = state.own.get("buildings", {}).get(id, {}).get("rally", Vector2.INF)
 		if rally != Vector2.INF:
 			canvas.draw_line(_on_screen(id), rig.camera.unproject_position(Vector3(rally.x, 0, rally.y)), Color(Style.CYAN, 0.8), 2.0, true)
+	for ripple in _ripples:
+		if ripple.text == "":
+			var share: float = ripple.age / 0.3
+			canvas.draw_arc(ripple.at, lerpf(3.0, 15.0, share), 0, TAU, 28, Color(Style.CYAN, 1.0 - share), 2.0, true)
+		else:
+			var spot := rig.camera.unproject_position(ripple.at) - Vector2(30, 34.0 * ripple.age)
+			var fade := 1.0 - smoothstep(0.7, 1.2, ripple.age)
+			canvas.draw_string_outline(_face, spot, ripple.text, HORIZONTAL_ALIGNMENT_CENTER, 60, 17, 6, Color(Style.NIGHT, fade))
+			canvas.draw_string(_face, spot, ripple.text, HORIZONTAL_ALIGNMENT_CENTER, 60, 17, Color(Style.CYAN, fade))
+	if _ghost != null and _ghost_problem != "":
+		var mouse := _mouse + Vector2(24, 8)
+		canvas.draw_string_outline(_face, mouse, _ghost_problem, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 7, Style.NIGHT)
+		canvas.draw_string(_face, mouse, _ghost_problem, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.WARNING)
 	if _drag_from != Vector2.INF:
-		var to := canvas.get_viewport().get_mouse_position()
+		var to := _mouse
 		if _drag_from.distance_to(to) >= DRAG_START:
 			canvas.draw_rect(Rect2(_drag_from, to - _drag_from).abs(), Color(Style.CYAN, 0.12))
 			canvas.draw_rect(Rect2(_drag_from, to - _drag_from).abs(), Style.CYAN, false, 1.5)
@@ -295,6 +416,7 @@ func _make_world() -> void:
 
 
 func _leave(message: String) -> void:
+	Style.point("arrow")
 	Session.leave()
 	preload("res://src/ui/menu.gd").notice = message
 	get_tree().change_scene_to_file.call_deferred("res://src/ui/menu.tscn")
