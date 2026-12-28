@@ -42,6 +42,7 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 | `"$GODOT" --headless --path . -s tests/net_check.gd` | Real matches between separate processes; needs port 7777 free |
 | `"$GODOT" --path . res://tests/ui_check.tscn -- <folder> [race]` | A whole match through the real window, with screenshots; `elf`, `dwarf` or `orc` tries that race |
 | `sh tests/matches.sh` | Computers play every pairing of races until one wins |
+| `python tools/ui_art.py` | Repaints the interface art and ground textures (needs numpy and Pillow) |
 | `"$GODOT" --headless --path . -s tests/bench.gd` | Speed with 480 units |
 
 ## Layout

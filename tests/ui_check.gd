@@ -300,7 +300,7 @@ func _select_workers(game: Node) -> void:
 
 func _press(text: String) -> void:
 	for button: Button in get_tree().root.find_children("*", "Button", true, false):
-		if button.text == text and button.is_visible_in_tree():
+		if (button.text == text or button is CommandButton and button.label == text) and button.is_visible_in_tree():
 			check(not button.disabled, "'%s' is available" % text)
 			check(get_viewport().get_visible_rect().encloses(button.get_global_rect()), "'%s' is on screen" % text)
 			await _click(button.get_global_rect().get_center())

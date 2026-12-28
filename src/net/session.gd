@@ -26,6 +26,7 @@ var _sides: Dictionary[int, int] = {}
 
 
 func _ready() -> void:
+	get_tree().root.theme = Style.theme()
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(func() -> void: _fail("Could not reach that address."))
 	multiplayer.server_disconnected.connect(_on_host_gone)

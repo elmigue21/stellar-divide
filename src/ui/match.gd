@@ -13,6 +13,7 @@ var _mode: StringName = &""
 var _mode_def: StringName = &""
 var _ghost: MeshInstance3D
 var _vines: VineView
+var _map: MapData
 var _drag_from := Vector2.INF
 
 
@@ -20,11 +21,11 @@ func _ready() -> void:
 	state = Session.state
 	defs = Defs.load_all()
 	selection = Selection.new(state, defs, Session.info.sides, Session.my_side())
-	var map := MapGen.generate(Session.info.map_seed, Session.info.sides.size())
-	_make_world(map)
-	rig.map_size = map.size
+	_map = MapGen.generate(Session.info.map_seed, Session.info.sides.size())
+	_make_world()
+	rig.map_size = _map.size
 	add_child(rig)
-	rig.look_at_spot(map.starts[Session.my_side()])
+	rig.look_at_spot(_map.starts[Session.my_side()])
 	var fog := FogView.new(state)
 	rig.camera.add_child(fog)
 	fog.position.z = -1.0
@@ -34,6 +35,7 @@ func _ready() -> void:
 	hud.minimap.state = state
 	hud.minimap.rig = rig
 	hud.minimap.fog = fog.texture
+	hud.minimap.ground = Terrain.chart(_map)
 	add_child(hud)
 	hud.wants_spot.connect(_begin)
 	hud.order.connect(Session.send_order)
@@ -139,7 +141,7 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(defs.building(def_id).size, 0.5, defs.building(def_id).size)
 		_ghost.mesh = box
-		_ghost.material_override = EntityView.material(Color(1, 1, 1, 0.45), true)
+		_ghost.material_override = EntityView.material(Color(Style.CYAN, 0.4), true)
 		add_child(_ghost)
 	_vines.show_reach(mode in [&"build", &"sprout"])
 	var what := {&"build": "Choose where to build.", &"flag": "Choose where to plant the flag.",
@@ -251,52 +253,42 @@ func _draw_overlay() -> void:
 		var at := rig.camera.unproject_position(view.position + Vector3.UP * (view.height + 0.5))
 		var width := 24.0 + 12.0 * view.radius
 		var bar := Rect2(at - Vector2(width / 2, 2), Vector2(width, 4))
-		canvas.draw_rect(bar, Color(0, 0, 0, 0.7))
-		canvas.draw_rect(Rect2(bar.position, Vector2(width * e.hp, 4)), Color.GREEN.lerp(Color.RED, 1.0 - e.hp))
+		canvas.draw_rect(bar.grow(1.5), Color(Style.NIGHT, 0.85))
+		canvas.draw_rect(Rect2(bar.position, Vector2(width * e.hp, 4)), Color("e5484d").lerp(Color("5fd68b"), e.hp))
 		if e.shield > 0.0:
-			canvas.draw_rect(Rect2(bar.position - Vector2(0, 3), Vector2(width * e.shield, 2)), Color.SKY_BLUE)
+			canvas.draw_rect(Rect2(bar.position - Vector2(0, 3), Vector2(width * e.shield, 2)), Style.CYAN)
 	for id: int in selection.my_buildings():
 		var rally: Vector2 = state.own.get("buildings", {}).get(id, {}).get("rally", Vector2.INF)
 		if rally != Vector2.INF:
-			canvas.draw_line(_on_screen(id), rig.camera.unproject_position(Vector3(rally.x, 0, rally.y)), Color.WHITE)
+			canvas.draw_line(_on_screen(id), rig.camera.unproject_position(Vector3(rally.x, 0, rally.y)), Color(Style.CYAN, 0.8), 2.0, true)
 	if _drag_from != Vector2.INF:
 		var to := canvas.get_viewport().get_mouse_position()
 		if _drag_from.distance_to(to) >= DRAG_START:
-			canvas.draw_rect(Rect2(_drag_from, to - _drag_from).abs(), Color.WHITE, false)
+			canvas.draw_rect(Rect2(_drag_from, to - _drag_from).abs(), Color(Style.CYAN, 0.12))
+			canvas.draw_rect(Rect2(_drag_from, to - _drag_from).abs(), Style.CYAN, false, 1.5)
 
 
-func _make_world(map: MapData) -> void:
+func _make_world() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -40, 0)
+	sun.rotation_degrees = Vector3(-48, -40, 0)
+	sun.light_color = Color("ffe6bf")
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
 	add_child(sun)
 	var sky := WorldEnvironment.new()
-	sky.environment = Environment.new()
-	sky.environment.background_mode = Environment.BG_COLOR
-	sky.environment.background_color = Color.BLACK
-	sky.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	sky.environment.ambient_light_color = Color.WHITE
-	sky.environment.ambient_light_energy = 0.4
+	var air := Environment.new()
+	air.background_mode = Environment.BG_COLOR
+	air.background_color = Color.BLACK
+	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	air.ambient_light_color = Color("93a9e6")
+	air.ambient_light_energy = 0.55
+	air.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	air.glow_enabled = true
+	air.glow_intensity = 0.5
+	sky.environment = air
 	add_child(sky)
-	var ground := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * map.size
-	ground.mesh = plane
-	ground.material_override = EntityView.material(Color(0.32, 0.36, 0.28))
-	ground.position = Vector3(map.size / 2.0, 0, map.size / 2.0)
-	add_child(ground)
-	var rocks := MultiMeshInstance3D.new()
-	rocks.multimesh = MultiMesh.new()
-	rocks.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	rocks.multimesh.mesh = BoxMesh.new()
-	rocks.multimesh.instance_count = map.blocked.size()
-	for i in map.blocked.size():
-		var cell := map.blocked[i]
-		var tall := 1.0 + 0.6 * fposmod(sin(cell.x * 12.9 + cell.y * 78.2) * 43758.5, 1.0)
-		rocks.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, tall, 1)),
-				Vector3(cell.x + 0.5, tall / 2, cell.y + 0.5)))
-	rocks.material_override = EntityView.material(Color(0.42, 0.38, 0.34))
-	add_child(rocks)
+	add_child(Terrain.new(_map))
+	add_child(Terrain.meadow(_map))
 
 
 func _leave(message: String) -> void:
