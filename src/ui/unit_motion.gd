@@ -14,9 +14,10 @@ const FALL := 1.0
 const SINK := 1.4
 
 ## Poses are [arm raise, arm sweep, twist, lean, push, crouch, other arm]; push and crouch are
-## shares of the leg. Each attack is a wind-up pose and a strike pose.
+## shares of the leg. Each attack is a wind-up pose and a strike pose. An eighth number rolls the
+## wrist of an arm with a blade, so that a sideways blow leads with the edge.
 const CHOP := [[2.5, -0.25, -0.55, 0.22, -0.16, 0.1, -0.5], [0.25, 0.3, 0.5, -0.42, 0.42, 0.24, 0.45]]
-const SLASH := [[1.35, -1.25, -0.75, 0.08, -0.1, 0.12, 0.5], [1.15, 1.0, 0.75, -0.24, 0.36, 0.18, -0.55]]
+const SLASH := [[1.35, -1.25, -0.75, 0.08, -0.1, 0.12, 0.5, 0.8], [1.15, 1.0, 0.75, -0.24, 0.36, 0.18, -0.55, 0.9]]
 const THRUST := [[-0.75, -0.1, -0.6, 0.1, -0.2, 0.16, 0.6], [1.35, 0.15, 0.65, -0.32, 0.48, 0.16, -0.4]]
 const BITE := [[0.35, 0.0, 0.0, 0.34, -0.34, 0.16, 0.35], [-0.3, 0.0, 0.0, -0.5, 0.62, 0.05, -0.3]]
 const MOVES := {"chop": CHOP, "slash": SLASH, "thrust": THRUST, "bite": BITE}
@@ -80,6 +81,8 @@ var _hold := 0.0
 var _gap := 0.0
 var _sweeps := false
 var _throws := false
+## A blade in each hand.
+var _pair := false
 var _main_arm := 1
 var _strikes := 0
 var _since_strike := 100.0
@@ -96,6 +99,7 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 	_age = _seed
 	weight = WEIGHT.get(def.get("class", ""), 0.3)
 	_moves = weapon.get("moves", _moves)
+	_pair = weapon.get("pair", false)
 	# Some reach far with a blade or a fist, and some shoot from close by.
 	melee = weapon.has("moves") or not weapon.has("pose") and def.get("range", 1.0) <= MELEE_REACH
 	if not melee:
@@ -297,7 +301,8 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 			var mine := i == _main_arm or _arms[_main_arm] == null
 			var raise: float = (pose[0] if mine else pose[6]) + late * sign + breath * 0.035 * idle - _lean.y * 0.03
 			var sweep: float = pose[1] * sign if mine else 0.0
-			_place(_arms[i], upper, Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, raise))
+			var roll: float = pose[7] * sign if mine and (i == 1 or _pair) else 0.0
+			_place(_arms[i], upper, Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, raise) * Basis(Vector3.DOWN, roll))
 	if _turret != null:
 		var kick := Vector3((pose[4] * 0.6 if not melee else 0.0) * _leg, 0, 0)
 		var pitch: float = pose[3] * 1.2 if melee else pose[0] * 0.35
@@ -386,7 +391,7 @@ func _add_shooting(pose: Array[float], spans: Vector3) -> void:
 
 ## Eases into the wind-up, snaps through the blow, holds it a moment and swings back past rest.
 static func _blend(attack: Array, at: float, spans: Vector3, hold := 0.0) -> Array[float]:
-	var pose: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var pose: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var ready := 0.0
 	var struck := 0.0
 	if at < spans.x:
@@ -401,7 +406,7 @@ static func _blend(attack: Array, at: float, spans: Vector3, hold := 0.0) -> Arr
 	elif at < spans.x + spans.y + hold + spans.z:
 		var u := (at - spans.x - spans.y - hold) / spans.z
 		struck = 1.0 + 0.06 * u / 0.2 if u < 0.2 else 1.06 * _settle((u - 0.2) / 0.8)
-	for i in pose.size():
+	for i in attack[0].size():
 		pose[i] = attack[0][i] * ready + attack[1][i] * struck
 	return pose
 

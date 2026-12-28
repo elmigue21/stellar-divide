@@ -136,3 +136,16 @@ func test_busy_while_changing(t: T) -> void:
 	World.run(sim, 2.5)
 	t.eq(target.hp, 60.0, "doesn't shoot while detaching")
 	t.ok(sim.issue(0, {type = &"detach", units = [tower.id]}) != "", "one change at a time")
+
+
+func test_the_paladin_and_the_golem_fight_up_close(t: T) -> void:
+	for id: StringName in [&"human_paladin", &"dwarf_iron_golem"]:
+		var sim := World.make(2, [], [Defs.load_all().unit(id).race, &"human"])
+		var giant := sim.spawn(id, 0, Vector2(40, 40))
+		var enemy := sim.spawn(&"human_bastion_turret", 1, Vector2(48, 40))
+		sim.issue(0, {type = &"attack", units = [giant.id], target = enemy.id})
+		World.run(sim, 1.0)
+		t.eq(enemy.hp, enemy.max_hp, "%s can't reach from afar" % id)
+		World.run(sim, 5.0)
+		t.ok(giant.gap_to(enemy) <= 1.2, "%s walks up, %.1f m away" % [id, giant.gap_to(enemy)])
+		t.ok(enemy.hp < enemy.max_hp, "%s then hits it" % id)

@@ -203,7 +203,7 @@ Race adjustment: humans none; elves 10% faster, 10% less health; dwarves 15% mor
 | Heavy 2 | Demolisher: ranged, siege | Ironbark: melee, tough | Siegebreaker: ranged, siege | Bombardier: ranged, siege |
 | Heavy 3 | Incinerator: ranged, splash | Carnivora: melee, frenzy | Runewarden: melee, shield | Dreadnought: ranged, slow |
 | Mech 1 | Atlas: ranged, splash | Treant Colossus: melee, splash | Behemoth: ranged, siege | Stomper: melee, splash |
-| Mech 2 | Paladin: ranged, shield | Spore Titan: ranged, splash | Iron Golem: ranged, can anchor | Dreadmaw: ranged, splash |
+| Mech 2 | Paladin: melee, shield | Spore Titan: ranged, splash | Iron Golem: melee, can anchor | Dreadmaw: ranged, splash |
 
 Dwarves and orcs both have a Bombardier. They keep the shared display name but have separate internal identifiers.
 

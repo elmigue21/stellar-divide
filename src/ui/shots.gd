@@ -89,6 +89,8 @@ func busy() -> bool:
 
 ## Fires a weapon from whoever holds it at a point.
 func fire(view: EntityView, weapon: Dictionary, to: Vector3) -> void:
+	if weapon.has("hit"):
+		_strike(view, weapon, to)
 	if not weapon.has("shot"):
 		return
 	var rounds: int = weapon.get("rounds", 1)
@@ -237,34 +239,26 @@ func _round(view: EntityView, weapon: Dictionary, target: Vector3, i: int) -> vo
 			_sparks(to, Vector3.UP, color, 9)
 			_shine(from, color, 2.5)
 			_shine(to, color, 2.5)
-		"wave":
-			from.y = lerpf(from.y, to.y, 0.6)
-			way = to - from
-			_bit(CRESCENT, from, way / time, color, time * 1.15, size * 0.7, size * 1.25, {bright = 1.5})
-			for n in _some(6):
-				_bit(GLOW, from + way * n / 6.0 + _scatter() * 0.4, Vector3.UP * 0.6, color, 0.4, 0.14, 0.04, {after = time * n / 6.0})
-			_sparks(to, -ahead, color, 8, time)
-			_bit(STAR, to, ahead, color, 0.14, 0.7, 1.0, {after = time, bright = 1.3})
-			_later(time, _shine.bind(to, color, 2.0))
-		"quake":
-			# The blow runs through the ground and breaks out under the target.
-			from = Vector3(from.x, ground + 0.08, from.z)
-			way = Vector3(to.x, ground + 0.08, to.z) - from
-			_bit(RING, from, Vector3.ZERO, color, 0.35, 0.3, 1.5 * size, {bright = 1.4})
-			var cracks := _some(maxi(3, int(way.length() * 1.6)))
-			for n in cracks:
-				var along := (n + 1.0) / cracks
-				var spot := from + way * along
-				_bit(RING, spot, Vector3.ZERO, color, 0.3, 0.2, 0.7 * size, {after = time * along, bright = 1.3})
-				_bit(SMOKE, spot, Vector3.UP * 2.0 + _scatter(), DUST, 0.7, 0.15, 0.5 * size, {after = time * along, drag = 3.0})
-				_bit(STREAK, spot, Vector3.UP * 5.0 + _scatter() * 2.0, color, 0.4, 0.05, 0.04, {after = time * along, long = 0.2, fall = 14.0})
-			_blast(to, ground, color, size, "rock", time)
 		"flak":
 			_bit(STAR, from + ahead * 0.1, ahead, color, 0.07, 0.4, 0.5, {bright = 1.5})
 			_bit(STREAK, from, way / time, color, time, 0.09, 0.09, {long = 0.7})
 			_bit(STAR, to, ahead, color, 0.12, 0.4, 0.8, {after = time, bright = 1.4})
 			_puff(to, SOOT, 0.7, 3, time)
 			_sparks(to, Vector3.UP, color, 5, time)
+
+
+## The blow of a giant, seen where it lands.
+func _strike(view: EntityView, weapon: Dictionary, to: Vector3) -> void:
+	var color := Color(weapon.color)
+	var size: float = weapon.size
+	var ahead := Vector3(to.x - view.position.x, 0, to.z - view.position.z).normalized()
+	if weapon.hit == "smash":
+		_blast(to - ahead * 0.3, view.position.y, color, size, "rock", 0.0)
+	else:
+		_bit(CRESCENT, to - ahead * 0.7, ahead * 1.5, color, 0.16, size * 0.7, size, {bright = 1.4})
+		_bit(STAR, to, ahead, color, 0.14, 0.5 * size, 0.8 * size, {bright = 1.4})
+	_sparks(to, -ahead + Vector3.UP * 0.5, color, 9)
+	_shine(to, color, 2.0)
 
 
 ## Something going off, in the way its kind does.
