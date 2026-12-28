@@ -2,7 +2,7 @@
 thrusters and cyan lights."""
 import torch
 
-from .sculpt import (T, along, block, bump, cylinder, hexa, length, metal, over, panels, scatter, sculpture, shine, smax, step,
+from .sculpt import (T, along, block, bump, cylinder, ellipsoid, hexa, length, metal, mix, over, panels, sculpture, shine, smax, smin, step, tubes,
                      turned, weathered)
 
 WHITE, GOLD, STEEL, FRAME, CYAN, TEAM = (hexa(c) for c in ("d6d3c9", "e0a02c", "7b838c", "2b3038", "4fe6ff", "f4f4f4"))
@@ -111,153 +111,192 @@ class Suit:
         self.m.part(node, "Main", shape, paint, tris, lambda p: 0.002 * torch.sin(parts(p)[0] * 420))
 
 
+PLATE, UNDER, GUN, BLUE = (hexa(c) for c in ("bcbfc2", "1d2026", "4c535d", "3aa0ff"))
+
+
+class Power:
+    """Powered armour for people: large rounded plates over a dark ribbed suit, few seams, blue lights."""
+
+    def __init__(self, m):
+        self.m = m
+
+    def plate(self, node, place, half, cut=0.03, taper=(0, 0), shear=0.0, colour=PLATE, tris=70, bevel=0.005, inset=None, light=None,
+              groove=0.013, density=1.0, carve=None):
+        """One slab of armour with a fine groove round each face. inset is a darker sunken area, light a lamp in it.
+        Gives its shape back, for inlays."""
+        def shape(p):
+            d = block(place(p), half, cut, taper, shear, bevel)
+            return d if carve is None else smax(d, -carve(p), 0.004)
+
+        def rim(q):
+            x = (q[:, 0] - shear * q[:, 1]).abs() + taper[0] * q[:, 1] - half[0]
+            top = torch.stack([x, q[:, 1].abs() - half[1], q[:, 2].abs() + taper[1] * q[:, 1] - half[2]], 1).topk(2, 1).values
+            return bump(top[:, 0] - top[:, 1] - groove, 0.0016) if groove else torch.zeros(len(q))
+
+        def relief(p):
+            q = place(p)
+            return -0.0022 * rim(q) - (0.004 * inset(q) if inset else 0) - (0.002 * light(q) if light else 0)
+
+        def paint(c):
+            q = place(c.p)
+            weathered(c, colour, 0.55)
+            c.albedo = c.albedo * (1 - 0.45 * rim(q))[:, None]
+            if inset:
+                over(c, inset(q), weathered, GUN * 0.75, 0.5)
+            if light:
+                over(c, light(q), shine, BLUE)
+        self.m.part(node, "Main", shape, paint, tris, relief, 90, density)
+        return shape
+
+    def inlay(self, node, shape, region, tris=40, thick=0.005):
+        """Team colour laid over part of a plate; region is negative where it goes."""
+        self.m.part(node, "Team", lambda p: smax(shape(p) - thick, region(p), 0.003), lambda c: weathered(c, TEAM, 0.5), tris, density=0.9)
+
+    def suit(self, node, paths, tris, k=0.03, rib=0.026):
+        """The dark flexible suit between the plates."""
+        f = tubes(paths, k)
+        self.m.part(node, "Main", f, lambda c: (metal(c, UNDER, 0.3, 0.4), setattr(c, "albedo", c.albedo * (1 - 0.22 * slats(c.p[:, 1], rib))[:, None])), tris,
+                    lambda p: -0.0015 * slats(p[:, 1], rib))
+
+    def helmet(self, node="Body", y=0.0, size=0.90):
+        """A faceted steel helmet: swept crown, brow ledge over a lit visor, cut cheeks and a grilled chin."""
+        near = lambda p: (p - T(0.006, 1.268 + y, 0)) / size + T(0, 1.300, 0)
+
+        def dome(q):
+            crown = smax(ellipsoid(q, (-0.006, 1.405, 0), (0.120, 0.118, 0.096)), block(q - T(-0.006, 1.415, 0), (0.108, 0.100, 0.084), 0.052, (0.10, 0.12), bevel=0.006), 0.006)
+            brow = block(turned(q, (0.060, 1.446, 0), rz=-12), (0.058, 0.017, 0.074), 0.024, bevel=0.004)
+            cheek = block(turned(q, (0.030, 1.362, 0), rz=0), (0.076, 0.052, 0.078), 0.034, (-0.12, -0.35), bevel=0.004)
+            chin = block(turned(q, (0.078, 1.345, 0), rz=12), (0.040, 0.044, 0.040), 0.018, (0, -0.35), bevel=0.004)
+            return smin(torch.minimum(torch.minimum(smax(crown, 1.335 - q[:, 1], 0.006), brow), cheek), chin, 0.004)
+        slot = lambda q: block(turned(q, (0.108, 1.412, 0)), (0.052, 0.0185, 0.098), 0.010, (0, 0.5), bevel=0.003)
+        grill = lambda q: slats(q[:, 1], 0.015) * step(0.030, 0.026, q[:, 2].abs()) * step(0.028, 0.024, (q[:, 1] - 1.346).abs()) * (q[:, 0] > 0.085)
+
+        def painted(c):
+            q = near(c.p)
+            weathered(c, PLATE, 0.5)
+            over(c, step(1.392, 1.388, q[:, 1]) * step(0.046, 0.043, q[:, 2].abs()) * (q[:, 0] > 0.05), weathered, GUN, 0.5)
+            over(c, grill(q), metal, UNDER, 0.2, 0.2)
+            over(c, step(0.007, 0.003, slot(q)), metal, UNDER, 0.2, 0.2)
+        self.m.part(node, "Main", lambda p: smax(dome(near(p)), -slot(near(p)), 0.003) * size, painted, 330, lambda p: -0.003 * grill(near(p)), 140, 1.6)
+        self.m.part(node, "Main", lambda p: ellipsoid(near(p), (-0.004, 1.412, 0), (0.096, 0.050, 0.083)) * size,
+                    lambda c: (shine(c, BLUE), over(c, step(1.418, 1.424, near(c.p)[:, 1]) * 0.75, shine, hexa("bfe6ff"))), 80, density=1.4)
+        ridge = lambda q: torch.maximum(q[:, 2].abs() - 0.030 - 0.10 * (0.05 - q[:, 0]).clamp(min=0), torch.maximum(1.466 - q[:, 1], q[:, 0] - 0.085))
+        self.inlay(node, lambda p: dome(near(p)) * size, lambda p: ridge(near(p)) * size, 90)
+        for s in (1, -1):
+            self.plate(node, lambda p, s=s: turned(near(p), (-0.022, 1.398, s * 0.088), rx=s * 4) * size, (0.036, 0.030, 0.012), 0.014, colour=GUN, tris=44, groove=0.006)
+
+    def torso(self):
+        self.suit("Body", [[(-0.01, 0.80, 0, 0.120), (-0.01, 0.92, 0, 0.112), (-0.015, 1.06, 0, 0.130), (-0.02, 1.16, 0, 0.115)],
+                           [(-0.02, 1.15, 0.12, 0.095), (-0.02, 1.15, -0.12, 0.095)], [(-0.01, 1.18, 0, 0.075), (0.0, 1.30, 0, 0.062)],
+                           [(0.0, 0.80, 0.085, 0.095), (0.0, 0.80, -0.085, 0.095)]], 240)
+        for s in (1, -1):
+            # Breastplate halves meeting at a dark sternum, trapezius plates, flank plates
+            place = at(0.072, 1.108, s * 0.108, ry=-s * 20, rz=-10)
+            half = self.plate("Body", place, (0.082, 0.112, 0.112), 0.052, (-0.10, -0.24), tris=130,
+                              light=lambda q, s=s: step(0.0, -0.002, (q[:, 1] + 0.028).abs() - 0.015 + 0.4 * (q[:, 2] - s * 0.016).abs()) * (q[:, 0] > 0.04))
+            self.inlay("Body", half, at_region(place, (0.06, 0.055, s * 0.004), (0.06, 0.016, 0.052)), 44)
+            self.plate("Body", at(-0.020, 1.232, s * 0.108, rx=s * 24), (0.100, 0.026, 0.074), 0.024, tris=56)
+            self.plate("Body", at(0.040, 0.965, s * 0.100, ry=-s * 32, rz=6), (0.058, 0.044, 0.050), 0.024, (0, -0.25), tris=60, colour=GUN)
+        self.plate("Body", at(0.140, 1.100, 0, rz=-8), (0.022, 0.100, 0.030), 0.014, colour=GUN, tris=50, groove=0.007)
+        for y, wide in ((0.975, 0.050), (0.918, 0.046)):
+            self.plate("Body", at(0.104, y, 0), (0.024, 0.025, wide), 0.016, colour=GUN, tris=40, groove=0.008)
+        # Back plate and a slim power pack
+        self.plate("Body", at(-0.120, 1.100, 0, rz=4), (0.055, 0.130, 0.160), 0.045, (0, -0.25), tris=80)
+        pack = at(-0.185, 1.110, 0)
+        case = self.plate("Body", pack, (0.050, 0.100, 0.088), 0.030, colour=GUN, tris=60,
+                          light=lambda q: step(0.006, 0.004, (q[:, 2].abs() - 0.056).abs()) * step(0.060, 0.055, q[:, 1].abs()) * (q[:, 0] < -0.02))
+        self.inlay("Body", case, at_region(pack, (-0.02, 0.06, 0), (0.06, 0.06, 0.034)), 44)
+        # Belt, buckle, pouches, and plates over the hips
+        belt = lambda p: smax(length(p[:, [0, 2]] / T(0.134, 0.172)) - 1, ((p[:, 1] - 0.850).abs() - 0.027) * 8, 0.06) * 0.12
+        self.m.part("Body", "Main", belt, lambda c: weathered(c, UNDER * 1.7, 0.5), 80)
+        self.plate("Body", at(0.132, 0.850, 0), (0.018, 0.032, 0.040), 0.014, colour=PLATE * 0.8, tris=40, groove=0.008)
+        self.plate("Body", at(0.088, 0.765, 0, rz=10), (0.034, 0.062, 0.048), 0.026, (0, -0.35), colour=GUN, tris=50)
+        for s in (1, -1):
+            self.plate("Body", at(0.092, 0.834, s * 0.128, ry=-s * 45), (0.024, 0.036, 0.030), 0.012, colour=UNDER * 1.9, tris=36, groove=0.007)
+            self.plate("Body", at(-0.030, 0.800, s * 0.180, rx=-s * 10), (0.076, 0.072, 0.024), 0.028, tris=56, colour=GUN)
+
+    def shoulder(self, node, s):
+        """A big angular pad with a panel in the team's colour, over a dark upper-arm plate."""
+        place = at(-0.005, 1.180, s * 0.300, rx=-s * 16)
+        pad = self.plate(node, place, (0.138, 0.098, 0.116), 0.062, (0.26, 0.16), tris=130, groove=0.018)
+        self.inlay(node, pad, lambda p: torch.stack([place(p)[:, 0].abs() - 0.062, (place(p)[:, 1] - 0.045).abs() - 0.062, -s * place(p)[:, 2] - 0.030], 1).amax(1), 90)
+        self.plate(node, at(-0.005, 1.070, s * 0.330, rx=-s * 6), (0.086, 0.046, 0.062), 0.032, (-0.15, -0.1), tris=60, colour=GUN)
+
+    def arm(self, node, s, elbow, hand):
+        shoulder = (-0.01, 1.15, s * 0.300)
+        self.suit(node, [[(*shoulder, 0.075), (*elbow, 0.058), (*hand, 0.040)]], 120, 0.02, 0.022)
+        upper, fore = along(shoulder, elbow), along(elbow, hand)
+        self.plate(node, lambda p: upper(p) + T(0, 0.045, 0), (0.070, 0.052, 0.066), 0.032, tris=64, colour=PLATE)
+        self.plate(node, lambda p: fore(p) - T(-0.004, 0.0, s * 0.006), (0.072, 0.098, 0.070), 0.036, (0.20, 0.20), tris=90)
+        self.plate(node, lambda p: fore(p) - T(-0.004, -0.012, s * 0.070), (0.032, 0.070, 0.014), 0.014, tris=44, colour=GUN, groove=0.007)
+        self.plate(node, lambda p: fore(p) - T(-0.044, 0.112, 0), (0.036, 0.042, 0.046), 0.022, tris=50, colour=GUN, groove=0.008)
+        # A gloved fist: knuckle plate and four fingers
+        grip = [[(-0.022, -0.012, 0, 0.034), (0.0, -0.036, 0, 0.032)]] + [[(0.026, -0.022, z, 0.0145), (0.034, -0.052, z, 0.0135), (0.006, -0.064, z, 0.013)] for z in (-0.030, -0.010, 0.010, 0.030)]
+        fist, ends = tubes(grip, 0.006), T(*hand)
+        frame = lambda p: fore(p) + T(0, length(T(*elbow) - ends).item() / 2, 0)
+        self.m.part(node, "Main", lambda p: fist(frame(p)), lambda c: metal(c, UNDER * 1.35, 0.35, 0.5), 150, density=1.2)
+        self.plate(node, lambda p: frame(p) - T(-0.040, -0.026, 0), (0.014, 0.030, 0.038), 0.014, tris=36, colour=GUN, groove=0)
+
+    def leg(self, name, s, knee, foot, pivot=(0, 0.80)):
+        hip = (0.0, 0.79, s * 0.105)
+        ankle = (foot[0], 0.095, foot[1])
+        self.m.node(name, (pivot[0], pivot[1], s * 0.105))
+        self.suit(name, [[(*hip, 0.098), (*knee, 0.072), (*ankle, 0.058)]], 130, 0.03, 0.024)
+        thigh, shin = along(hip, knee), along(knee, ankle)
+        self.plate(name, lambda p: thigh(p) - T(0.018, -0.008, s * 0.016), (0.090, 0.150, 0.088), 0.046, (-0.14, -0.14), tris=110)
+        self.plate(name, lambda p: thigh(p) - T(0.010, 0.010, s * 0.100), (0.048, 0.080, 0.016), 0.020, tris=44, colour=GUN, groove=0.008)
+        self.plate(name, at(knee[0] + 0.058, knee[1] + 0.004, knee[2], rz=6), (0.050, 0.080, 0.070), 0.040, (0, 0.10), tris=80,
+                   inset=lambda q: step(0.028, 0.025, q[:, 2].abs()) * step(0.034, 0.031, (q[:, 1] - 0.004).abs()) * (q[:, 0] > 0.01))
+        self.plate(name, lambda p: shin(p) - T(0.004, -0.014, 0), (0.078, 0.162, 0.074), 0.040, (0.05, 0.03), tris=120)
+        self.plate(name, lambda p: shin(p) - T(0.074, 0.015, 0), (0.022, 0.092, 0.036), 0.016, (0.05, 0.05), tris=50, colour=GUN, groove=0.008)
+        x, z = ankle[0], ankle[2]
+        sole = lambda p: smax(block(turned(p, (x + 0.040, 0.052, z)), (0.140, 0.056, 0.080), 0.036, (0.55, 0.20), bevel=0.006), -p[:, 1], 0.004)
+        self.m.part(name, "Main", sole, lambda c: (weathered(c, GUN, 0.7), over(c, step(0.024, 0.020, c.p[:, 1]), weathered, UNDER * 1.4, 0.6), over(c, step(x + 0.100, x + 0.103, c.p[:, 0]) * step(0.020, 0.024, c.p[:, 1]), weathered, PLATE * 0.72, 0.8)), 100)
+
+    def blade(self, node, hand, up, long, wide=0.034):
+        """A long tapering blade of blue light from a slim hilt, its flat faces to the sides."""
+        hand, up = T(*hand), T(*up) / length(T(*up))
+        side = torch.linalg.cross(up, T(0, 0, 1))
+        side = side / length(side)
+        axes = torch.stack([side, up, torch.linalg.cross(side, up)], 1)
+        f = lambda p: (p - hand) @ axes
+
+        def light(p):
+            q = f(p)
+            x, y, z = q[:, 0].abs(), q[:, 1], q[:, 2].abs()
+            half = wide * (1 - ((y - 0.10) / (long - 0.10)).clamp(0, 1) ** 1.6) + 0.0015
+            return torch.stack([x - half, (z * 2.4 + x - half) * 0.38, 0.085 - y, y - long], 1).amax(1) * 0.9
+
+        def glow(c):
+            q = f(c.p)
+            shine(c, BLUE)
+            half = wide * (1 - ((q[:, 1] - 0.10) / (long - 0.10)).clamp(0, 1) ** 1.6)
+            hot = torch.maximum(step(0.30, 0.10, q[:, 0].abs() / half.clamp(min=0.002)), bump(q[:, 0].abs() / half.clamp(min=0.002) - 0.62, 0.07) * 0.8)
+            c.glow = mix(BLUE.expand(len(c.p), 3) * 0.85, hexa("e4f5ff").expand(len(c.p), 3), hot)
+        self.m.part(node, "Main", light, glow, 80, grid=130)
+        self.suit(node, [[tuple((hand - up * 0.105).tolist()) + (0.0145,), tuple((hand + up * 0.060).tolist()) + (0.0145,)]], 40, rib=0.014)
+        self.plate(node, lambda p: f(p) - T(0, 0.072, 0), (0.058, 0.016, 0.020), 0.012, tris=50, colour=GUN, groove=0)
+        for s in (1, -1):
+            self.plate(node, lambda p, s=s: turned(f(p), (s * 0.044, 0.100, 0), rz=-s * 14), (0.010, 0.034, 0.013), 0.008, (0.10, 0), tris=30, colour=PLATE, groove=0)
+        self.plate(node, lambda p: f(p) + T(0, 0.112, 0), (0.019, 0.013, 0.019), 0.010, tris=26, colour=GUN, groove=0)
+
+
+def at_region(place, centre, half):
+    """Negative inside a box in the frame of a plate."""
+    return lambda p: ((place(p) - T(*centre)).abs() - T(*half)).amax(1)
+
+
 @sculpture
 def human_vanguard(m):
-    suit = Suit(m)
-    armour = suit.armour
-
-    # Frame under the armour
-    suit.frame("Body", lambda p: block(turned(p, (-0.01, 0.80, 0)), (0.075, 0.15, 0.085), 0.02), 60, lambda p: -0.007 * slats(p[:, 1], 0.028))
-    suit.frame("Body", lambda p: block(turned(p, (0, 0.67, 0)), (0.075, 0.045, 0.165), 0.02), 50)
-    suit.frame("Body", lambda p: cylinder(p, (0, 1.17, 0), (0, 1, 0), 0.05, 0.08), 50, lambda p: -0.005 * slats(p[:, 1], 0.02))
-
-    # Torso: a wedge that widens to the shoulders, twin intakes and a lit core
-    armour("Body", TEAM, at(-0.01, 1.015, 0), (0.125, 0.125, 0.165), 0.035, (-0.25, -0.30), tris=90, fold=True)
-    armour("Body", WHITE, at(0.02, 0.835, 0), (0.095, 0.042, 0.105), 0.025, (-0.3, -0.4), tris=60, fold=True)
-    armour("Body", GOLD, at(0.10, 0.775, 0, rz=8), (0.03, 0.05, 0.05), 0.02, (0, -0.35), tris=50, size=0.04)
-    for s in (1, -1):
-        armour("Body", TEAM, at(0.105, 1.055, s * 0.105, ry=-s * 14, rz=-14), (0.085, 0.072, 0.088), 0.028, (0, 0), 0.25, tris=90, size=0.058)
-        armour("Body", GOLD, at(0.188, 1.045, s * 0.118, ry=-s * 14, rz=-14), (0.022, 0.040, 0.055), 0.012, tris=50, size=0.2,
-               slots=lambda q: slats(q[:, 1], 0.021) * step(0.048, 0.044, q[:, 2].abs()) * step(0.034, 0.03, q[:, 1].abs()))
-        armour("Body", WHITE, at(0.0, 1.165, s * 0.10, rx=s * 18), (0.115, 0.024, 0.052), 0.018, tris=50)
-    armour("Body", WHITE, at(0.165, 0.985, 0, rz=6), (0.045, 0.098, 0.042), 0.022, (-0.15, -0.12), tris=70, size=0.05,
-           lamp=lambda q: step(0.027, 0.023, q[:, 2].abs() + 0.55 * (q[:, 1] - 0.025).abs()) * (q[:, 0] > 0.02))
-
-    # Head: brow plate, lit visor, jaw guard, side pods and swept antennae
-    armour("Body", WHITE, at(-0.005, 1.295, 0), (0.088, 0.072, 0.072), 0.034, (0.30, 0.30), tris=90, size=0.05, fold=True, density=1.4)
-    armour("Body", FRAME, at(0.062, 1.285, 0), (0.03, 0.03, 0.058), 0.012, tris=40, density=1.2)
-    m.part("Body", "Main", lambda p: block(turned(p, (0.080, 1.292, 0)), (0.017, 0.0125, 0.052), 0.008),
-           lambda c: (shine(c, CYAN), over(c, step(0.030, 0.012, (c.p[:, 2].abs() - 0.028).abs()) * 0.8, shine, T(1, 1, 1))), 40)
-    armour("Body", TEAM, at(0.072, 1.325, 0, rz=-16), (0.045, 0.016, 0.062), 0.012, (0, 0), tris=50, fold=True, density=1.2)
-    armour("Body", WHITE, at(0.068, 1.240, 0, rz=12), (0.036, 0.036, 0.040), 0.018, (0, -0.35), tris=60, size=0.2, density=1.4,
-           slots=lambda q: slats(q[:, 1] + 0.3 * q[:, 2].abs(), 0.018) * step(0.008, 0.012, q[:, 2].abs()) * step(0.03, 0.026, q[:, 2].abs()) * (q[:, 0] > 0.01))
-    armour("Body", TEAM, at(-0.012, 1.385, 0, rz=-6), (0.105, 0.030, 0.017), 0.022, tris=50, size=0.05, density=1.2)
-    for s in (1, -1):
-        armour("Body", STEEL, at(-0.012, 1.29, s * 0.082), (0.036, 0.040, 0.016), 0.016, tris=50, size=0.2, lamp=lambda q: step(0.016, 0.013, length(q[:, :2])))
-        armour("Body", WHITE, at(-0.055, 1.405, s * 0.105, rx=s * 10, rz=24), (0.017, 0.105, 0.007), 0.012, (0.10, 0), tris=40, size=0.07)
-
-    # Pack: thruster block, bells and stabiliser fins
-    armour("Body", STEEL, at(-0.195, 1.03, 0), (0.065, 0.125, 0.125), 0.03, tris=80, fold=True,
-           slots=lambda q: slats(q[:, 1], 0.026) * step(0.05, 0.045, q[:, 2].abs()) * (q[:, 0] < -0.05) * step(0.09, 0.085, q[:, 1].abs()))
-    for s in (1, -1):
-        armour("Body", WHITE, at(-0.225, 1.10, s * 0.105), (0.065, 0.080, 0.045), 0.022, tris=60, lamp=lambda q: step(0.006, 0.004, (q[:, 1] + 0.02).abs()) * (q[:, 0] < -0.05))
-        suit.nozzle("Body", (-0.265, 0.915, s * 0.075), (-0.55, -0.83, 0), 0.036)
-        armour("Body", TEAM, at(-0.315, 1.235, s * 0.185, rx=s * 28, rz=26), (0.052, 0.165, 0.012), 0.03, (0.17, 0), tris=60, size=0.07,
-               stripes=lambda q: step(0.018, 0.015, (q[:, 1] - 0.10).abs()))
-
-    # Skirt armour
-    for s in (1, -1):
-        armour("Body", TEAM, at(0.125, 0.635, s * 0.075, rz=16), (0.018, 0.090, 0.058), 0.022, (0, 0.10), tris=50, size=0.06)
-        armour("Body", WHITE, at(0.0, 0.645, s * 0.215, rx=-s * 16), (0.082, 0.098, 0.022), 0.028, (0.10, 0), tris=60,
-               slots=lambda q, s=s: slats(q[:, 0], 0.024) * step(0.05, 0.045, q[:, 0].abs()) * step(0.016, 0.013, (q[:, 1] + 0.045).abs()) * (q[:, 2] * s > 0))
-        armour("Body", STEEL, at(-0.125, 0.645, s * 0.075, rz=-16), (0.018, 0.082, 0.062), 0.022, tris=50)
-
-    # Shoulders: slab-sided, stepped, with side thrusters
-    for s in (1, -1):
-        armour("Body", TEAM, at(0, 1.115, s * 0.325, rx=-s * 8), (0.130, 0.100, 0.108), 0.042, (0.22, 0.12), tris=110, size=0.068,
-               stripes=lambda q, s=s: step(0.015, 0.013, (q[:, 1] + 0.062).abs()))
-        armour("Body", WHITE, at(0, 1.218, s * 0.310, rx=-s * 8), (0.088, 0.020, 0.074), 0.02, tris=50, lamp=lambda q: step(0.007, 0.005, q[:, 2].abs()) * step(0.05, 0.047, q[:, 0].abs()) * (q[:, 1] > 0.01))
-        armour("Body", STEEL, at(0, 1.115, s * 0.442, rx=-s * 8), (0.072, 0.050, 0.022), 0.02, tris=50, size=0.2,
-               slots=lambda q: slats(q[:, 0], 0.026) * step(0.055, 0.05, q[:, 0].abs()) * step(0.034, 0.03, q[:, 1].abs()), slot_paint=lambda c: shine(c, CYAN * 0.75))
-        armour("Body", WHITE, at(0, 1.000, s * 0.345), (0.095, 0.032, 0.082), 0.024, (-0.3, -0.3), tris=50)
-
-    # Arms
-    m.node("ArmR", (0, 1.09, 0.32))
-    for node, s, elbow, hand in (("Body", -1, (-0.01, 0.875, -0.375), (0.20, 0.79, -0.365)), ("ArmR", 1, (-0.03, 0.87, 0.385), (0.19, 0.79, 0.405))):
-        upper, fore = along((0, 1.08, s * 0.34), elbow), along(elbow, hand)
-        suit.frame(node, lambda p, f=upper: block(f(p), (0.045, 0.12, 0.045), 0.02), 50, lambda p: -0.006 * slats(p[:, 1], 0.024))
-        suit.joint(node, elbow, 0.052, 0.062)
-        armour(node, WHITE, fore, (0.062, 0.105, 0.062), 0.028, (0.10, 0.10), tris=80)
-        armour(node, TEAM, lambda p, f=fore, s=s: f(p) - T(0.0, -0.01, s * 0.064), (0.044, 0.088, 0.018), 0.018, tris=50,
-               lamp=lambda q: step(0.007, 0.005, q[:, 0].abs()) * step(0.05, 0.046, q[:, 1].abs()))
-        suit.frame(node, lambda p, f=fore: block(f(p) + T(0, 0.135, 0), (0.044, 0.040, 0.046), 0.022), 60,
-                   lambda p, f=fore: -0.006 * bump((f(p)[:, 2] + 0.046) % 0.023 - 0.0115, 0.003))
-
-    # Shield: long, ridged down the middle
-    face = at(0.305, 0.80, -0.425, ry=14, rz=8)
-
-    def outline(q):
-        z, y = q[:, 2].abs(), q[:, 1]
-        sides = torch.stack([z - 0.150, y - 0.29, (z + 0.8 * (y - 0.29) - 0.075) * 0.78, (z - 0.42 * (y + 0.12) - 0.150) * 0.92, -y - 0.40], 1)
-        return sides.amax(1)
-
-    def shield(p):
-        q = face(p)
-        return smax((q[:, 0] + 0.30 * q[:, 2].abs()).abs() * 0.93 - 0.017, outline(q), 0.004)
-
-    def front(q):
-        return step(-0.004, 0.0, q[:, 0] + 0.30 * q[:, 2].abs())
-    border = lambda q: step(-0.026, -0.024, outline(q)) * front(q)
-    lit = lambda q: step(0.0065, 0.0045, (outline(q) + 0.036).abs()) * front(q) * step(0.03, 0.035, (q[:, 1] - 0.02).abs())
-    sheet = lambda q: panels(torch.stack([q[:, 0] * 0 + 1, q[:, 1], q[:, 2].abs()], 1), (0.1, 9, 9), 0.082, 3.3)
-
-    def shield_paint(c):
-        q = face(c.p)
-        seam, chance, rivet = sheet(q)
-        weathered(c, TEAM * (0.80 + 0.26 * chance)[:, None])
-        c.albedo = c.albedo * (1 - 0.7 * seam)[:, None]
-        over(c, border(q), weathered, TEAM * 0.5)
-        bar = step(0.05, 0.046, (q[:, 1] + 0.20 - 0.9 * q[:, 2].abs()).abs()) * step(-0.045, -0.05, outline(q))
-        over(c, bar * step(0.2, 0.3, scatter(torch.floor((q[:, 1] + 0.20 - 0.9 * q[:, 2].abs()) / 0.033))) * front(q), weathered, TEAM * 0.42)
-        over(c, lit(q), shine, CYAN)
-    m.part("Body", "Team", shield, shield_paint, 130,
-           lambda p: 0.006 * border(face(p)) - 0.004 * sheet(face(p))[0] * front(face(p)) + 0.002 * sheet(face(p))[2] - 0.003 * lit(face(p)))
-    armour("Body", WHITE, lambda p: face(p) - T(0.015, 0.03, 0), (0.028, 0.095, 0.046), 0.03, tris=60, size=0.05,
-           lamp=lambda q: step(0.022, 0.019, q[:, 2].abs() + 0.45 * q[:, 1].abs()) * (q[:, 0] > 0.01))
-
-    # Energy sword: a steel spine throwing an edge of light
-    hand, up = T(0.215, 0.800, 0.405), T(0.66, 0.73, 0.10) / length(T(0.66, 0.73, 0.10))
-    wide = torch.linalg.cross(up, T(0, 0, 1))  # flat faces to the sides, so that it cuts forwards
-    wide = wide / length(wide)
-    axes = torch.stack([wide, up, torch.linalg.cross(wide, up)], 1)
-    blade = lambda p: (p - hand) @ axes
-
-    def energy(p):
-        q = blade(p)
-        x, y, z = q[:, 0].abs(), q[:, 1], q[:, 2].abs()
-        edge = torch.maximum(x - 0.056 + 0.03 * (y - 0.1), x + 0.8 * (y - 0.86) - 0.02)
-        return torch.stack([edge, (z * 2.6 + x - 0.056) * 0.36, 0.11 - y, y - 0.92], 1).amax(1)
-
-    def energy_paint(c):
-        q = blade(c.p)
-        shine(c, CYAN)
-        hot = step(0.050, 0.012, q[:, 0].abs())
-        c.glow = CYAN * 0.8 + (1 - CYAN * 0.8) * hot[:, None]
-    m.part("ArmR", "Main", energy, energy_paint, 60)
-    armour("ArmR", STEEL, lambda p: blade(p) - T(0, 0.27, 0), (0.024, 0.20, 0.020), 0.012, (0.03, 0), tris=50, size=0.07,
-           lamp=lambda q: step(0.006, 0.004, q[:, 0].abs()) * step(0.4, 0.6, torch.sin(q[:, 1] * 110)))
-    armour("ArmR", GOLD, lambda p: blade(p) - T(0, 0.075, 0), (0.095, 0.022, 0.026), 0.018, tris=50, size=0.05)
-    for s in (1, -1):
-        armour("ArmR", WHITE, lambda p, s=s: turned(blade(p), (s * 0.092, 0.112, 0), rz=-s * 24), (0.014, 0.048, 0.018), 0.012, (0.12, 0), tris=40, size=0.1)
-    suit.frame("ArmR", lambda p: block(blade(p) + T(0, 0.03, 0), (0.018, 0.115, 0.018), 0.01), 40, lambda p: -0.004 * slats(blade(p)[:, 1], 0.018))
-
-    # Legs: flared shins, knee wedges, clawed feet
-    for name, s in (("LegL", -1), ("LegR", 1)):
-        m.node(name, (0, 0.67, s * 0.11))
-        x, z = 0.045 * s, s * 0.15
-        thigh = along((0, 0.67, s * 0.115), (0.03 + x, 0.40, z))
-        suit.frame(name, lambda p, f=thigh: block(f(p), (0.052, 0.15, 0.052), 0.02), 50)
-        armour(name, WHITE, lambda p, f=thigh: f(p) - T(0.004, 0.02, 0), (0.072, 0.080, 0.070), 0.028, (-0.12, -0.08), tris=60)
-        suit.joint(name, (0.03 + x, 0.40, z), 0.054, 0.072)
-        armour(name, GOLD, at(0.100 + x, 0.425, z, rz=8), (0.026, 0.062, 0.048), 0.026, (0, 0.28), tris=50, size=0.05)
-        shin = along((0.012 + x, 0.37, z), (-0.020 + x, 0.10, z * 1.03))
-        armour(name, TEAM, shin, (0.090, 0.135, 0.084), 0.036, (0.16, 0.14), tris=100, size=0.066,
-               stripes=lambda q: step(0.012, 0.010, (q[:, 1] + 0.10).abs()))
-        armour(name, WHITE, lambda p, f=shin: f(p) - T(0.084, 0.015, 0), (0.024, 0.112, 0.042), 0.022, (0, 0.10), tris=50, size=0.055,
-               lamp=lambda q: step(0.006, 0.004, q[:, 2].abs()) * step(0.045, 0.042, (q[:, 1] - 0.02).abs()) * (q[:, 0] > 0.01))
-        armour(name, STEEL, lambda p, f=shin: f(p) + T(0.088, 0.03, 0), (0.026, 0.062, 0.050), 0.02, tris=50, size=0.2,
-               slots=lambda q: slats(q[:, 1], 0.025) * step(0.036, 0.032, q[:, 2].abs()) * step(0.048, 0.044, q[:, 1].abs()), slot_paint=lambda c: shine(c, CYAN * 0.75))
-        suit.frame(name, lambda p, x=x, z=z: block(turned(p, (-0.015 + x, 0.075, z * 1.03)), (0.055, 0.06, 0.055), 0.02), 40)
-        armour(name, WHITE, at(0.075 + x, 0.036, z * 1.05), (0.100, 0.038, 0.074), 0.024, (0.9, 0.35), tris=60, size=0.05)
-        armour(name, TEAM, at(0.125 + x, 0.036, z * 1.05, rz=-20), (0.052, 0.030, 0.048), 0.018, tris=40, size=0.05)
-        armour(name, STEEL, at(-0.090 + x, 0.032, z * 1.05), (0.048, 0.034, 0.052), 0.02, (0.5, 0.3), tris=40, size=0.05)
+    """The line soldier: grey-white power armour, a blue visor and a long blade of blue light."""
+    k = Power(m)
+    k.torso()
+    k.helmet()
+    m.node("ArmL", (0, 1.15, -0.30))
+    m.node("ArmR", (0, 1.15, 0.30))
+    for node, s, elbow, hand in (("ArmL", -1, (-0.050, 0.910, -0.390), (0.060, 0.715, -0.385)), ("ArmR", 1, (-0.045, 0.910, 0.395), (0.170, 0.780, 0.400))):
+        k.shoulder("Body", s)
+        k.arm(node, s, elbow, hand)
+    k.blade("ArmR", (0.212, 0.756, 0.400), (0.76, 0.64, 0.06), 1.00, 0.042)
+    k.leg("LegL", -1, (0.075, 0.450, -0.155), (0.030, -0.185))
+    k.leg("LegR", 1, (0.020, 0.450, 0.160), (-0.065, 0.195))

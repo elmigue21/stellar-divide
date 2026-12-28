@@ -4,7 +4,7 @@ from math import cos, pi, sin
 
 import torch
 
-from .sculpt import (T, along, bump, cape, ellipsoid, hexa, leaf, length, mix, noise, over, sculpture, shine, smax, smin,
+from .sculpt import (FIBRE, T, along, bump, drape, ellipsoid, hanging, hexa, leaf, length, made_of, mix, noise, over, sculpture, shine, smax, smin,
                      spline, step, tubes, turned, veins)
 
 GOLD, SILVER, LEATHER, WOOD = hexa("f2bd45"), hexa("a9ddcb"), hexa("8a5a34"), hexa("cfa56a")
@@ -24,6 +24,7 @@ def painted(c, colour, low=None, high=None, rough=0.7):
     light = colour * 0.72 + T(1, 0.97, 0.86) * 0.28 if high is None else high
     c.albedo = mix(mix(dark.expand(len(c.p), 3), colour.expand(len(c.p), 3), step(0.05, 0.5, up)), light.expand(len(c.p), 3), step(0.55, 1.0, up))
     c.rough, c.metal = torch.full((len(c.p),), rough), torch.zeros(len(c.p))
+    made_of(c, FIBRE)
 
 
 def tresses(c, colour, grain):
@@ -76,7 +77,8 @@ class Elf:
             c.albedo = mix(c.albedo, c.albedo * 0.45 + 0.55 * T(1, 1, 0.85), veins(frame(c.p), long) * 0.75)
             over(c, border(c.p), painted, *((colour * 0.66,) if material == "Team" else (GOLD, hexa("b3642a"), hexa("fff0b0"))))
         self.m.part(node, material, lambda p: leaf(frame(p), long, wide, thick, curl, cup), paint, tris,
-               lambda p: -0.0035 * veins(frame(p), long) * (1 - border(p)) + 0.003 * border(p))
+               lambda p: -0.0035 * veins(frame(p), long) * (1 - border(p)) + 0.003 * border(p),
+               sway=(lambda p: ((frame(p)[:, 2] / wide / 2 + 0.5).clamp(0, 1), ((frame(p)[:, 1] / long - 0.05) / 0.93).clamp(0, 1))) if node.startswith("Loose") else None, grid=190 if node.startswith("Loose") else 110)
 
     def body(self, armour=SILVER, skin=SKIN):
         # Body, in mail of small scales
@@ -122,12 +124,13 @@ class Elf:
         turns = [k * 2 * pi / 24 for k in range(25)]
         belt = [[(0.082 * cos(a), 0.905 + 0.010 * sin(a * 6 + o), 0.102 * sin(a), 0.011) for a in turns] for o in (0, pi)]
         self.m.part("Body", "Main", tubes(belt, 0.004), gilded, 200)
+        self.m.hang("Loose_Leaf_1", (0, 0.905, 0))
         for s in (1, -1):
             for yaw, long in skirt:
-                self.petal("Body", "Main", colours[yaw == 92],
-                      lambda p, a=-s * yaw: turned(turned(p, (0, 0.905, 0), ry=a), (0.088, 0, 0), 180, 0, 13), long, 0.076, 60, -0.35, 2.0)
+                self.petal("Loose_Leaf_1", "Main", colours[yaw == 92],
+                      lambda p, a=-s * yaw: turned(turned(p, (0, 0.905, 0), ry=a), (0.090, 0, 0), 180, 0, 21), long, 0.076, 84, -0.35, 2.0)
 
-    def cloth(self, tabard=True, cloak=(0.085, 0.285, -0.34), tris=900):
+    def cloth(self, tabard=True, cloak=(0.085, 0.285, -0.34)):
         # Tabard and cloak, with an embroidered border
         def embroidered(c, edge):
             painted(c, CLOTH, CLOTH * 0.62, CLOTH)
@@ -149,42 +152,83 @@ class Elf:
             half = wide[0] + (wide[1] - wide[0]) * ((top - p[:, 1]) / (top - low)).clamp(0, 1)
             return torch.maximum(p[:, 2].abs() - half, low + hem(p[:, 2] / half) - p[:, 1])
         if tabard:
-            self.m.part("Body", "Team", lambda p: cape(p * T(-1, 1, 1), 0.905, 0.36, (0.052, 0.075), (-0.092, -0.175), 0.10, 7, 0.010, points),
-               lambda c: embroidered(c, edge_of(c.p, 0.905, 0.36, (0.052, 0.075), points) + 0.008), 140)
+            front = drape(0.905, 0.36, (0.052, 0.075), (-0.096, -0.190), 0.02, 7, 0.010, points, True, cols=5)
+            self.m.hang("Loose_Tabard_1", front.pivot)
+            self.m.part("Loose_Tabard_1", "Team", front.shape,
+               lambda c: embroidered(c, edge_of(c.p, 0.905, 0.36, (0.052, 0.075), points) + 0.008), 0, sway=front.sway, sheet=front.sheet)
         low, wide, back = cloak
-        self.m.part("Body", "Team", lambda p: cape(p, 1.235, low, (0.105, wide), (-0.085, back), 0.13, 12, 0.026, lobes),
-               lambda c: embroidered(c, edge_of(c.p, 1.235, low, (0.105, wide), lobes)), tris, grid=170)
+        cloak = drape(1.235, low, (0.105, wide), (-0.085, back), 0.13, 12, 0.026, lobes, cols=16)
+        self.m.hang("Loose_Cape_1", cloak.pivot)
+        self.m.part("Loose_Cape_1", "Team", cloak.shape,
+               lambda c: embroidered(c, edge_of(c.p, 1.235, low, (0.105, wide), lobes)), 0, sway=cloak.sway, sheet=cloak.sheet)
 
     def head(self, skin=SKIN, eyes=GLOW, war_paint="2f7a46"):
-        # Head, a quarter larger than life
-        features = tubes([[(0.088, 1.463, 0, 0.007), (0.103, 1.432, 0, 0.010)],
-                          [(0.082, 1.476, 0.030, 0.010), (0.088, 1.470, 0, 0.008), (0.082, 1.476, -0.030, 0.010)]], 0.012)
+        # Head, a quarter larger than life: high cheekbones, a slim chin, slanted almond eyes under real lids
+        bones = tubes([[(0.080, 1.476, 0, 0.0055), (0.0935, 1.446, 0, 0.0058), (0.1010, 1.428, 0, 0.0068)],
+                       [(0.0915, 1.4245, 0.0062, 0.0042), (0.0915, 1.4245, -0.0062, 0.0042)]], 0.006)
+        lips = tubes([[(0.0760, 1.4065, s * 0.0160, 0.0014), (0.0838, 1.4082, s * 0.0050, 0.0032), (0.0842, 1.4072, 0, 0.0029)] for s in (1, -1)]
+                     + [[(0.0775, 1.4050, s * 0.0135, 0.0014), (0.0835, 1.4010, s * 0.0040, 0.0037), (0.0838, 1.4008, 0, 0.0038)] for s in (1, -1)], 0.002)
+
+        def eye(p):
+            """Across the eye, up from its middle, and how far outside its opening."""
+            w = p[:, 2].abs() - 0.0285
+            h = p[:, 1] - 1.4585 - 0.20 * w
+            arc = 1 - (w / 0.0180) ** 2
+            return w, h, torch.maximum(h - 0.0099 * arc, -h - 0.0064 * arc)
 
         def head(p):
-            skull = ellipsoid(p, (0.012, 1.465, 0), (0.078, 0.092, 0.062))
-            jaw = ellipsoid(p, (0.040, 1.412, 0), (0.046, 0.052, 0.036))
-            return smin(smin(skull, jaw, 0.04), features(p), 0.014)
-
-        def from_eye(p, squash):
-            return length(torch.stack([(p[:, 1] - 1.458 - 0.25 * (p[:, 2].abs() - 0.028)) * squash, p[:, 2].abs() - 0.028], 1)) + (p[:, 0] < 0.05)
+            q = torch.stack([p[:, 0], p[:, 1], p[:, 2].abs()], 1)
+            shape = smin(ellipsoid(p, (0.004, 1.476, 0), (0.080, 0.086, 0.064)), ellipsoid(p, (0.034, 1.430, 0), (0.049, 0.060, 0.044)), 0.035)
+            shape = smin(shape, ellipsoid(p, (0.066, 1.380, 0), (0.016, 0.014, 0.013)), 0.030)
+            shape = smin(shape, ellipsoid(q, (0.052, 1.437, 0.038), (0.022, 0.013, 0.013)), 0.022)
+            shape = smax(shape, -ellipsoid(q, (0.096, 1.459, 0.0285), (0.020, 0.013, 0.020)), 0.012)
+            shape = smin(smin(shape, bones(p), 0.010), lips(p), 0.0035)
+            ball = length(q - T(0.0650, 1.4585, 0.0285)) - 0.0188
+            lids = smax(ball - 0.0022, -eye(p)[2] - 0.0002, 0.0012)
+            return torch.minimum(smin(shape, lids, 0.005), ball)
 
         def face_paint(c):
             c.q = near(c.p)
-            painted(c, skin, hexa("c98468"), hexa("ffe6cd"), 0.55)
+            painted(c, skin, hexa("d08e70"), hexa("ffe9d4"), 0.55)
             c.light = c.light.clamp(min=0.8)  # the hair would shade it too much
-            front, wide = c.q[:, 0], c.q[:, 2].abs()
-            cheeks = bump(length(torch.stack([c.q[:, 1] - 1.432, wide - 0.036], 1)), 0.016) * (front > 0.03)
-            c.albedo = mix(c.albedo, BLUSH.expand(len(c.p), 3), cheeks * 0.6)
-            c.albedo = mix(c.albedo, hexa("a34f45").expand(len(c.p), 3), bump(c.q[:, 1] - 1.405, 0.006) * step(0.018, 0.010, wide) * (front > 0.06))
-            c.albedo = mix(c.albedo, hexa(war_paint).expand(len(c.p), 3), bump(c.q[:, 1] - 1.438 + 0.5 * (wide - 0.03), 0.004) * step(0.02, 0.026, wide) * (front > 0.03))
-            c.albedo = mix(c.albedo, hexa("5a2f2a").expand(len(c.p), 3), step(0.0205, 0.0175, from_eye(c.q, 1.35)))
-            over(c, step(0.0165, 0.0140, from_eye(c.q, 1.45)), shine, T(1, 1, 1), 0.8)
-            over(c, step(0.0110, 0.0090, from_eye(c.q, 1.1)), shine, eyes)
-            c.albedo = mix(c.albedo, hexa("a87428").expand(len(c.p), 3), bump(c.q[:, 1] - 1.487 - 0.5 * (wide - 0.028), 0.0038) * step(0.010, 0.014, wide) * step(0.052, 0.046, wide) * (front > 0.05))
-        self.m.part("Body", "Main", big(head), face_paint, 260, lambda p: -0.004 * bump(near(p)[:, 1] - 1.405, 0.004) * (near(p)[:, 0] > 0.06), density=1.8)
+            front, wide, high = c.q[:, 0], c.q[:, 2].abs(), c.q[:, 1]
+            w, h, outside = eye(c.q)
+            facing = step(0.045, 0.055, front)
+
+            def tint(colour, amount):
+                c.albedo = mix(c.albedo, colour.expand(len(c.p), 3), (amount * facing).clamp(0, 1))
+            tint(BLUSH, 0.42 * bump(length(torch.stack([(high - 1.430) * 1.3, wide - 0.040], 1)), 0.017))
+            tint(BLUSH, 0.35 * bump(length(torch.stack([high - 1.427, wide], 1)), 0.009) * (front > 0.095))
+            tint(hexa("b4685a"), 0.45 * step(0.010, 0.0, outside) * (h > 0))  # shadow on the lids
+            # Two slim strokes of war paint on each cheek
+            for k in (0, 1):
+                along_, off = (1.444 - 0.007 * k - high) / (0.026 - 0.006 * k), wide - 0.0400 - 0.0065 * k + 0.25 * (high - 1.44)
+                tint(hexa(war_paint), 0.85 * step(0.0, -0.0008, off.abs() - 0.0022 * (3.14 * along_.clamp(0, 1)).sin()))
+            mouth = 1.4046 + 8 * wide ** 2 - 0.0008 * bump(wide, 0.004)
+            tint(hexa("b9524e"), 0.80 * step(0.0014, 0.0002, lips(c.q)))
+            tint(hexa("6e2c2a"), 0.9 * step(0.0011, 0.0004, (high - mouth).abs()) * step(0.0165, 0.0135, wide))
+            # Brows: thin, arched and tapering outwards
+            arch = 1.4810 + 0.24 * (wide - 0.012) - 14 * (wide - 0.032).clamp(min=0) ** 2
+            tint(hexa("7a4c20"), 0.95 * step(0.0, -0.0010, (high - arch).abs() - 0.0027 * step(0.054, 0.022, wide) * step(0.0105, 0.0190, wide) - 0.0003) * step(0.0115, 0.0135, wide) * step(0.053, 0.050, wide))
+            # Eyes: white, a ringed iris, a pupil and a glint, with a dark line of lashes above
+            inside = step(0.0002, -0.0006, outside) * facing
+            iris = length(torch.stack([w + 0.0008, h - 0.0012], 1))
+            over(c, inside, shine, T(0.93, 0.93, 0.90) * 0.95, 0.0)
+            c.albedo = c.albedo * (1 - 0.35 * inside * step(0.002, 0.0075, h))[:, None]
+            over(c, inside * step(0.0090, 0.0084, iris), shine, eyes * 0.28, 0.0)
+            over(c, inside * step(0.0078, 0.0064, iris), shine, eyes * 0.85, 0.35)
+            over(c, inside * step(0.0037, 0.0031, iris), shine, hexa("10201a"), 0.0)
+            glint = length(torch.stack([c.q[:, 2] - c.q[:, 2].sign() * 0.0285 - 0.0026, h - 0.0042], 1))
+            over(c, inside * step(0.0020, 0.0014, glint), shine, T(1, 1, 1), 0.6)
+            lash = step(0.0, -0.0006, (outside - 0.0006).abs() - 0.0011 - 0.045 * (w + 0.004).clamp(0, 0.020)) * step(-0.0008, 0.0008, h)
+            tint(hexa("3a1f1c"), lash * step(0.0205, 0.0190, w))
+            tint(hexa("8a5348"), 0.6 * step(0.0009, 0.0003, (outside - 0.0004).abs()) * (h <= 0))
+        self.m.part("Body", "Main", big(head), face_paint, 420, density=2.6, grid=150)
         for s in (1, -1):
-            ear = tubes([spline([(0.008, 1.445, s * 0.056, 0.014), (-0.035, 1.480, s * 0.110, 0.019), (-0.110, 1.540, s * 0.185, 0.002)])])
-            self.m.part("Body", "Main", big(ear), lambda c: painted(c, skin, BLUSH, hexa("ffe6cd")), 60, density=1.2)
+            ear = tubes([spline([(0.008, 1.445, s * 0.056, 0.013), (-0.030, 1.478, s * 0.105, 0.018), (-0.110, 1.545, s * 0.180, 0.002)])])
+            bowl = tubes([spline([(0.022, 1.454, s * 0.070, 0.004), (-0.012, 1.482, s * 0.107, 0.0095), (-0.070, 1.522, s * 0.150, 0.001)])])
+            self.m.part("Body", "Main", big(lambda p, f=ear, g=bowl: smax(f(p), -g(p), 0.006)),
+                        lambda c, g=bowl: (painted(c, skin, BLUSH, hexa("ffe6cd")), over(c, step(0.004, 0.0, g(near(c.p))) * 0.7, painted, BLUSH * 0.85)), 170, density=1.2, grid=150)
 
     def hair(self, colour=HAIR, tris=620):
         # Long hair
@@ -199,7 +243,10 @@ class Elf:
         for s in (1, -1):
             locks.append(spline([(0.045, 1.53, s * 0.045, 0.014), (0.040, 1.44, s * 0.070, 0.013), (0.075, 1.28, s * 0.088, 0.014), (0.092, 1.10, s * 0.080, 0.003)]))
         mane = tubes(locks)
-        self.m.part("Body", "Main", big(mane), lambda c: tresses(c, colour, mane(near(c.p), True)[1]), tris, lambda p: 0.009 * noise(mane(near(p), True)[1], 75, 2), 150)
+        # Rigid on the head, free from the nape down
+        self.m.hang("Loose_Hair_1", (-0.10, 1.36, 0))
+        self.m.part("Loose_Hair_1", "Main", big(mane), lambda c: tresses(c, colour, mane(near(c.p), True)[1]), tris, lambda p: 0.009 * noise(mane(near(p), True)[1], 75, 2), 150,
+                    sway=hanging((-0.10, 1.36, 0), (-0.20, 0.82, 0), wide=0.32))
 
     def circlet(self):
         # Circlet of branches
@@ -209,7 +256,7 @@ class Elf:
                        spline([(0.055, 1.508, s * 0.056, 0.008), (0.050, 1.565, s * 0.078, 0.007), (0.015, 1.600, s * 0.098, 0.007), (0.0, 1.630, s * 0.100, 0.002)]),
                        [(0.044, 1.578, s * 0.082, 0.006), (0.075, 1.625, s * 0.090, 0.002)], [(0.0, 1.512, s * 0.072, 0.007), (-0.055, 1.60, s * 0.115, 0.002)]]
         self.m.part("Body", "Main", big(tubes(sprigs, 0.006)), gilded, 260, grid=130)
-        self.m.part("Body", "Main", big(lambda p: ellipsoid(p, (0.100, 1.502, 0), (0.010, 0.021, 0.014))), lambda c: shine(c, GLOW), 40)
+        self.m.part("Body", "Main", big(lambda p: ellipsoid(p, (0.097, 1.504, 0), (0.008, 0.014, 0.0095))), lambda c: shine(c, GLOW), 40)
 
     def arm(self, node, s, elbow, hand, sleeve="fff4d6", colours=(IVY, SILVER), pivot=True):
         # Arms: cloth sleeves, leaf vambraces, slim gloves
@@ -279,18 +326,168 @@ class Elf:
         self.m.part(node, "Main", lambda p: ellipsoid(crown(p), (0, -0.015, 0), (0.024, 0.032, 0.024)), gilded, 60)
 
 
+BARK, IVORY, GREEN, MOSS, LIME = (hexa(c) for c in ("5f4224", "e2c588", "5fa01f", "26421a", "b4ff3c"))
+
+
+def grow(root, tip, face=(1, 0, 0)):
+    """The frame of a leaf growing from root towards tip, with its broad side turned to face."""
+    frame, half = along(tip, root, face), length(T(*tip) - T(*root)).item() / 2
+    return lambda p: frame(p) + T(0, half, 0)
+
+
+class Creature:
+    """Plants that walk: fibrous bark and green sinew, ivory husks, big leaves and glowing eyes. Nothing human."""
+
+    def __init__(self, m):
+        self.m = m
+
+    def frond(self, node, root, tip, wide, colour=GREEN, face=(1, 0, 0), tris=80, curl=0.0, cup=2.0, thick=0.008, edge=IVORY, lit=False, sway=False, tip_=0.62):
+        """A leaf from root to tip, paler towards its tip and along its rim. The Team colour makes it a Team part."""
+        frame, long, team = grow(root, tip, face), length(T(*tip) - T(*root)).item(), colour is CLOTH
+
+        def rim(q):
+            t = (q[:, 1] / long).clamp(0, 1)
+            half = wide * (pi * t ** tip_).sin().clamp(min=0) ** 0.8 + 0.12 * wide * (1 - t)
+            return step(-0.24 * wide, -0.10 * wide, q[:, 2].abs() - half)
+
+        def ribs(q):  # a midrib and long veins drawn towards the tip, not a garden leaf's
+            fan = q[:, 2].abs() / wide / (pi * (q[:, 1] / long).clamp(0.02, 0.98) ** tip_).sin()
+            return torch.maximum(bump(q[:, 2], 0.0045), 0.45 * bump(fan - 0.48, 0.07))
+
+        def paint(c):
+            q = frame(c.p)
+            t = (q[:, 1] / long).clamp(0, 1)
+            painted(c, colour, colour * T(0.34, 0.42, 0.30) if not team else CLOTH * 0.5)
+            c.albedo = c.albedo * (0.55 + 0.55 * t + 0.35 * brush(q * T(1, 0.3, 1), 40))[:, None]
+            c.albedo = mix(c.albedo, c.albedo * 0.40, ribs(q) * 0.8)
+            over(c, rim(q) * 0.9, painted, edge if not team else CLOTH * 0.72)
+            if lit:
+                over(c, bump(q[:, 2], 0.10 * wide) * step(0.92 * long, 0.6 * long, q[:, 1]), shine, LIME, 0.8)
+        self.m.part(node, "Team" if team else "Main", lambda p: leaf(frame(p), long, wide, thick, curl, cup, tip_), paint, tris,
+                    lambda p: -0.0035 * ribs(frame(p)) + 0.0025 * rim(frame(p)), grid=190 if sway else 120,
+                    sway=(lambda p: ((frame(p)[:, 2] / wide / 2 + 0.5).clamp(0, 1), ((frame(p)[:, 1] / long - 0.05) / 0.93).clamp(0, 1))) if sway else None)
+
+    def sinew(self, node, paths, tris, k=0.03, green=0.5, grid=120, density=1.0):
+        """Limbs of twisted fibre: bark ridges with green flesh between them."""
+        f = tubes(paths, k)
+        ridge = lambda p: noise(f(p, True)[1], 62, 2)
+
+        def paint(c):
+            h = ridge(c.p)
+            painted(c, BARK, hexa("2e2214"), IVORY)
+            over(c, step(0.74 - 0.2 * green, 0.60 - 0.2 * green, h + 0.5 * (noise(c.p, 9, 2) - 0.5)), painted, GREEN * 0.85, MOSS * 0.7, hexa("a5d04a"))
+            c.albedo = c.albedo * (0.55 + 0.75 * step(0.25, 0.6, h))[:, None]
+        self.m.part(node, "Main", f, paint, tris, lambda p: 0.011 * (ridge(p) - 0.5), grid, density)
+
+    def husk(self, c):
+        """Dry ivory shell, streaked along its length."""
+        painted(c, IVORY, BARK * 0.8, hexa("f7ecc6"))
+        c.albedo = c.albedo * (0.80 + 0.45 * noise(c.p * T(1, 0.35, 1), 60, 2) - 0.10)[:, None]
+
+    def thorns(self, node, spikes, tris=30):
+        """Curved thorns, each a list of points with radii."""
+        for path in spikes:
+            self.m.part(node, "Main", tubes([spline(path, 3)], 0.004), self.husk, tris)
+
+    def mask(self, node, centre, tilt, size=1.0):
+        """A wedge of a face: a pointed husk with two great slanted eyes and no nose or mouth."""
+        place = lambda p: turned(p, centre, rz=tilt) / size
+
+        def outline(q):  # a long diamond: pointed crown, wide at the eyes, drawn to a sharp chin
+            y = q[:, 1]
+            return torch.minimum(0.012 + 0.66 * (y + 0.165).clamp(min=0), 0.104 - 0.58 * (y - 0.020).clamp(min=0))
+
+        def eye(q):  # slanted almonds, pointed at both ends
+            z, y = q[:, 2].abs() - 0.054, q[:, 1] - 0.002
+            u, v = z * 0.82 + y * 0.57, y * 0.82 - z * 0.57
+            return v.abs() - 0.0275 * (1 - (u / 0.052) ** 2)
+
+        def face(p):
+            q = place(p)
+            shell = ellipsoid(q, (-0.012, 0, 0), (0.128, 0.200, 0.112)) + 0.16 * q[:, 2].abs() - 0.013
+            brow = 0.016 * bump(eye(q) - 0.010, 0.010) * step(-0.02, 0.02, q[:, 1] + 0.3 * q[:, 2].abs())
+            d = smax(smax(shell - brow, q[:, 2].abs() - outline(q), 0.010), 0.010 - q[:, 0], 0.006)
+            return smax(d, -smax(eye(q), 0.045 - q[:, 0], 0.004), 0.004) * size * 0.8
+
+        def paint(c):
+            q = place(c.p)
+            self.husk(c)
+            side = step(0.030, 0.050, q[:, 2].abs() + 0.10 * brush(q, 30)) * step(-0.015, -0.045, q[:, 1])
+            crown = step(0.030, 0.020, q[:, 2].abs() + 0.16 * (q[:, 1] - 0.02)) * step(0.035, 0.060, q[:, 1])
+            over(c, torch.maximum(side * 0.8, crown * 0.9), painted, GREEN)
+            over(c, step(0.012, 0.004, eye(q)) * (q[:, 0] > 0), painted, hexa("1c2410"))
+            c.albedo = c.albedo * (1 - 0.5 * bump(q[:, 2].abs() - 0.016 - 0.12 * (q[:, 1] + 0.05), 0.003) * step(-0.02, -0.05, q[:, 1]))[:, None]
+        self.m.part(node, "Main", lambda p: ellipsoid(place(p), (-0.030, 0.010, 0), (0.115, 0.105, 0.092)) * size,
+                    lambda c: painted(c, MOSS, hexa("141d0c")), 120)
+        self.m.part(node, "Main", face, paint, 420, None, 150, 1.6)
+        self.m.part(node, "Main", lambda p: smax(ellipsoid(place(p), (0, 0, 0), (0.092, 0.150, 0.096)), eye(place(p)) - 0.004, 0.004) * size,
+                    lambda c: (shine(c, LIME), over(c, step(-0.008, -0.016, eye(place(c.p))), shine, hexa("f0ffc0"))), 80, density=1.4)
+
+
 @sculpture
 def elf_thornling(m):
-    m.thrift = 0.95
-    e = Elf(m)
-    e.body()
-    e.leaves()
-    e.belt()
-    e.cloth()
-    e.head()
-    e.hair()
-    e.circlet()
-    e.arm("ArmL", -1, (-0.035, 1.00, -0.235), (0.135, 0.93, -0.21))
-    e.arm("ArmR", 1, (-0.045, 0.985, 0.245), (0.165, 0.955, 0.235))
-    e.glaive("ArmR", (0.36, 1.40, 0.315), (-0.02, 0.40, 0.175))
-    e.legs()
+    """A small crouched hunter grown from the vines: a leaf crest swept back from a mask, and thorn blades for arms."""
+    k = Creature(m)
+    m.node("ArmL", (0.09, 0.93, -0.17))
+    m.node("ArmR", (0.07, 0.93, 0.17))
+    m.node("LegL", (-0.10, 0.62, -0.09))
+    m.node("LegR", (-0.12, 0.62, 0.09))
+
+    # Narrow waist, deep chest, long neck reaching forwards
+    k.sinew("Body", [[(-0.13, 0.60, 0, 0.082), (-0.08, 0.70, 0, 0.066), (0.00, 0.81, 0, 0.088), (0.07, 0.91, 0, 0.108), (0.15, 1.01, 0, 0.060), (0.24, 1.10, 0, 0.050)],
+                     [(0.05, 0.93, 0.05, 0.080), (0.05, 0.945, 0.155, 0.052)], [(0.05, 0.93, -0.05, 0.080), (0.07, 0.945, -0.155, 0.052)],
+                     [(-0.12, 0.61, 0.02, 0.07), (-0.12, 0.60, 0.09, 0.062)], [(-0.12, 0.61, -0.02, 0.07), (-0.11, 0.60, -0.09, 0.062)]], 520, 0.04, 0.75)
+    m.part("Body", "Main", lambda p: ellipsoid(p, (0.158, 0.868, 0), (0.020, 0.030, 0.018)), lambda c: shine(c, LIME), 44)
+    for s in (1, -1):
+        # Husks folded over the chest, the belly and the hips
+        k.frond("Body", (0.165, 1.020, s * 0.080), (0.135, 0.745, s * 0.010), 0.074, IVORY, (1, -0.3, s * 0.5), 80, -0.3, -3.0, 0.010, GREEN)
+        k.frond("Body", (0.095, 0.850, s * 0.085), (0.010, 0.610, s * 0.022), 0.056, GREEN, (0.8, -0.2, s * 0.8), 60, -0.4, -3.0)
+        k.frond("Body", (-0.095, 0.690, s * 0.070), (-0.060, 0.530, s * 0.165), 0.046, IVORY, (0.3, 0.3, s), 60, 0.4, -2.0, 0.009, GREEN)
+        # Shoulder leaves: the two broad ones that carry the team's colour, under a husk
+        k.frond("Body", (0.060, 0.985, s * 0.075), (-0.060, 0.990, s * 0.345), 0.125, CLOTH, (0.15, 1, s * 0.2), 110, -1.0, -2.2, 0.010)
+        k.frond("Body", (0.090, 1.005, s * 0.080), (0.105, 1.015, s * 0.270), 0.058, IVORY, (0.3, 1, s * 0.3), 60, -1.4, -3.0, 0.009, GREEN)
+        k.frond("Body", (0.010, 1.000, s * 0.060), (-0.200, 1.120, s * 0.215), 0.052, GREEN, (0.3, 1, 0), 60, 0.8, -2.0)
+    # A long leaf of the team's colour down the spine
+    k.frond("Body", (0.020, 1.075, 0), (-0.250, 0.700, 0), 0.100, CLOTH, (-0.75, 0.65, 0), 110, -0.35, -2.6, 0.010)
+
+    # Head, held low, with the crest swept back
+    k.mask("Body", (0.300, 1.120, 0), -16, 1.06)
+    k.frond("Body", (0.385, 1.215, 0), (0.165, 1.455, 0), 0.040, IVORY, (0.8, 0.6, 0), 90, -0.9, -4.0, 0.011, GREEN)
+    for s in (1, -1):
+        # The mask runs up into two ivory horns over the eyes
+        k.frond("Body", (0.395, 1.135, s * 0.066), (0.150, 1.470, s * 0.165), 0.036, IVORY, (0.7, 0.4, s * 0.6), 70, -0.9, -5.0, 0.012, GREEN)
+        k.frond("Body", (0.300, 1.210, s * 0.040), (0.000, 1.555, s * 0.110), 0.066, GREEN, (0.6, 0.5, s * 0.6), 110, -0.7, -3.0, 0.010)
+        k.frond("Body", (0.265, 1.175, s * 0.075), (-0.110, 1.385, s * 0.205), 0.062, GREEN, (0.4, 0.6, s * 0.7), 100, -0.7, -3.0, 0.010)
+        k.frond("Body", (0.290, 1.100, s * 0.095), (0.040, 1.180, s * 0.225), 0.036, IVORY, (0.3, 0.5, s), 60, -0.8, -4.0, 0.009, GREEN)
+
+    # Leaves that hang from the hips and swing
+    m.hang("Loose_Leaf_1", (-0.12, 0.64, 0))
+    for root, tip, colour in (((-0.200, 0.640, 0), (-0.330, 0.330, 0), CLOTH), ((-0.150, 0.640, 0.085), (-0.240, 0.400, 0.150), GREEN),
+                              ((-0.150, 0.640, -0.085), (-0.240, 0.400, -0.150), GREEN)):
+        k.frond("Loose_Leaf_1", root, tip, 0.062, colour, (-1, 0.2, root[2] * 5), 90, -0.3, -1.0, sway=True)
+
+    # Right arm: a long thorn blade grown from the forearm, edge forwards
+    k.sinew("ArmR", [[(0.055, 0.945, 0.165, 0.050), (-0.030, 0.880, 0.275, 0.036), (-0.105, 0.815, 0.345, 0.034), (-0.010, 0.725, 0.365, 0.043), (0.115, 0.640, 0.370, 0.030)]], 230, 0.02, 0.35)
+    k.frond("ArmR", (0.050, 0.700, 0.370), (0.700, 0.330, 0.370), 0.060, GREEN, (0, 0, 1), 170, 0, 0, 0.017, hexa("f4ffd2"), True, tip_=0.55)
+    k.thorns("ArmR", [[(0.110, 0.680, 0.370, 0.016), (0.200, 0.715, 0.370, 0.011), (0.255, 0.705, 0.370, 0.002)],
+                      [(0.090, 0.625, 0.370, 0.016), (0.130, 0.545, 0.370, 0.011), (0.195, 0.500, 0.370, 0.002)],
+                      [(-0.100, 0.820, 0.345, 0.024), (-0.190, 0.860, 0.375, 0.014), (-0.275, 0.945, 0.390, 0.002)]])
+    k.frond("ArmR", (0.010, 0.745, 0.392), (-0.235, 0.815, 0.430), 0.040, GREEN, (0.2, 0.5, 1), 60, 0, -3.0)
+
+    # Left arm: claws, and a shorter thorn along the forearm
+    k.sinew("ArmL", [[(0.075, 0.945, -0.165, 0.050), (0.060, 0.870, -0.275, 0.036), (0.045, 0.790, -0.335, 0.034), (0.170, 0.770, -0.345, 0.040), (0.290, 0.765, -0.320, 0.027), (0.330, 0.755, -0.312, 0.030)]], 230, 0.02, 0.35)
+    k.frond("ArmL", (0.250, 0.792, -0.335), (-0.110, 0.965, -0.420), 0.044, GREEN, (0, 0.3, -1), 80, 0, 0, 0.012, hexa("f4ffd2"), True)
+    k.thorns("ArmL", [[(0.335, 0.760 + y, -0.312 + z, 0.014), (0.395, 0.775 + 2 * y, -0.312 + 2.4 * z, 0.011), (0.435, 0.715 + 2 * y, -0.312 + 2.2 * z, 0.002)]
+                      for y, z in ((0.006, 0.020), (0.012, 0.0), (0.006, -0.020), (-0.020, 0.024))])
+
+    # Bent legs, set wide, with clawed roots for feet
+    for name, s, hip, knee, heel, toe in (("LegR", 1, (-0.120, 0.620, 0.090), (0.020, 0.400, 0.235), (-0.235, 0.120, 0.235), (-0.110, 0.022, 0.265)),
+                                          ("LegL", -1, (-0.100, 0.620, -0.090), (0.205, 0.430, -0.190), (0.075, 0.125, -0.215), (0.225, 0.022, -0.235))):
+        mid = [(a + b) / 2 for a, b in zip(hip, knee)]
+        calf = [(a + b) / 2 for a, b in zip(knee, heel)]
+        k.sinew(name, [[(*hip, 0.074), (mid[0] + 0.012, mid[1] + 0.012, mid[2], 0.068), (*knee, 0.043), (calf[0] - 0.012, calf[1], calf[2], 0.047), (*heel, 0.030), (toe[0] - 0.055, 0.040, toe[2], 0.031), (*toe, 0.022)]], 270, 0.025, 0.6)
+        k.frond(name, (knee[0] + 0.030, knee[1] + 0.045, knee[2]), (heel[0] + 0.055, heel[1] + 0.045, heel[2]), 0.052, IVORY, (1, 0.3, 0), 70, -0.5, -4.0, 0.010, BARK)
+        k.frond(name, (mid[0] + 0.030, mid[1] + 0.110, mid[2] + s * 0.050), (knee[0] + 0.005, knee[1] + 0.030, knee[2] + s * 0.052), 0.050, GREEN, (0.5, 0.4, s), 60, -0.3, -3.0)
+        k.thorns(name, [[(toe[0] - 0.020, 0.028, toe[2] + d, 0.022), (toe[0] + 0.055, 0.024, toe[2] + 2.0 * d, 0.015), (toe[0] + 0.125, 0.008, toe[2] + 2.4 * d, 0.003)] for d in (-0.018, 0.018)]
+                 + [[(knee[0] - 0.010, knee[1] + 0.010, knee[2], 0.022), (knee[0] + 0.065, knee[1] + 0.055, knee[2], 0.012), (knee[0] + 0.095, knee[1] + 0.110, knee[2], 0.002)],
+                    [(calf[0] - 0.030, calf[1] + 0.02, calf[2], 0.020), (calf[0] - 0.105, calf[1] + 0.045, calf[2] + s * 0.01, 0.012), (calf[0] - 0.150, calf[1] + 0.100, calf[2] + s * 0.015, 0.002)]])

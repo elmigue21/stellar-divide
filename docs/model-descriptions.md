@@ -1,0 +1,1161 @@
+# What every model must show
+
+Each picture is put into words first, and the model is built from the words. Then the finished model is checked
+against its eight points, one by one, beside the picture.
+
+- **Pass:** at least 7 of the 8 points, which is 88% (the owner asked for at least 85%).
+- **The first point is the subject.** If it isn't met, the model fails whatever its score.
+- A half-met point counts as not met.
+- Team colour takes the place of the race's own colour on cloth and one or two plates. That isn't counted against a model.
+
+Scores are kept at the end of this file.
+
+## Humans: units (`Human - Units.png`)
+
+### `human_worker`, Utility Rover
+
+A compact armoured off-road rover reaching forwards with a folding claw arm.
+
+1. Four-wheeled rover, no driver on show
+2. Big chunky black tyres with blue hubs
+3. White panels over dark steel, blue edges
+4. Blue windows and headlights
+5. Arm at the front, bent up and then down
+6. Two or three curved claws
+7. Amber lamp panel on the arm
+8. Low, wide and boxy
+
+### `human_vanguard`, Vanguard
+
+A slim armoured soldier standing at ease with a long glowing blue sword held low.
+
+1. Lone soldier on foot
+2. Energy blade nearly as long as the leg, pointing down and out
+3. Closed helmet with a blue visor
+4. Light grey plates over a black undersuit
+5. Rounded shoulder plates with a blue patch
+6. Athletic build, narrow waist, long legs
+7. Separate thigh, knee and shin plates
+8. Small blue lights on the chest
+
+### `human_breacher`, Breacher
+
+A soldier braced behind a door-sized black shield with a short shotgun in the other hand.
+
+1. Soldier with shield and shotgun
+2. Tall eight-sided shield, shoulder to shin
+3. Shield near black with a gold rim
+4. White winged emblem on the shield
+5. Short shotgun held low
+6. Helmet with a blue visor
+7. Grey plates over black
+8. Legs apart, weight low
+
+### `human_juggernaut`, Juggernaut
+
+A hulking exosuit with a tiny sunk head, leaning on a huge gold-faced hammer.
+
+1. Exosuit far wider than a man
+2. Two-handed hammer held low across the body
+3. Hammer head bright gold on dark steel
+4. Very large rounded shoulders above the head line
+5. Small helmet with a blue visor between them
+6. White plates with blue and gold marks
+7. Massive forearms
+8. Thick piston legs, wide stance
+
+### `human_rifleman`, Rifleman
+
+A soldier holding an assault rifle across the chest.
+
+1. Lone soldier with a rifle
+2. Rifle held diagonally in both hands, muzzle down
+3. Helmet with an amber and dark face, no cape
+4. Slim build
+5. Grey plates over black
+6. Pouches at the belt
+7. Knee and shin plates
+8. Blue marks on chest and shoulder
+
+### `human_marksman`, Marksman
+
+A hooded sniper in a long torn cloak with a very long scoped rifle.
+
+1. Hooded, cloaked sniper
+2. Deep pointed hood, face dark with blue eyes
+3. Cloak grey-brown, ragged, down to the shins
+4. Rifle as long as the body is tall
+5. Large scope
+6. Rifle held diagonally, muzzle down
+7. Grey armour under the cloak
+8. Narrow, still stance
+
+### `human_suppressor`, Suppressor
+
+A broad gunner with a heavy machine gun and a hanging belt of brass rounds.
+
+1. Gunner with a belt-fed machine gun
+2. Brass ammunition belt hanging in a loop
+3. Long heavy gun at the hip, both hands
+4. Broader than the rifleman
+5. Small helmet, blue visor
+6. Large blue-topped shoulder plates
+7. Dark grey armour
+8. Thick legs, planted wide
+
+### `human_aegis`, Aegis
+
+A soldier standing behind a tall see-through blue energy shield.
+
+1. Soldier with an energy shield
+2. Shield taller than the chest, long eight-sided shape
+3. Shield glows blue with a honeycomb pattern
+4. Bright core in the middle of the shield
+5. White metal frame round it
+6. Helmet with a blue visor
+7. White and blue plates
+8. No gun on show
+
+### `human_demolisher`, Demolisher
+
+A soldier with a big rocket launcher on the shoulder.
+
+1. Soldier with a shoulder launcher
+2. Launcher longer than the body is wide, open bell at the back
+3. Both hands up on it
+4. Head tucked beside the tube
+5. Tan-white plates over black
+6. Grenades and pouches at the belt
+7. Heavy knee plates
+8. Legs braced
+
+### `human_incinerator`, Incinerator
+
+A heavy soldier with fuel tanks on the back, spraying fire from a big flamethrower.
+
+1. Soldier with a flamethrower
+2. Flame at the muzzle
+3. Orange-hot tanks on the back
+4. Hose from tank to gun
+5. Gun at the hip in both hands
+6. Helmet with a blue visor
+7. White plates scorched, orange glow in the joints
+8. Broad, heavy build
+
+### `human_atlas`, Atlas
+
+A towering headless war walker with a rotary cannon for a right arm.
+
+1. Two-legged mech, no driver on show
+2. Six-barrelled rotary cannon as the right arm
+3. Head sunk between enormous shoulders
+4. White slab armour over black joints
+5. Shoulders wider than the hips by half
+6. Left arm ends in a heavy fist
+7. Legs bent back and spread, broad toed feet
+8. Small amber lights
+
+### `human_paladin`, Paladin
+
+A knightly mech behind a tall blue energy barrier.
+
+1. Two-legged mech with a barrier
+2. Barrier nearly as tall as the mech, clear blue, bright rim
+3. Barrier on the left arm
+4. Gun in the right hand
+5. Small helmet head with a blue visor
+6. Blue glowing window in the chest
+7. White armour with blue trim
+8. Upright, thick legs
+
+## Humans: buildings (`Human - Buildings.png`)
+
+### `human_command_nexus`, Command Nexus
+
+A stepped fortress crowned with a cluster of thin glowing blue spires.
+
+1. Fortress with a spire cluster
+2. Tallest spires in the middle, thin aerials around
+3. Blue light running up the spires
+4. Grey-white bevelled blocks in steps
+5. Amber lit windows and doors
+6. Navy banner with the winged emblem
+7. Ramp at the front
+8. Low corner blocks
+
+### `human_extraction_refinery`, Extraction Refinery
+
+A refinery whose big yellow and black arm reaches down into blue crystals.
+
+1. Refinery with a digging arm
+2. Arm bent high, black and yellow
+3. Blue crystals at the arm's foot
+4. Two round storage tanks behind
+5. Bevelled grey blocks
+6. Amber lights
+7. Thin aerials
+8. Blue screens on the wall
+
+### `human_war_academy`, War Academy
+
+A broad barracks with a wide lit gate and navy banners.
+
+1. Barracks with one wide gate
+2. Gate lit amber from inside
+3. Banner on each side of the gate
+4. Sloped, bevelled roof edges
+5. Block-shaped tower on the roof
+6. Two or more aerials
+7. Grey-white walls with dark seams
+8. Crates outside
+
+### `human_ballistics_foundry`, Ballistics Foundry
+
+A long low factory with a wide lit gate and stacked roof machinery.
+
+1. Long low factory
+2. Wide amber gate
+3. Stepped machinery on the roof
+4. Navy banners by the gate
+5. Many thin aerials
+6. Sloping end walls
+7. Yellow warning trims
+8. Crates outside
+
+### `human_armored_operations_center`, Armored Operations Center
+
+A bunker-like garrison with a sloped roof and round silos behind.
+
+1. Bunker garrison
+2. Emblem over the gate on the roof slope
+3. Group of round silos at the back
+4. Wide amber gate
+5. Thick sloped walls
+6. Amber windows
+7. Navy banner
+8. Small tower block on the roof
+
+### `human_mechanized_assembly_plant`, Mechanized Assembly Plant
+
+A yellow gantry frame with a black mech standing inside it.
+
+1. Open gantry with a mech in it
+2. Gantry square, yellow and black, taller than the rest
+3. Mech dark with amber lights
+4. Low grey halls to each side
+5. Amber lit doors
+6. Work platform under the mech
+7. Aerials
+8. Grey bevelled blocks
+
+### `human_bastion_turret`, Bastion Turret
+
+A massive single-barrelled cannon on a squat armoured base with stairs.
+
+1. Single big cannon on a base
+2. Long thick barrel, muzzle glowing orange
+3. Boxy white gun house
+4. Turning ring under it
+5. Eight-sided stepped base
+6. Yellow lit stairs at the front
+7. Corner posts
+8. Blue lights
+
+### `human_skywatch_battery`, Skywatch Battery
+
+A launcher with a rack of big missiles aimed at the sky.
+
+1. Missile launcher on a base
+2. Four or more large pointed missiles
+3. Missiles white with orange tips
+4. Rack tilted up steeply
+5. Turning mount under it
+6. Flat stepped base
+7. Aerials at the corners
+8. Blue lights
+
+### `human_military_research_complex`, Military Research Complex
+
+A round laboratory under a glowing blue glass dome.
+
+1. Round laboratory with a glass dome
+2. Dome clear blue, half a ball
+3. Glowing atom-like globe inside
+4. Ring wall under the dome
+5. Navy banners
+6. Amber gate
+7. Grey bevelled blocks
+8. Small outbuildings
+
+## Elves: units (`Elves - Units.png`)
+
+### `elf_worker`, Wisp Harvester
+
+A hovering insect-like craft of ivory shells round a green crystal.
+
+1. Hovering craft, no legs
+2. Large green glowing crystal on top
+3. Long ivory fins with gold edges
+4. Fins swept back and down like wings
+5. Pointed nose with a feeler
+6. Body low and slim
+7. Gold ribs
+8. Leaf-like tail
+
+### `elf_thornling`, Thornling
+
+A small crouching plant goblin with a leaf blade for an arm.
+
+1. Crouching plant creature
+2. Long leaf blade held low and out
+3. Crest of pointed leaves on the head
+4. Pointed mask with slanted glowing green eyes
+5. Bark-brown sinews with bright green between
+6. Thin limbs with thorns at the elbows
+7. Clawed feet, knees well bent
+8. Other hand open with long fingers
+
+### `elf_sylvan_stalker`, Sylvan Stalker
+
+A slender elven huntress in a split skirt with a thin vine blade.
+
+1. Slender elf woman
+2. Long thin blade held low behind
+3. Tall swept helmet crest
+4. Ivory and gold breastplate
+5. Green leaf shoulders
+6. Long split skirt, violet lining
+7. Long legs, one forward
+8. Green glow at the joints
+
+### `elf_briar_guardian`, Briar Guardian
+
+A horned bark warrior with a tall wooden shield and a leaf sword.
+
+1. Bark giant with a shield
+2. Shield tall, pointed, layered bark
+3. Short broad leaf sword in the other hand
+4. Branching horns
+5. Bark plates like shingles on the shoulders
+6. Green glow in the chest cracks
+7. Broad and hunched
+8. Root-like feet
+
+### `elf_sporeling`, Sporeling
+
+A stumpy creature under a huge glowing violet mushroom cap, throwing spore balls.
+
+1. Mushroom creature
+2. Cap wider than the body is tall
+3. Cap violet, spotted, glowing beneath
+4. Round violet spore ball in the hand
+5. Short woody body
+6. Stubby arms and legs
+7. Dark face with glowing eyes
+8. Loose spores in the air
+
+### `elf_vineweaver`, Vineweaver
+
+An elf archer drawing a big living bow.
+
+1. Elf archer with a drawn bow
+2. Bow of twisted green vine, taller than the torso
+3. Arrow and string pulled back to the cheek
+4. Swept leaf crest
+5. Long green and ivory split skirt
+6. Slim waist, legs apart
+7. Ivory and gold armour
+8. Trailing leaves behind
+
+### `elf_bloomcaster`, Bloomcaster
+
+An elf mage holding up a glowing violet lotus.
+
+1. Elf mage with a flower
+2. Lotus floats above the raised hand
+3. Flower violet and pink, glowing
+4. Tall leaf crest
+5. Long violet and ivory robe, split
+6. Leaf shoulders
+7. Other arm low at the side
+8. Slim, upright
+
+### `elf_rootbound`, Rootbound
+
+A headless-looking lump of knotted roots with huge root claws.
+
+1. Hulking root creature
+2. Head sunk into the chest
+3. Arms reach nearly to the ground
+4. Hands of long root claws
+5. Knotted brown wood, moss between
+6. Green glow in the cracks
+7. Spikes of broken wood on the back
+8. Short thick legs
+
+### `elf_ironbark`, Ironbark
+
+A towering bark knight with layered wooden plate and a leaf blade.
+
+1. Bark knight
+2. Great shoulders of layered bark shingles
+3. Crown of bark horns
+4. Leaf-shaped blade in one hand
+5. Glowing green heart in the chest
+6. Narrow waist under a huge chest
+7. Thick bark forearms
+8. Moss and gold edges
+
+### `elf_carnivora`, Carnivora
+
+A giant snapping flytrap head on a nest of roots.
+
+1. Carnivorous plant, not a person
+2. Mouth wide open, bigger than the body
+3. Rows of long white teeth
+4. Violet-pink throat
+5. Violet and green petals swept back like a mane
+6. Neck a thick green stem
+7. Curling tentacle roots for feet
+8. No eyes
+
+### `elf_treant_colossus`, Treant Colossus
+
+A tree giant with violet blossom on the shoulders.
+
+1. Tree giant on two legs
+2. Violet blossom crowns on both shoulders
+3. Hanging moss under them
+4. Small horned wooden face
+5. Green glowing heart
+6. Long arms with root hands
+7. Trunk-like legs with root feet
+8. Brown bark, much taller than soldiers
+
+### `elf_spore_titan`, Spore Titan
+
+A four-limbed bark beast carrying glowing giant mushrooms on its back.
+
+1. Bark beast on all fours
+2. Three giant mushrooms on the back
+3. Biggest cap wider than the body
+4. Caps violet, lit from beneath
+5. Long front arms with claws
+6. Low horned head
+7. Green glow in the chest
+8. Brown bark, mossy
+
+## Elves: buildings (`Elves - Building.png`)
+
+### `elf_elderheart`, Elderheart
+
+A cathedral of two tall ivory horns over a glowing golden door.
+
+1. Cathedral of horns
+2. Two very tall curved spires side by side
+3. Lower horns fanning out left and right
+4. Pointed golden glowing door
+5. Ivory and gold ribs
+6. Green and blue inlays
+7. Violet blossom trees beside it
+8. Wide symmetric base
+
+### `elf_nectar_well`, Nectar Well
+
+A twisted tree mound holding amber globes, under violet blossom.
+
+1. Tree mound with globes
+2. Three or so amber glowing globes set in it
+3. Violet blossom crown
+4. Thick twisted roots around the globes
+5. One globe low at the front
+6. Moss and leaves
+7. Gold light
+8. Dome-like outline
+
+### `elf_thorn_sanctuary`, Thorn Sanctuary
+
+A hall of overlapping giant thorns with a green banner.
+
+1. Hall of giant thorns
+2. Thorns lean together to one side like sails
+3. Tallest thorns in the middle
+4. Pointed amber glowing doors
+5. Green banner with the leaf sign
+6. Brown and gold wood
+7. Roots at the foot
+8. Violet blossom behind
+
+### `elf_spore_enclave`, Spore Enclave
+
+A root dome with glowing violet mushrooms on top.
+
+1. Root dome with mushrooms
+2. Big clear violet cap in the middle
+3. Smaller caps at both sides
+4. Amber pointed doors, more than one
+5. Woven roots as walls
+6. Thorn spikes at the foot
+7. Violet flowers on the ground
+8. Wide and low
+
+### `elf_genesis_bloom`, Genesis Bloom
+
+A glass globe held in a nest of curling golden roots.
+
+1. Glass globe in roots
+2. Globe large, blue-green and glowing
+3. Golden vines curl up around it
+4. Root arches at the foot
+5. Green light inside with a plant shape
+6. Violet blossom around
+7. Wide round outline
+8. No door needed
+
+### `elf_briar_cathedral`, Briar Cathedral
+
+A mountain of grey bark plates with tall golden doors.
+
+1. Pointed mound of bark plates
+2. Plates overlap like scales
+3. Peak in the middle
+4. Tall pointed glowing door
+5. Two smaller doors beside it
+6. Thorns at the foot
+7. Grey-brown and gold
+8. Heavy, closed outline
+
+### `elf_colossus_grove`, Colossus Grove
+
+A huge old tree with a glowing heart over spreading roots.
+
+1. Great tree
+2. Golden glowing seed in the crown
+3. Thick trunk splitting into branches
+4. Green leaf canopy
+5. Roots spreading wide as arches
+6. Hollows lit gold under the roots
+7. Thorn roots at the edges
+8. Widest at the foot
+
+### `elf_thornspire`, Thornspire
+
+A tower of twisted wood crowned with a fan of thorns.
+
+1. Thorn tower
+2. Fan of seven or so long spikes on top
+3. Spikes ivory at the tips
+4. Narrow twisted trunk
+5. Amber glowing hollow in the trunk
+6. Spreading roots
+7. Green glow in the thorns
+8. No gun
+
+### `elf_sporewatch`, Sporewatch
+
+A tall stem with an open violet lotus aimed at the sky.
+
+1. Flower tower
+2. Large open lotus on top, petals violet to white
+3. Glowing golden heart in the flower
+4. Woody stem
+5. Two small lamp buds on side stems
+6. Golden hollow in the stem
+7. Roots at the foot
+8. Petals point upwards
+
+## Dwarves: units (`Dwarves - Units.png`)
+
+### `dwarf_worker`, Forge Crawler
+
+A tracked mining machine with a great drill on its nose.
+
+1. Tracked vehicle, no driver on show
+2. Big bronze drill with claw blades at the front
+3. Amber glowing windows
+4. Boxy cab set high
+5. Black tracks with round wheels
+6. Dark steel with bronze edges
+7. Exhaust pipe at the back
+8. Short and heavy
+
+### `dwarf_ironguard`, Ironguard
+
+A stout dwarf behind a tall runed shield, a pistol in the other hand.
+
+1. Dwarf with a shield
+2. Shield tall and pointed below, up to the chin
+3. Gold knot sign on a dark blue shield
+4. Pistol in the right hand (the game has a hammer)
+5. Round helmet with a gold band
+6. Long orange beard
+7. Dark steel with gold trim, big round shoulders
+8. Short thick legs
+
+### `dwarf_rune_berserker`, Rune Berserker
+
+A bare-armed dwarf with a glowing blue rune axe and a wild orange beard.
+
+1. Dwarf with an axe
+2. Axe head glows icy blue
+3. Second blade in the other hand
+4. Bare muscled arms
+5. Long braided orange beard
+6. Helmet or headband, bald sides
+7. Leather and fur, little plate
+8. Leaning forwards
+
+### `dwarf_mountainbreaker`, Mountainbreaker
+
+A broad dwarf with an enormous hammer glowing with an orange rune.
+
+1. Dwarf with a giant hammer
+2. Hammer head as big as the torso
+3. Orange glowing rune on the head
+4. Haft held level in both hands
+5. Gold-trimmed shoulders
+6. Helmet, orange beard
+7. Heavy gauntlets
+8. Wide planted legs
+
+### `dwarf_thunderer`, Thunderer
+
+A dwarf gunner with a heavy long gun held across the body.
+
+1. Dwarf with a gun
+2. Gun long and thick with two barrels
+3. Held in both hands, muzzle down to the side
+4. Orange beard
+5. Rounded helmet with gold band
+6. Dark steel, gold trim
+7. Large shoulders
+8. Short legs with knee plates
+
+### `dwarf_longshot`, Longshot
+
+A hooded dwarf sniper with a cloak and a long scoped rifle.
+
+1. Hooded dwarf sniper
+2. Hood dark, eyes or goggles glowing cyan
+3. Brown cloak to the ground
+4. Rifle longer than the dwarf is tall
+5. Scope with a cyan lens
+6. Orange beard under the hood
+7. Rifle aimed down to the side
+8. Leather over dark steel
+
+### `dwarf_bombardier`, Bombardier
+
+A dwarf with a fat gold-mouthed mortar on the shoulder.
+
+1. Dwarf with a hand mortar
+2. Barrel short and very wide
+3. Gold ring round the mouth
+4. Carried at shoulder height
+5. Yellow warning panel on the barrel
+6. Orange beard and helmet
+7. Pouches and belts
+8. Legs apart
+
+### `dwarf_bulwark`, Bulwark
+
+A dwarf in the heaviest plate behind a huge winged-knot shield.
+
+1. Dwarf with a tower shield
+2. Shield as tall as the dwarf
+3. Gold clan sign on dark blue
+4. Gold rim with cut corners
+5. Shoulders larger than the head
+6. Helmet and orange beard
+7. Gun or fist behind the shield
+8. Feet wide apart
+
+### `dwarf_siegebreaker`, Siegebreaker
+
+A dwarf carrying a cannon barrel as thick as his body.
+
+1. Dwarf with a siege cannon
+2. Long barrel, wide open mouth
+3. Held level at the hip and chest
+4. Steel barrel with gold bands
+5. Helmet with goggles, orange beard
+6. Dark heavy armour
+7. Gold knee plates
+8. Leaning back against the weight
+
+### `dwarf_runewarden`, Runewarden
+
+A white-bearded rune lord in a blue cloak with a glowing staff-hammer.
+
+1. Old dwarf with a staff
+2. Staff taller than the dwarf, hammer head on top
+3. Blue crystals glowing round the head
+4. Long white beard
+5. Blue cloak and tabard with a glowing rune
+6. Crown-like helmet
+7. Gold and blue armour
+8. Standing upright
+
+### `dwarf_behemoth`, Behemoth
+
+A squat headless walker with rotary cannons.
+
+1. Two-legged walker, no driver on show
+2. Six-barrelled gun as the right arm
+3. Second arm heavy, with a claw or fist
+4. Wide body with sunk head
+5. Yellow and dark steel panels
+6. Rockets or pods on the shoulders
+7. Bent legs with broad feet
+8. Wider than tall
+
+### `dwarf_iron_golem`, Iron Golem
+
+A towering iron golem with a rune shield as tall as itself.
+
+1. Golem on two legs
+2. Tall shield on the left arm
+3. Blue glowing diamond knot on the shield
+4. Blue rune shield on the chest
+5. Small head between huge shoulders
+6. Dark iron with gold edges (made of iron and rock)
+7. Fist or club in the right hand
+8. Thick block legs
+
+## Dwarves: buildings (`Dwarves - Buildings.png`)
+
+### `dwarf_worldforge_citadel`, Clan Stronghold
+
+A mountain fortress carved as a giant bearded dwarf face with a glowing door in its beard.
+
+1. Giant carved dwarf face
+2. Long stone beard
+3. Amber glowing door in the beard
+4. Helmet with a point
+5. Rock towers on both sides leaning in
+6. Glowing rune bands on the stone
+7. Red banners
+8. Steps at the front
+
+### `dwarf_deepcore_extractor`, Ore Harvestery
+
+A giant upright millstone wheel turning on an axle beside glowing orange crystals.
+
+1. Giant upright wheel
+2. Wheel stone with a glowing runed rim
+3. Thick axle out to one side
+4. Orange glowing crystals at the foot
+5. Stone cradle under the axle
+6. Iron bands
+7. Low, long base
+8. Moss and rubble
+
+### `dwarf_runebound_hall`, Warrior Lodge
+
+A stone lodge with great bull horns on the roof.
+
+1. Lodge with horns
+2. Two big horns curving up from the roof
+3. Log-like stone roof beams
+4. Amber glowing doors, more than one
+5. Gold rune plate in the middle
+6. Sloping buttresses
+7. Steps at the front
+8. Gold bands on the horns
+
+### `dwarf_thunderforge_arsenal`, Marksmith Lodge
+
+A lodge with a giant crossbow-like gun on a stone tower.
+
+1. Lodge with a giant gun on top
+2. Gun long and pointed, on a turning mount
+3. Round gear at its side
+4. Stone tower under it
+5. Amber glowing arched door
+6. Orange crystals at the side
+7. Red banner on a pole
+8. Steps
+
+### `dwarf_grand_anvil`, Rune Scriptorium
+
+A standing ring of runes with an orange crystal floating inside, on a stair.
+
+1. Standing stone ring
+2. Glowing runes round the ring
+3. Big orange crystal floating in the middle
+4. Broad steps up to it
+5. Red banners on both sides
+6. Small lamp pillars
+7. Square stone platform
+8. Open, no roof
+
+### `dwarf_ironclad_bastion`, Iron Bulwark Forge
+
+A forge fortress like a horned stone mask with molten metal pouring from its middle.
+
+1. Fortress like a stone mask
+2. Molten metal falls down the middle
+3. Pool or channel at the foot
+4. Stone horns or tusks curving in
+5. Glowing slit eyes
+6. Stone blocks at both sides with lamps
+7. Amber doors
+8. Wide and low
+
+### `dwarf_titanforge`, Runemechanic Yard
+
+A great stone arch with a golem mech standing under it.
+
+1. Stone arch with a mech
+2. Arch thick, blocky and runed
+3. Glowing bands on the arch legs
+4. Mech grey and gold with orange lights
+5. Chains or cranes above
+6. Stone floor
+7. Orange crystals at the side
+8. Open front
+
+### `dwarf_stonebreaker_cannon`, Stone Bastion
+
+A stone bastion with one huge cannon.
+
+1. Bastion with one cannon
+2. Barrel long and thick with glowing orange rings
+3. Blocky stone gun house
+4. Stepped stone base
+5. Amber door in the base
+6. Gold rune plates
+7. Low and wide
+8. Corner blocks
+
+### `dwarf_stormhammer_battery`, Aerostone Battery
+
+A twin cannon aimed at the sky between two curved stone horns.
+
+1. Twin sky cannon
+2. Two long barrels with glowing orange rings
+3. Barrels aimed up steeply
+4. Two curved stone horns around it
+5. Glowing bands on the horns
+6. Round turning mount
+7. Stone base
+8. Amber lights
+
+## Orcs: units (`Orcs - Units.png`)
+
+### `orc_gretchin_raider`, Raider
+
+A hunched orc in red spiked shoulder plates holding a big square cleaver.
+
+1. Hunched orc on foot
+2. Square notched cleaver on a wooden haft
+3. Red shoulder plates with spikes
+4. Small scowling head pushed forwards, lower tusks
+5. Dark olive skin
+6. Thick iron bracers, big fists
+7. Leather straps and belt, ragged cloth
+8. Squat, wide stance
+
+### `orc_gorefang`, Boneslasher
+
+A leaning orc with a crescent axe and a tail of spiked red plates down its back.
+
+1. Orc leaning into a run
+2. Crescent axe with a long lower horn
+3. Spiked red plates down the back and hip
+4. Spiked crest behind the head
+5. Red shoulder plates
+6. Scowling head, lower tusks, olive skin
+7. Iron bracer on the axe arm
+8. Axe held low and forwards
+
+### `orc_warbrute`, Brute
+
+A huge hunched orc under a great arch of spiked red plates, with a saw-toothed maul.
+
+1. Huge hunched orc
+2. Red layered plates arching over neck and shoulders
+3. Long horns standing all along them
+4. Small scowling head sunk below, short tusks
+5. Massive forearm with a spiked iron bracer
+6. Long rectangular maul with teeth below and iron caps
+7. Olive skin with deep shadows
+8. As wide as tall
+
+### `orc_scrapshot`, Skullshot
+
+An orc gunner with a thick scrap gun at the hip.
+
+1. Orc with a gun
+2. Gun boxy, wide round muzzle glowing orange
+3. Held level in both hands
+4. Ring sight or handle on top
+5. Orange-red shoulder plates
+6. Spike on the back of the head
+7. Loincloth and iron knees
+8. Scowling head, olive skin
+
+### `orc_boomshoota`, Rokketeer
+
+An orc in goggles with a huge red-tipped rocket on the shoulder.
+
+1. Orc with a shoulder rocket
+2. Rocket nose bright red, bigger than the head
+3. Tube of steel with rings, aimed up
+4. Goggles or mask over the eyes
+5. Leather cap with spikes
+6. One hand up on the tube, one at the belt
+7. Red shoulder plate
+8. Loincloth and iron knees
+
+### `orc_deadeye`, Big Zappa
+
+An orc with a crackling blue lightning gun.
+
+1. Orc with an energy gun
+2. Blue lightning at the muzzle
+3. Gun thick, held up diagonally
+4. Blue coils in copper round the barrel
+5. Orange shoulder plates
+6. Spiked cap
+7. Mouth open, olive skin
+8. Leather and iron belt gear
+
+### `orc_crusher`, Ironhide
+
+A heavily armoured orc behind a door-sized iron shield with a white skull.
+
+1. Orc behind a shield
+2. Shield as tall as the orc's body, square
+3. Iron frame with big bolts, red field
+4. White horned skull on it
+5. Handle bar on top of the shield
+6. Spiked cap and orange-red shoulders
+7. Big bare fist and iron bracer
+8. Olive skin
+
+### `orc_bombardier`, Warboar
+
+A small orc riding a huge armoured boar with its mouth wide open.
+
+1. Small orc riding a boar
+2. Boar far bigger than the rider, on four legs
+3. Mouth wide open, red inside, long teeth
+4. Great curved ivory tusks
+5. Iron and bone plates on the head, spiked neck, angry yellow eyes
+6. Dark fur mane and olive hide behind
+7. Rider with horned red shoulders and packs behind the saddle
+8. Head low, about to charge
+
+### `orc_dreadnought`, Wreckmaw
+
+A gigantic pot-bellied orc under a crown of spikes with a skull banner on its pole.
+
+1. Giant orc
+2. Arch of red plates with a row of tall spikes
+3. Small scowling head below it
+4. Bare belly and chest
+5. Torn red banner with a white skull held in front
+6. Red plate on the forearm
+7. Olive skin
+8. Wider than tall
+
+### `orc_stomper`, War Killa
+
+A smoking scrap mech with an orc driver and a giant circular saw.
+
+1. Two-legged scrap mech
+2. Orc's head sticking out on top
+3. Giant toothed saw on one arm
+4. Flames and smoke behind the head
+5. Huge red spiked shoulder boxes
+6. Rusty orange, red and iron plates with skull signs
+7. Other arm long, with a clawed hand
+8. Hunched, thick legs spread
+
+### `orc_dreadmaw`, Scrapwalker
+
+A hunched scrap mech with an orc driver and a double-barrelled cannon arm.
+
+1. Two-legged scrap mech
+2. Orc's head sticking out in front
+3. Long double cannon as one arm
+4. Layered red spiked shoulders arching over
+5. Rust and iron box armour, skull signs
+6. Other arm ends in claws
+7. Legs bent and wide apart
+8. Wider than tall
+
+## Orcs: buildings (`Orcs - Buildings.png`)
+
+### `orc_warlords_landing`, War Camp
+
+A stockade fortress with a giant horned skull over a fiery gate.
+
+1. Fortress with a giant skull
+2. Skull bone-white over the gate, teeth down
+3. Fire-lit gate in its jaws
+4. Walls of dark spiked logs leaning in
+5. Red banners with the white skull
+6. Iron plates nailed on
+7. Spikes along the top
+8. Tent cloth at the side
+
+### `orc_scrap_harvester`, Scrap Extractor
+
+A rusty nodding pump jack beside blue crystals.
+
+1. Pump jack
+2. Long beam with a hammer head, on a leaning frame
+3. Cable down to blue crystals
+4. Rusty yellow-brown iron
+5. Engine house and crates at the back
+6. Fire-lit door
+7. Spikes
+8. Low scrap base
+
+### `orc_bloodpit`, Waaagh! Hut
+
+A round spiked hut between two giant tusks with a skull banner over the door.
+
+1. Round hut with tusks
+2. Two giant ivory tusks, one each side
+3. Red skull banner over the gate
+4. Arched fire-lit gate
+5. Iron plate roof with ribs
+6. Spikes round the roof
+7. Dark timber posts
+8. Wide and low
+
+### `orc_ravagers_den`, Shootin' Post
+
+A rickety watchtower with a double cannon on top.
+
+1. Tower with a cannon
+2. Two-barrelled cannon on the roof
+3. Timber and scrap tower in stages
+4. Red skull banner on its front
+5. Red cloth awnings
+6. Spikes and poles
+7. Fire-lit openings
+8. Crates at the foot
+
+### `orc_warboss_foundry`, Madlab
+
+A spiked shack laboratory with a radar dish and bubbling violet flasks.
+
+1. Shack with a radar dish
+2. Dish on a pole on the roof
+3. Violet glowing flasks in the open front
+4. Red cloth roof
+5. Red skull banner
+6. Spikes all round
+7. Dark timber and iron
+8. Crates and junk
+
+### `orc_warcrusher_depot`, Armor Pit
+
+A domed iron arena ringed with spikes and a furnace-like gate.
+
+1. Round domed hall
+2. Roof of riveted iron plates
+3. Tall spikes in a ring
+4. Big arched gate full of fire
+5. Gate frame of thick iron
+6. Red skull banner
+7. Crates at the side
+8. Dark timber posts
+
+### `orc_scrapworks`, Mek Yard
+
+A scrap gantry with a rusty mech being built under it.
+
+1. Gantry with a mech
+2. Square frame of rusty yellow iron
+3. Mech brown and hunched, in the middle
+4. Fire-lit forge at one side
+5. Hooks and chains
+6. Spikes and poles
+7. Crates and plates
+8. Open front
+
+### `orc_skullbreaker_turret`, Spike Bunker
+
+A spiked scrap bunker with one enormous cannon.
+
+1. Bunker with one cannon
+2. Barrel huge with thick rings, tilted up
+3. Gun in a riveted iron mount
+4. Wall of spikes and logs
+5. Red skull banner in front
+6. Fire-lit slit or door
+7. Square and low
+8. Rust and dark timber
+
+### `orc_skymauler_flak_tower`, Skykrump Tower
+
+A rack of red-tipped rockets aimed at the sky between tusks.
+
+1. Rocket launcher
+2. Three or more fat rockets with red noses
+3. Rockets aimed up steeply
+4. Scrap iron cradle on a mount
+5. Ivory tusks round the base
+6. Dark timber base with spikes
+7. Rust and iron
+8. Fire-lit gaps
+
+## Aliens (`Mobs or Aliens.png`)
+
+### `alien_small`, Voidlurker
+
+A lean black predator with a mane of long red-edged spikes.
+
+1. Four-legged predator
+2. Long curved spikes swept back from head and shoulders
+3. Spikes black with glowing red insides
+4. Red eyes
+5. Open mouth with fangs, glowing red
+6. Glossy black shell, red seams
+7. Long thin clawed legs
+8. Head low, body slim
+
+### `alien_large`, Thornbeast
+
+A massive rock beast with a crystal-studded mossy back and great tusks.
+
+1. Four-legged rock beast
+2. Blue crystals along the back
+3. Green moss on stone plates
+4. Two pairs of big ivory tusks
+5. Glowing blue eyes
+6. Huge front legs, blunt claws
+7. Grey cracked stone hide
+8. Front higher than the back
+
+### `deposit`, crystals in `Workers.png`
+
+A cluster of tall blue crystals growing out of rock.
+
+1. Crystal cluster
+2. Tallest crystal in the middle
+3. Pointed six-sided crystals
+4. Bright clear blue
+5. Glow from inside
+6. Smaller ones leaning outwards
+7. Grey rock at the foot
+8. Wider than tall
+
+## Without a picture of their own
+
+Not built or changed until the owner says what they should look like:
+
+- `elf_lifebloom`
+- `human_rally_flag` (the navy flags in `Human - Units.png` come closest)
+- `orc_drop_pod`
+- `dwarf_stonebreaker_cannon_mobile` and `dwarf_stormhammer_battery_mobile`: the pictures show only the standing versions
+
+## Scores
+
+| Model | Points met | Not met |
+|---|---|---|

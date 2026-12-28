@@ -6,7 +6,7 @@ import torch
 
 from .human_units import FLAME, Kit, strip, vent
 from .human_vanguard import FRAME, GOLD, STEEL, TEAM, WHITE, at, slats
-from .sculpt import Placed, T, along, block, bump, cylinder, hexa, length, metal, over, sculpture, shine, smax, step, tubes, turned, weathered
+from .sculpt import Placed, T, along, block, bump, cylinder, hanging, hexa, length, metal, over, sculpture, shine, smax, step, tubes, turned, weathered
 
 STONE = hexa("8b8c86")
 SKY = hexa("fff2b8")
@@ -416,7 +416,7 @@ def human_rally_flag(m):
 
     def banner(p):
         x, y = p[:, 0], p[:, 1] - 1.21 + 0.06 * p[:, 0]
-        wave = 0.055 * torch.sin(x * 7.5) * step(0.0, 0.25, x)
+        wave = 0.030 * torch.sin(x * 7.5) * step(0.0, 0.25, x)
         edge = torch.stack([0.02 - x, y.abs() - 0.27, x - 0.80 + 0.5 * (0.27 - y.abs())], 1).amax(1)
         return smax(((p[:, 2] - wave).abs() - 0.009) * 0.85, edge, 0.004)
 
@@ -427,4 +427,6 @@ def human_rally_flag(m):
         chevron = (x - 0.20 - 0.8 * y) % 0.11 - 0.055
         marks = step(0.028, 0.024, chevron.abs()) * step(0.16, 0.156, y) * step(0.24, 0.0, (x - 0.31 - 0.8 * y).abs() - 0.0) * ((x - 0.31 - 0.8 * y).abs() < 0.11)
         over(c, (step(0.215, 0.219, y) * step(0.25, 0.246, y) + step(0.1, 0.3, marks)).clamp(max=1), weathered, TEAM * 0.4)
-    m.part("Body", "Team", banner, woven, 420, lambda p: 0.003 * torch.sin(p[:, 0] * 60 + p[:, 1] * 8), 130)
+    m.hang("Loose_Banner_1", (0.02, 1.21, 0))
+    m.part("Loose_Banner_1", "Team", banner, woven, 360, lambda p: 0.003 * torch.sin(p[:, 0] * 60 + p[:, 1] * 8), 130,
+           sway=hanging((0.026, 1.21, 0), (0.80, 1.16, 0), (0, 1, 0), 0.60))

@@ -7,7 +7,7 @@ import torch
 
 from .orc_gorefang import RED, TEAM, flesh, muscle, old_bone, rag
 from .orc_units import Horde, at, hot, orc_stomper, scrap_iron
-from .sculpt import (Placed, T, along, block, bloody, bump, cylinder, ellipsoid, hexa, length, mix, noise, over, rust,
+from .sculpt import (Placed, T, along, block, bloody, bump, cylinder, ellipsoid, hanging, hexa, length, mix, noise, over, rust,
                      sculpture, shine, smax, smin, spline, step, tubes, turned, weathered)
 
 MUD = hexa("5a4632")
@@ -103,7 +103,10 @@ class Camp(Horde):
         self.m.part("Body", "Main", tubes([[(x, 0.02, z, 0.016), (x, high, z, 0.012)]]), rust, 40, lambda p: 0.005 * noise(p, 60, 2))
         f = at(x, high - 0.05, z, ry=yaw)
         self.m.part("Body", "Main", lambda p: tubes([[(0.0, 0.0, -wide * 1.25, 0.010), (0.0, 0.0, wide * 1.25, 0.010)]])(f(p)), old_bone(0.3), 40)
-        self.m.part("Body", "Team", lambda p: torch.stack([(f(p)[:, 0] - 0.010 - 0.008 * torch.sin(f(p)[:, 1] * 30 + f(p)[:, 2] * 30)).abs() - 0.007, f(p)[:, 2].abs() - wide, f(p)[:, 1] - 0.005, -long + 0.05 * torch.sin(f(p)[:, 2] * 90) - f(p)[:, 1]], 1).amax(1) * 0.8, lambda c: rag(c, 0.34), 70)
+        name = "Loose_Banner_%d" % (1 + len(self.m.parents))
+        self.m.hang(name, (x, high - 0.05, z))
+        swing = hanging((0, -0.012, 0), (0, -long, 0), wide=2 * wide)
+        self.m.part(name, "Team", lambda p: torch.stack([(f(p)[:, 0] - 0.010 - 0.008 * torch.sin(f(p)[:, 1] * 30 + f(p)[:, 2] * 30)).abs() - 0.007, f(p)[:, 2].abs() - wide, f(p)[:, 1] - 0.005, -long + 0.05 * torch.sin(f(p)[:, 2] * 90) - f(p)[:, 1]], 1).amax(1) * 0.8, lambda c: rag(c, 0.34), 70, sway=lambda p: swing(f(p)))
         self.skull((x, high + 0.015, z), yaw, 0, 0.62)
 
     def fence(self, spots, high=0.17):
@@ -229,7 +232,8 @@ def orc_bloodpit(m):
     o.skull((-0.330, 0.255, 0.10), 0, 0, 1.2)
     o.skull((-0.330, 0.255, -0.08), 12, 0, 1.0)
     chain = tubes([[(-0.10, 0.66, 0, 0.016), (0.0, 0.62, 0, 0.016)], [(0.0, 0.62, 0, 0.014), (0.0, 0.34, 0, 0.014)]])
-    m.part("Body", "Main", chain, rust, 80, lambda p: 0.007 * torch.sin(p[:, 1] * 170))
+    m.hang("Loose_Chain_1", (0, 0.62, 0))
+    m.part("Loose_Chain_1", "Main", chain, rust, 80, lambda p: 0.007 * torch.sin(p[:, 1] * 170), sway=hanging((0, 0.62, 0), (0, 0.33, 0), wide=0.04))
     o.tusk([(-0.42, 0.10, 0, 0.040), (-0.40, 0.42, 0, 0.036), (-0.26, 0.64, 0, 0.028), (-0.06, 0.67, 0, 0.012)], 110)
 
 

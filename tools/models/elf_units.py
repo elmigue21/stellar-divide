@@ -9,7 +9,7 @@ import torch
 
 from .elf_elderheart import BARK, MOSS, STONE, card, leaf_sheet, on_crown
 from .elf_thornling import CLOTH, GLOW, GOLD, HAIR, IVY, LEATHER, SILVER, SKIN, WOOD, Elf, big, filigree, gilded, near, painted, tresses
-from .sculpt import T, along, bump, cells, cylinder, ellipsoid, hexa, leaf, length, mix, noise, over, sculpture, shine, smax, smin, spline, step, tubes, turned, veins
+from .sculpt import T, along, bump, cells, cylinder, ellipsoid, hanging, hexa, leaf, length, mix, noise, over, sculpture, shine, smax, smin, spline, step, tubes, turned, veins
 
 ROSE, VIOLET, CREAM, POISON = hexa("e85a9a"), hexa("9a6be0"), hexa("fff0cf"), hexa("c8ff4a")
 
@@ -42,7 +42,7 @@ class Grove(Elf):
             c.albedo = c.albedo * (1 - 0.45 * torch.maximum(rim, seam) - 0.25 * veins(torch.stack([q[:, 2], 1.6 - q[:, 1], q[:, 0]], 1), 0.3) * (1 - rim))[:, None]
         self.m.part("Body", "Team", big(shape), paint, 340, lambda p: 0.004 * noise(p, 26, 2), 120)
 
-    def woody(self, node, paths, tris, k=0.05, colour=BARK, sap=0.0, fine=1.0, grid=130, moss=0.8, cut=None, deep=1.0):
+    def woody(self, node, paths, tris, k=0.05, colour=BARK, sap=0.0, fine=1.0, grid=130, moss=0.8, cut=None, deep=1.0, sway=None):
         """Twined roots and limbs with ridged bark, moss on top and sap glowing in the cracks."""
         f = tubes(paths, k)
         ridges = lambda g: 1 - (noise(g, 40 * fine, 2) - 0.5).abs() * 2
@@ -60,14 +60,14 @@ class Grove(Elf):
             c.albedo = mix(c.albedo, mix(MOSS * 0.62, hexa("c9de62"), noise(c.p, 60, 2)), grow)
             if sap:
                 over(c, step(0.50, 0.25, ridge) * step(1 - sap, 1.12 - sap, noise(c.p, 6, 2)), shine, GLOW)
-        self.m.part(node, "Main", (lambda p: smax(f(p), cut(p), 0.02)) if cut else f, paint, tris, lambda p: 0.013 * deep * ridges(grain(p)) + 0.003 * noise(p, 90, 2), grid)
+        self.m.part(node, "Main", (lambda p: smax(f(p), cut(p), 0.02)) if cut else f, paint, tris, lambda p: 0.013 * deep * ridges(grain(p)) + 0.003 * noise(p, 90, 2), grid, sway=sway)
         return f
 
-    def gem(self, node, centre, radii, colour=GLOW, tris=60):
+    def gem(self, node, centre, radii, colour=GLOW, tris=60, sway=None):
         def paint(c):
             shine(c, colour)
             c.glow = mix((colour * 0.8).expand(len(c.p), 3), hexa("fffbd8").expand(len(c.p), 3), step(0.4, 0.75, noise(c.p, 45, 2)) * 0.8)
-        self.m.part(node, "Main", lambda p: ellipsoid(p, centre, radii), paint, tris)
+        self.m.part(node, "Main", lambda p: ellipsoid(p, centre, radii), paint, tris, sway=sway)
 
     def eyes(self, node, centre, apart, radii, colour=GLOW):
         x, y, z = centre
@@ -76,6 +76,8 @@ class Grove(Elf):
 
     def mantle(self, node, centre, count, long, wide, lean, start=0.0, sweep=360.0, out=0.0, colour=CLOTH, tris=70, curl=1.2, cup=2.4, thick=0.010):
         """Leaves spreading from a point; lean 0 stands them up, 90 lays them flat."""
+        if node.startswith("Loose") and node not in self.m.nodes:
+            self.m.hang(node, centre)
         for a in ring(count, start, sweep):
             self.petal(node, "Team" if colour is CLOTH else "Main", colour, lambda p, a=a: turned(turned(turned(p, centre, ry=a), (out, 0, 0), rz=-lean), (0, 0, 0), ry=180), long, wide, tris, curl, cup, thick)
 
@@ -91,18 +93,33 @@ class Grove(Elf):
             under = -(q[:, 1] + 0.22 * high * (r / wide) ** 2 + edge) - 0.20 * high
             return smax(upper, under, 0.02 * wide / 0.3)
 
-        def spot(p):
+        def skin(p):
+            """Warts of two sizes and torn fibres, laid out on the round of the cap so they never stretch."""
             q = place(p)
-            return step(0.36, 0.28, cells(torch.stack([q[:, 0], 0 * q[:, 1], q[:, 2]], 1) / wide * 0.3, 11)[0]) * spots * (q[:, 1] > 0.1 * high)
+            u = q / T(wide, high, wide)
+            warped = u + 0.10 * torch.stack([noise(u + o, 4, 2) for o in (0, 9, 18)], 1)
+            big, _, tone = cells(warped, 3.0)
+            small, _, _ = cells(warped + 5, 7.0)
+            warts = torch.maximum(step(0.36, 0.27, big + 0.05 * noise(u, 14, 2)) * (tone > 0.25), step(0.24, 0.17, small)) * spots * (u[:, 1] > 0.05)
+            a = torch.atan2(q[:, 2], q[:, 0])
+            fibre = noise(torch.stack([torch.cos(a) * 9, torch.sin(a) * 9, u[:, 1] * 1.6], 1), 3, 3)
+            return u, warts, fibre
 
         def above(c):
-            q = place(c.p)
-            r = length(q[:, [0, 2]]) / wide
-            painted(c, CLOTH if team else ROSE, None if not team else CLOTH * 0.55, None if not team else CLOTH)
-            a = torch.atan2(q[:, 2], q[:, 0])
-            c.albedo = c.albedo * (0.80 + 0.20 * step(0.2, 0.7, noise(torch.stack([torch.cos(a) * 3, torch.sin(a) * 3, r * 0.6], 1), 5, 2)))[:, None]
-            c.albedo = mix(c.albedo, c.albedo * 0.45, step(0.90, 0.94, r))
-            c.albedo = mix(c.albedo, (hexa("fffbe8") if not team else CLOTH * 0.42).expand(len(c.p), 3), spot(c.p))
+            u, warts, fibre = skin(c.p)
+            r = length(u[:, [0, 2]])
+            base = CLOTH if team else ROSE
+            painted(c, base, None if not team else base * 0.55, None if not team else base)
+            c.albedo = c.albedo * (0.74 + 0.42 * step(-0.45, 0.45, fibre))[:, None]
+            c.albedo = c.albedo * (0.90 + 0.22 * noise(u, 22, 2))[:, None]
+            # The rim is darker and torn into the fibres
+            c.albedo = c.albedo * (1 - 0.42 * step(0.80, 1.0, r + 0.13 * fibre))[:, None]
+            c.albedo = mix(c.albedo, (base * 0.44 if team else hexa("fffbe8")) * (0.86 + 0.25 * noise(u, 30, 2))[:, None], warts)
+            c.rough = c.rough + (0.92 - c.rough) * warts * 0.8
+
+        def relief(p):
+            _, warts, fibre = skin(p)
+            return wide / 0.3 * (0.013 * warts + 0.004 * fibre)
 
         def gills(c):
             q = place(c.p)
@@ -111,7 +128,7 @@ class Grove(Elf):
             painted(c, CREAM, hexa("a98a6a"))
             c.albedo = c.albedo * (0.45 + 0.6 * fold)[:, None]
             c.glow = lit * (0.55 * (1 - fold) * step(1.0, 0.35, length(q[:, [0, 2]]) / wide))[:, None]
-        self.m.part(node, "Team" if team else "Main", lambda p: smax(dome(p), -(place(p)[:, 1] + 0.13 * high + 0.20 * high * (length(place(p)[:, [0, 2]]) / wide) ** 2), 0.004), above, tris, lambda p: 0.012 * wide / 0.3 * spot(p), 130)
+        self.m.part(node, "Team" if team else "Main", lambda p: smax(dome(p), -(place(p)[:, 1] + 0.13 * high + 0.20 * high * (length(place(p)[:, [0, 2]]) / wide) ** 2), 0.004), above, tris, relief, 130)
         self.m.part(node, "Main", lambda p: smax(dome(p), place(p)[:, 1] + 0.10 * high + 0.20 * high * (length(place(p)[:, [0, 2]]) / wide) ** 2, 0.004), gills, tris // 2, lambda p: 0.010 * wide / 0.3 * torch.sin(torch.atan2(place(p)[:, 2], place(p)[:, 0]) * 46))
 
     def foliage(self, node, lumps, count, size, seed=0, blossoms=0, inside=0.86):
@@ -191,7 +208,7 @@ def elf_sylvan_stalker(m):
     e.body(armour=hexa("5f9a86"))
     e.leaves(SILVER, ((118, 0.20, 1.20), (80, 0.25, 1.23)))
     e.belt(((60, 0.26), (120, 0.30)))
-    e.cloth(True, (0.22, 0.330, -0.42), 760)
+    e.cloth(True, (0.22, 0.330, -0.42))
     e.head(eyes=POISON, war_paint="1f5a4a")
     e.hood()
     e.arm("ArmL", -1, (-0.075, 1.01, -0.250), (0.125, 0.90, -0.285), "4f7a5c")
@@ -208,12 +225,12 @@ def elf_sylvan_stalker(m):
 def elf_briar_guardian(m):
     """The front line: an antlered helm, layered leaf plate and a shield grown from one great leaf."""
     m.thrift = 0.82
-    m.scale = 1.12, 0.91, 1.12
+    m.scale = 1.12, 0.89, 1.12
     e = Grove(m)
     e.body()
     e.leaves(GOLD, ((128, 0.27, 1.17), (100, 0.31, 1.21), (66, 0.29, 1.245)))
     e.belt(((40, 0.36), (92, 0.38), (140, 0.36)), (SILVER, IVY))
-    e.cloth(False, (0.30, 0.250, -0.28), 600)
+    e.cloth(False, (0.30, 0.250, -0.28))
     e.head()
 
     def helm(p):
@@ -264,8 +281,8 @@ def elf_sporeling(m):
             c.albedo = mix(c.albedo, hexa("ee7a98").expand(len(c.p), 3), bump(length(c.p[:, 1:] - T(0.905, s * 0.085)), 0.022) * (c.p[:, 0] > 0.02) * 0.6)
     m.part("Body", "Main", trunk, face, 420, lambda p: 0.004 * noise(p * T(1, 0.12, 1), 80, 2), density=1.3)
     e.cap("Body", (-0.01, 1.075, 0), 0.360, 0.290, 6, 560)
-    e.mantle("Body", (0, 0.80, 0), 7, 0.24, 0.085, 122, 10, out=0.110, colour=IVY, tris=50)
-    e.mantle("Body", (0, 0.56, 0), 6, 0.26, 0.095, 142, 40, out=0.150, colour=SILVER, tris=50)
+    e.mantle("Loose_Leaf_1", (0, 0.80, 0), 7, 0.24, 0.085, 122, 10, out=0.110, colour=IVY, tris=50)
+    e.mantle("Loose_Leaf_2", (0, 0.56, 0), 6, 0.26, 0.095, 142, 40, out=0.150, colour=SILVER, tris=50)
     for x, z, y, r in ((-0.17, 0.12, 0.62, 0.070), (-0.20, -0.04, 0.66, 0.085), (-0.14, -0.15, 0.58, 0.060)):
         e.gem("Body", (x, y, z), (r, r * 1.1, r), POISON, 80)
     for name, s in (("LegL", -1), ("LegR", 1)):
@@ -284,7 +301,7 @@ def elf_sporeling(m):
 @sculpture
 def elf_vineweaver(m):
     """A sorceress who drifts on a skirt of living vines and commands them with an orb."""
-    m.thrift = 0.9
+    m.thrift = 0.84
     m.scale = 1.0, 0.95, 1.0
     e = Grove(m)
     e.body(armour=hexa("b48ae0"))
@@ -293,14 +310,15 @@ def elf_vineweaver(m):
     e.head(eyes=hexa("d9a0ff"), war_paint="7a3fb0")
     e.hair(hexa("c9d8ff"), 560)
     e.circlet()
-    e.cloth(True, (0.16, 0.330, -0.38), 700)
+    e.cloth(True, (0.16, 0.330, -0.38))
     vines = []
     for k, a in enumerate(ring(11, 8)):
         a, long = a * pi / 180, 0.25 + 0.07 * (k % 3)
         r = lambda d, t: (d * cos(a + t), d * sin(a + t))
         pts = ((0.05, 0.0, 0.88, 0.036), (0.13, 0.35, 0.62, 0.042), (0.16, 0.9, 0.34, 0.036), (long * 0.8, 1.25, 0.10, 0.028), (long + 0.05, 1.6, 0.035, 0.016), (long, 1.95, 0.09, 0.003))
         vines.append(spline([(r(d, t)[0], y, r(d, t)[1], w) for d, t, y, w in pts]))
-    e.woody("Body", vines, 1000, 0.02, hexa("6f9a4a"), 0.45, 1.6, 170, 0.0, lambda p: -p[:, 1], 0.6)
+    # The vines and the leaves of the belt swing together
+    e.woody("Loose_Leaf_1", vines, 860, 0.02, hexa("6f9a4a"), 0.45, 1.6, 170, 0.0, lambda p: -p[:, 1], 0.6, hanging((0, 0.80, 0), (0, 0.03, 0), wide=0.8))
     e.arm("ArmL", -1, (-0.02, 1.06, -0.265), (0.210, 1.16, -0.260), "d9c4f7")
     e.arm("ArmR", 1, (-0.045, 1.00, 0.255), (0.165, 0.985, 0.260), "d9c4f7")
     whip = tubes([spline([(0.23, 1.16, -0.27, 0.014), (0.36, 1.30, -0.36, 0.015), (0.50, 1.22, -0.26, 0.013), (0.46, 1.08, -0.14, 0.010), (0.56, 1.02, -0.10, 0.003)])])
@@ -337,13 +355,13 @@ def flower_head(e, node, centre, tilt, size, inner=ROSE, core=hexa("ffd24a"), ro
 @sculpture
 def elf_bloomcaster(m):
     """An elf who carries a cannon of a flower on their shoulder."""
-    m.thrift = 0.92
+    m.thrift = 0.84
     m.scale = 1.0, 0.96, 1.0
     e = Grove(m)
     e.body(armour=hexa("f0a6b8"))
     e.leaves(IVY, ((118, 0.22, 1.19), (84, 0.25, 1.22)))
     e.belt()
-    e.cloth(True, (0.36, 0.220, -0.26), 480)
+    e.cloth(True, (0.36, 0.220, -0.26))
     e.head(war_paint="b03f6a")
     e.hair(hexa("ff9a6a"), 480)
     e.arm("Body", -1, (0.00, 1.01, -0.235), (0.190, 1.06, -0.12))
@@ -363,7 +381,10 @@ def tree_face(e, node, x, y, z, size, colour=GLOW):
             + [[(x + 0.015 * size, y + 0.02 * size, 0, 0.022 * size), (x + 0.040 * size, y - 0.055 * size, 0, 0.028 * size)]], 130, 0.02)
     m = e.m
     beard = tubes([spline([(x - 0.01, y - 0.075 * size, s * 0.028 * size, 0.030 * size), (x + 0.02 * size, y - 0.15 * size, s * 0.030 * size, 0.026 * size), (x, y - (0.24 - 0.012 * s * s) * size, s * 0.022 * size, 0.003)]) for s in (-2, -1, 0, 1, 2)], 0.01)
-    m.part(node, "Main", beard, lambda c: tresses(c, MOSS, beard(c.p, True)[1]), 170, lambda p: 0.008 * noise(beard(p, True)[1], 75, 2))
+    root = (x, y - 0.075 * size, 0)
+    m.hang("Loose_Beard_1", root, node)
+    m.part("Loose_Beard_1", "Main", beard, lambda c: tresses(c, MOSS, beard(c.p, True)[1]), 170, lambda p: 0.008 * noise(beard(p, True)[1], 75, 2),
+           sway=hanging(root, (x, y - 0.24 * size, 0), wide=0.16 * size))
 
 
 def fist(x, y, z, r, fingers, reach, forward=1.0):
@@ -391,7 +412,7 @@ def elf_rootbound(m):
     e.woody("Body", horns, 260, 0.012, WOOD, 0, 1.3, moss=0.3)
     e.mantle("Body", (0.02, 1.235, 0), 7, 0.36, 0.130, 108, 50, 300, out=0.09, tris=80)
     e.mantle("Body", (0.0, 1.27, 0), 5, 0.27, 0.105, 74, 90, 230, out=0.06, tris=70)
-    e.mantle("Body", (0, 0.70, 0), 6, 0.30, 0.090, 158, 20, out=0.115, tris=60)
+    e.mantle("Loose_Leaf_1", (0, 0.70, 0), 6, 0.30, 0.090, 158, 20, out=0.115, tris=60)
     for node, s in (("ArmL", -1), ("ArmR", 1)):
         m.node(node, (0.03, 1.19, s * 0.17))
         e.woody(node, [spline([(0.03, 1.19, s * 0.15, 0.062), (-0.02, 1.02, s * 0.30, 0.050), (0.06, 0.82, s * 0.36, 0.044), (0.20, 0.68, s * 0.33, 0.050)]), spline([(0.0, 1.16, s * 0.17, 0.040), (0.03, 0.98, s * 0.33, 0.036), (0.12, 0.76, s * 0.33, 0.034), (0.20, 0.68, s * 0.33, 0.040)])] + fist(0.21, 0.68, s * 0.33, 0.050, 4, 0.30), 640, 0.025, sap=0.4, grid=150)
@@ -437,8 +458,8 @@ def elf_carnivora(m):
     e = Grove(m)
     green = hexa("6fae3f")
     e.woody("Body", [spline([(0.12, 0.72 + 0.05 * sin(a), 0.10 * cos(a), 0.105), (-0.08, 0.80 + 0.09 * sin(a), 0.13 * cos(a), 0.130), (-0.28, 0.76 + 0.05 * sin(a), 0.07 * cos(a), 0.090), (-0.45, 0.66, 0, 0.055), (-0.56, 0.72, 0, 0.030), (-0.62, 0.84, 0, 0.004)]) for a in (0.5, 2.6, 4.7)], 700, 0.04, green, 0.4, moss=0.2, grid=150)
-    e.mantle("Body", (-0.05, 0.86, 0), 9, 0.40, 0.150, 82, 20, out=0.05, tris=90)
-    e.mantle("Body", (-0.10, 0.92, 0), 6, 0.30, 0.110, 52, 60, out=0.03, tris=70)
+    e.mantle("Loose_Petal_1", (-0.05, 0.86, 0), 9, 0.40, 0.150, 82, 20, out=0.05, tris=90)
+    e.mantle("Loose_Petal_1", (-0.10, 0.92, 0), 6, 0.30, 0.110, 52, 60, out=0.03, tris=70)
     for x, z in ((-0.10, 0.0), (0.02, 0.10), (0.0, -0.10)):
         e.gem("Body", (x, 0.955, z), (0.060, 0.075, 0.060), hexa("ff9a3a"), 60)
     m.node("Turret", (0.10, 0.85, 0))
@@ -520,7 +541,7 @@ def elf_spore_titan(m):
         c.albedo = c.albedo * (0.70 + 0.35 * noise(c.p * T(1, 0.10, 1), 60, 2))[:, None]
         c.albedo = mix(c.albedo, hexa("8a5fc0").expand(len(c.p), 3), step(0.50, 0.38, cells(c.p, 9)[0]) * 0.35)
     e.woody("Body", [spline([(0.09 * cos(a), 0.55, 0.13 * sin(a), 0.075), (0.12 * cos(a + 0.6), 0.70, 0.18 * sin(a + 0.6), 0.080), (0.10 * cos(a + 1.2), 0.88, 0.13 * sin(a + 1.2), 0.060)]) for a in ring(6, 0.2, 2 * pi)], 700, 0.03, sap=0.4, grid=150)
-    e.mantle("Body", (0, 0.86, 0), 7, 0.25, 0.095, 118, 25, out=0.13, colour=IVY, tris=60)
+    e.mantle("Loose_Leaf_1", (0, 0.86, 0), 7, 0.25, 0.095, 118, 25, out=0.13, colour=IVY, tris=60)
     for x, y, z, w, t in ((0.12, 0.72, 0.20, 0.090, 0), (-0.10, 0.76, -0.22, 0.110, 0), (-0.20, 0.66, 0.08, 0.090, 0), (0.05, 0.60, -0.24, 0.075, 0)):
         e.cap("Body", (x, y, z), w, w * 0.65, t, 110, team=False)
     m.node("Turret", (0, 0.92, 0))
@@ -531,12 +552,14 @@ def elf_spore_titan(m):
     m.part("Turret", "Main", mouth, lambda c: painted(c, hexa("4a1f4a")), 60)
     e.cap("Turret", (0.0, 1.235, 0), 0.440, 0.300, -5, 900)
     beads = []
+    m.hang("Loose_Bead_1", (0, 1.16, 0), "Turret")
     for k, a in enumerate(ring(14, 5)):
         a = a * pi / 180
         x, z, low = 0.33 * cos(a), 0.33 * sin(a), 1.02 - 0.05 * (k % 3)
         beads.append((x, low, z))
-        m.part("Turret", "Main", tubes([[(x, 1.20, z, 0.006), (x, low, z, 0.005)]]), lambda c: painted(c, CREAM), 20)
-        e.gem("Turret", (x, low, z), (0.020, 0.027, 0.020), POISON, 30)
+        swing = hanging((x, 1.16, z), (x, low - 0.02, z), wide=0.05)
+        m.part("Loose_Bead_1", "Main", tubes([[(x, 1.20, z, 0.006), (x, low, z, 0.005)]]), lambda c: painted(c, CREAM), 20, sway=swing)
+        e.gem("Loose_Bead_1", (x, low, z), (0.020, 0.027, 0.020), POISON, 30, swing)
     for x, z, y in ((0.0, 0.0, 1.55), (-0.14, 0.14, 1.485), (-0.12, -0.16, 1.48)):
         e.gem("Turret", (x, y - 0.02, z), (0.055, 0.050, 0.055), POISON, 80)
     for s in (1, -1):
@@ -551,8 +574,8 @@ def elf_lifebloom(m):
     e = Grove(m)
     e.woody("Body", [spline([(0.19 * cos(a), 0.012, 0.19 * sin(a), 0.010), (0.10 * cos(a + 0.4), 0.06, 0.10 * sin(a + 0.4), 0.034), (0.04 * cos(a + 1.2), 0.22, 0.04 * sin(a + 1.2), 0.036), (0.035 * cos(a + 2.4), 0.46, 0.035 * sin(a + 2.4), 0.026)]) for a in ring(6, 0, 2 * pi)], 620, 0.02, hexa("8fbf5a"), 0.4, 1.5, moss=0.2, cut=lambda p: -p[:, 1])
     e.mantle("Body", (0, 0.07, 0), 6, 0.24, 0.085, 74, 30, out=0.05, colour=IVY, tris=60)
-    e.mantle("Body", (0, 0.46, 0), 6, 0.34, 0.120, 66, 0, tris=90)
-    e.mantle("Body", (0, 0.47, 0), 5, 0.36, 0.115, 32, 20, tris=90)
+    e.mantle("Loose_Petal_1", (0, 0.46, 0), 6, 0.34, 0.120, 66, 0, tris=90)
+    e.mantle("Loose_Petal_1", (0, 0.47, 0), 5, 0.36, 0.115, 32, 20, tris=90)
     e.gem("Body", (0, 0.68, 0), (0.095, 0.150, 0.095), tris=160)
     hold = tubes([spline([(0.02 * cos(a), 0.46, 0.02 * sin(a), 0.014), (0.115 * cos(a), 0.62, 0.115 * sin(a), 0.012), (0.085 * cos(a + 0.5), 0.80, 0.085 * sin(a + 0.5), 0.010), (0.02 * cos(a + 1), 0.92, 0.02 * sin(a + 1), 0.002)]) for a in ring(3, 0.4, 2 * pi)], 0.01)
     m.part("Body", "Main", hold, gilded, 260)

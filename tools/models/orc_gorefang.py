@@ -2,7 +2,7 @@
 through them, rusted scrap grafted onto flesh, and blood over everything."""
 import torch
 
-from .sculpt import (T, along, block, bloody, bone, bump, cape, cells, cloth, cylinder, ellipsoid, hexa, leather, length, metal, mix,
+from .sculpt import (T, along, block, bloody, bone, bump, cells, cloth, cylinder, drape, ellipsoid, hexa, leather, length, metal, mix,
                      noise, over, rust, sculpture, shine, skin, smax, smin, spline, step, tubes, turned, weathered)
 
 GREEN, SORE, MEAT, RED, HIDE, TEAM = hexa("5a6b30"), hexa("70402a"), hexa("8e1f18"), hexa("ff2a12"), hexa("5b4028"), hexa("f0f0f0")
@@ -189,12 +189,16 @@ class Orc:
     def belt(self):
         # Belt, ragged hide in front
         self.m.part("Body", "Main", lambda p: smax(trunk(p) - 0.016, (p[:, 1] - 0.605 + 0.1 * p[:, 0]).abs() - 0.036, 0.01), lambda c: leather(c, HIDE), 200, lambda p: 0.006 * noise(p, 40, 2))
-        self.m.part("Body", "Team", lambda p: cape(p * T(-1, 1, 1), 0.60, 0.20, (0.085, 0.115), (-0.150, -0.185), 0.08, 8, 0.014, ragged), lambda c: rag(c, 0.30 + 0.8 * (0.42 - c.p[:, 1]).clamp(min=0)), 170,
-               lambda p: 0.004 * noise(p, 60, 2))
+        cloth = drape(0.60, 0.20, (0.085, 0.115), (-0.150, -0.185), 0.08, 8, 0.014, ragged, True, 5, 8)
+        self.m.hang("Loose_Loincloth_1", cloth.pivot)
+        self.m.part("Loose_Loincloth_1", "Team", cloth.shape, lambda c: rag(c, 0.30 + 0.8 * (0.42 - c.p[:, 1]).clamp(min=0)), 0,
+                    lambda p: 0.004 * noise(p, 60, 2), sway=cloth.sway, sheet=cloth.sheet)
 
-    def banner(self, low=0.20, wide=0.30, back=-0.37, tris=400):
-        self.m.part("Body", "Team", lambda p: cape(p, 1.10, low, (0.20, wide), (-0.215, back), 0.09, 10, 0.026, lambda u: ragged(u) * 1.6), lambda c: rag(c, 0.24 + 0.6 * (0.55 - c.p[:, 1]).clamp(min=0)), tris,
-               lambda p: 0.004 * noise(p, 60, 2), 140)
+    def banner(self, low=0.20, wide=0.30, back=-0.37):
+        cape = drape(1.10, low, (0.20, wide), (-0.215, back), 0.09, 10, 0.026, lambda u: ragged(u) * 1.6, cols=14)
+        self.m.hang("Loose_Cape_1", cape.pivot)
+        self.m.part("Loose_Cape_1", "Team", cape.shape, lambda c: rag(c, 0.24 + 0.6 * (0.55 - c.p[:, 1]).clamp(min=0)), 0,
+                    lambda p: 0.004 * noise(p, 60, 2), sway=cape.sway, sheet=cape.sheet)
 
     def fist(self, node="ArmL", pivot=True):
         # Left arm: a bare fist, red to the elbow
@@ -273,24 +277,3 @@ class Orc:
             self.m.part(name, "Main", lambda p, x=x, z=z: smax(ellipsoid(p, (0.100 + x, 0.385, z), (0.080, 0.095, 0.098)), 0.075 + x - p[:, 0], 0.012), lambda c: (rust(c), bloody(c, torch.full((len(c.p),), 0.30))), 90,
                    lambda p: 0.007 * noise(p, 30, 3))
             self.m.part(name, "Main", tubes([[(0.135 + x, 0.39, z, 0.022), (0.225 + x, 0.425, z, 0.002)]]), old_bone(0.40), 40)
-
-
-@sculpture
-def orc_gorefang(m):
-    m.thrift = 0.9
-    m.scale = 1.18, 1.18, 1.24  # looms over everyone else
-    o = Orc(m)
-    o.torso()
-    o.head()
-    o.crown()
-    o.scrap_shoulder()
-    o.skull((0.075, 1.205, 0.290), -35, 0, 1.25)
-    o.skull((-0.050, 1.215, 0.345), -80, 0, 1.1)
-    o.belt()
-    o.skull((0.190, 0.600, 0.0), 0, 0, 1.15)
-    o.skull((0.120, 0.580, 0.150), -50, 0, 0.85)
-    o.banner()
-    o.fist()
-    o.stump()
-    o.cleaver()
-    o.legs()

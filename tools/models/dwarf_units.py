@@ -6,7 +6,7 @@ from math import cos, pi, sin
 import torch
 
 from .dwarf_ironguard import BEARD, BLUSH, BRONZE, FIRE, FUR, IRON, LEATHER, SKIN, TEAM, Dwarf, barrel, bronze, dents, hammered, marks, rivets
-from .sculpt import (T, along, block, bump, cells, cloth, cylinder, ellipsoid, hair, hexa, leather, length, metal, mix, noise, over,
+from .sculpt import (T, along, block, bump, cells, cloth, cylinder, ellipsoid, hair, hanging, hexa, leather, length, metal, mix, noise, over,
                      sculpture, shine, skin, smax, smin, spline, step, tubes, turned)
 
 RUNE = hexa("6fd8ff")
@@ -174,7 +174,7 @@ def dwarf_worker(m):
     brim = lambda p: smax(ellipsoid(p, (0.03, 1.115, 0), (0.215, 0.030, 0.185)), -helm(p) - 0.05, 0.01)
     m.part("Body", "Team", lambda p: smax(smin(helm(p), brim(p), 0.015), 1.095 - p[:, 1], 0.010), lambda c: (hammered(c, TEAM), over(c, step(0.018, 0.014, c.p[:, 2].abs()) * (c.p[:, 1] > 1.15), hammered, TEAM * 0.55)), 260, lambda p: dents(p) + 0.006 * step(0.018, 0.014, p[:, 2].abs()) * (p[:, 1] > 1.15))
     m.part("Body", "Main", lambda p: cylinder(p, (0.170, 1.190, 0), (1, 0.15, 0), 0.044, 0.035, 0.008), lambda c: (bronze(c), over(c, step(0.032, 0.028, length(c.p[:, 1:] - T(1.193, 0))) * (c.p[:, 0] > 0.18), shine, HOT)), 80)
-    d.beard(hexa("d9a441"), 760)
+    d.beard(hexa("d9a441"), 590)
     crate = at(-0.345, 0.80, 0, rz=-6)
 
     def slatted(c):
@@ -237,12 +237,14 @@ def dwarf_rune_berserker(m):
         for z in (0.018, -0.018):
             crest.append(spline([(x, y, z, 0.030), (0.01 + 0.19 * cos(a + 0.45), 1.10 + 0.21 * sin(a + 0.45), z * 1.2, 0.028), (0.0 + 0.27 * cos(a + 0.65) - 0.03, 1.10 + 0.30 * sin(a + 0.65), z * 0.6, 0.003)]))
     mane = tubes(crest, 0.012)
-    m.part("Body", "Team", mane, lambda c: hair(c, TEAM, mane(c.p, True)[1]), 420, lambda p: 0.008 * noise(mane(p, True)[1], 170, 2), 130)
-    d.beard(hexa("e8742a"), 800)
+    m.hang("Loose_Mane_1", (0.01, 1.28, 0))
+    m.part("Loose_Mane_1", "Team", mane, lambda c: hair(c, TEAM, mane(c.p, True)[1]), 420, lambda p: 0.008 * noise(mane(p, True)[1], 170, 2), 130,
+           sway=lambda p: ((p[:, 2] / 0.08 + 0.5).clamp(0, 1), ((length(p[:, :2] - T(0.01, 1.10)) - 0.19) / 0.11).clamp(0, 1)))
+    d.beard(hexa("e8742a"), 620)
     for s in (1, -1):
         d.plate("Body", at(0.0, 0.945, s * 0.375, rx=-s * 22), (0.125, 0.045, 0.095), 0.036, (0.4, 0.3), True)
         m.part("Body", "Main", tubes([[(x, 0.97, s * 0.39, 0.026), (x * 1.2, 1.09, s * 0.47, 0.002)] for x in (-0.075, 0.0, 0.075)]), bronze, 90)
-    d.cloak(0.24, 0.26, -0.42, 300, -0.27)
+    d.cloak(0.24, 0.26, -0.42, -0.27)
     for node, s, elbow, hand in (("ArmL", -1, (0.03, 0.72, -0.47), (0.24, 0.72, -0.44)), ("ArmR", 1, (0.0, 0.72, 0.475), (0.20, 0.80, 0.465))):
         m.node(node, (0, 0.92, s * 0.36))
         limb = tubes([[(0, 0.92, s * 0.34, 0.098), (0.01, 0.82, s * 0.43, 0.100), (*elbow, 0.074)], [(*elbow, 0.080), (*hand, 0.058)]], 0.03)
@@ -268,7 +270,7 @@ def dwarf_mountainbreaker(m):
     d.helmet(False)
     horns = tubes([spline([(0.01, 1.13, s * 0.125, 0.036), (0.02, 1.16, s * 0.215, 0.032), (0.05, 1.25, s * 0.255, 0.020), (0.07, 1.34, s * 0.230, 0.003)]) for s in (1, -1)])
     m.part("Body", "Main", horns, lambda c: (setattr(c, "albedo", hexa("d9c7a0") * (0.55 + 0.6 * noise(c.p * T(1, 0.4, 1), 70, 2))[:, None]), over(c, step(0.165, 0.158, c.p[:, 2].abs()), bronze)), 170, lambda p: 0.005 * torch.sin(p[:, 1] * 160))
-    d.beard(hexa("8a8f96"), 760)
+    d.beard(hexa("8a8f96"), 590)
     for s in (1, -1):
         for k, (y, z, w) in enumerate(((1.005, 0.375, 0.175), (0.925, 0.430, 0.150), (0.850, 0.465, 0.125))):
             d.plate("Body", at(0.0, y, s * z, rx=-s * (14 + 10 * k)), (w, 0.050, w * 0.80), 0.045, (0.7, 0.5), k == 0 or k == 1, tris=100)
@@ -301,12 +303,12 @@ def dwarf_thunderer(m):
     d.body()
     d.belt()
     d.skirt()
-    d.cloak(0.28, 0.29, -0.42, 320, -0.26)
+    d.cloak(0.28, 0.29, -0.42, -0.26)
     d.fur(hexa("8a7050"), 480)
     d.shoulders()
     d.face(hexa("3a2a22"))
     d.helmet()
-    d.beard(hexa("3a2a22"), 760)
+    d.beard(hexa("3a2a22"), 590)
     gun_arms(d, (0.17, 0.66, 0.33), (0.44, 0.70, 0.02))
     d.stock("ArmR", (0.38, 0.755, 0.10), (-0.03, 0.70, 0.40))
     d.barrel("ArmR", (0.78, 0.82, -0.16), (0.26, 0.755, 0.19), 0.052, 0.74, (0.04, 0.40, 0.72), tris=230, flare=1.0)
@@ -323,14 +325,14 @@ def dwarf_longshot(m):
     d.body(LEATHER * 1.3)
     d.belt()
     d.skirt()
-    d.cloak(0.12, 0.36, -0.46, 440, -0.26)
+    d.cloak(0.12, 0.36, -0.46, -0.26)
     d.face(hexa("b8a184"))
     hood = lambda p: smin(ellipsoid(p, (-0.005, 1.105, 0), (0.170, 0.175, 0.160)), tubes([[(-0.05, 1.18, 0, 0.09), (-0.20, 1.17, 0, 0.045), (-0.29, 1.09, 0, 0.005)], [(-0.02, 0.985, 0.17, 0.080), (-0.02, 0.985, -0.17, 0.080)]], 0.05)(p), 0.05)
     opening = lambda p: ellipsoid(p, (0.165, 1.06, 0), (0.165, 0.130, 0.112))
     m.part("Body", "Team", lambda p: smax(hood(p), -opening(p), 0.012), lambda c: (cloth(c, TEAM, 0.9), over(c, step(0.026, 0.021, opening(c.p)), cloth, TEAM * 0.5)), 340, lambda p: 0.006 * noise(p, 26, 2))
     for s in (1, -1):
         m.part("Body", "Main", lambda p, s=s: cylinder(p, (0.150, 1.068, s * 0.048), (1, 0, 0), 0.040, 0.030, 0.006), lambda c: (bronze(c), over(c, step(0.028, 0.024, length(torch.stack([c.p[:, 1] - 1.068, c.p[:, 2].abs() - 0.048], 1))) * (c.p[:, 0] > 0.165), shine, RUNE)), 60, density=1.3)
-    d.beard(hexa("b8a184"), 760)
+    d.beard(hexa("b8a184"), 590)
     for s in (1, -1):
         d.plate("Body", at(0.0, 0.930, s * 0.360, rx=-s * 20), (0.115, 0.040, 0.095), 0.034, (0.3, 0.2), tris=60)
     gun_arms(d, (0.17, 0.72, 0.30), (0.50, 0.74, 0.02))
@@ -354,7 +356,7 @@ def dwarf_bombardier(m):
     d.shoulders()
     d.face(hexa("e0b04a"))
     d.helmet()
-    d.beard(hexa("e0b04a"), 760)
+    d.beard(hexa("e0b04a"), 590)
 
     def bomb(node, x, y, z, r):
         m.part(node, "Main", lambda p: smin(length(p - T(x, y, z)) - r, cylinder(p, (x, y + r * 1.02, z), (0, 1, 0), r * 0.34, r * 0.18, 0.004), 0.006), lambda c: (hammered(c, IRON * 0.7), over(c, step(r * 1.0, r * 1.04, c.p[:, 1] - y), shine, FIRE), over(c, step(r * 0.16, r * 0.12, (c.p[:, 1] - y).abs()), bronze)), 90)
@@ -392,7 +394,9 @@ def buried_head(d, x=0.10, y=1.02, beard=BEARD, team=True):
     d.plate("Body", at(x + 0.090, y + 0.055, 0, rz=6), (0.016, 0.050, 0.016), 0.010, colour=BRONZE, tris=30, trim=0, studs=False)
     locks = [spline([(x + 0.075 - 0.05 * a * a, y - 0.045, a * 0.085, 0.030), (x + 0.150 - 0.06 * a * a, y - 0.13, a * 0.115, 0.034), (x + 0.170 - 0.05 * a * a, y - 0.27 + 0.05 * abs(a), a * 0.075, 0.005)]) for a in (-1, -0.66, -0.33, 0, 0.33, 0.66, 1)]
     f = tubes(locks, 0.008)
-    m.part("Body", "Main", f, lambda c: hair(c, beard, f(c.p, True)[1]), 260, lambda p: 0.006 * noise(f(p, True)[1], 190, 2))
+    m.hang("Loose_Beard_1", (x + 0.10, y - 0.09, 0))
+    m.part("Loose_Beard_1", "Main", f, lambda c: hair(c, beard, f(c.p, True)[1]), 260, lambda p: 0.006 * noise(f(p, True)[1], 190, 2),
+           sway=hanging((x + 0.10, y - 0.09, 0), (x + 0.17, y - 0.27, 0), wide=0.26))
 
 
 @sculpture
@@ -453,7 +457,7 @@ def dwarf_runewarden(m):
     m.reach = 1.3
     d = Forge(m)
     great_body(d, 0.96)
-    d.cloak(0.06, 0.34, -0.44, 420, -0.26)
+    d.cloak(0.06, 0.34, -0.44, -0.26)
     buried_head(d, 0.10, 1.02, hexa("e9e4da"))
     for s in (1, -1):
         d.plate("Body", at(-0.02, 1.00, s * 0.335, rx=-s * 14), (0.140, 0.065, 0.110), 0.045, (0.5, 0.3), True, tris=90, runes=lambda q, s=s: marks(q[:, 0] + 0.02, q[:, 1], 0.045) * (q[:, 2] * s > 0.06), light=RUNE)

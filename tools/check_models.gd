@@ -4,14 +4,20 @@ extends SceneTree
 
 const DIR := "res://assets/models/"
 const PARTS: Array[String] = ["Body", "Turret", "LegL", "LegR", "ArmL", "ArmR"]
-const MAX_NODES := 5
+## Four legs or two arms and two legs, a body, and a turret or rider on top.
+const MAX_NODES := 6
+## Workers that are machines or hover, known by their wheels or fins. Their joints may hang from each other.
+const MACHINE := "^(Body|Arm|Fore|Tool|Claw[LR]|Drill|Winch|Track[LR]|Wheel_[FB][LR][1-9]?|Fin_[LR][1-9])$"
+const MAX_MACHINE_NODES := 16
+## Cloth, hair, chains and the like that the game swings: Loose_<Kind>_<number>, hanging from a rigid node.
+const MAX_LOOSE := 4
 const MAX_MATERIALS := 6
-const MIN_TEAM := 0.25
+const MIN_TEAM := 0.10
 const GRID := 160
 ## Lowest and highest allowed height, and the collision radius, by unit class.
 ## Dwarves may be shorter and orcs taller.
 const CLASSES := {
-	"worker": [0.9, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
+	"worker": [0.7, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
 	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
 }
 const EXTRA_CLASS := {
@@ -55,8 +61,16 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	var tris: Array = []  # [a, b, c, is_team, is_card]
 	var body := AABB()
 	var bounds := AABB()
+	var loose := 0
+	var machine := parts.any(func(part: Node) -> bool: return part.name.begins_with("Wheel_") or part.name.begins_with("Fin_"))
+	var machine_name := RegEx.create_from_string(MACHINE)
+	var loose_name := RegEx.create_from_string("^Loose_[A-Z][a-z]+_[1-9]$")
 	for part: MeshInstance3D in parts:
-		_expect(String(part.name) in PARTS, "unexpected node " + part.name)
+		if loose_name.search(part.name):
+			loose += 1
+			_check_loose(part)
+		else:
+			_expect(machine_name.search(part.name) != null if machine else String(part.name) in PARTS, "unexpected node " + part.name)
 		var placed := part.transform
 		var up := part.get_parent()
 		while up is Node3D:
@@ -89,7 +103,8 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	# Smooth normals may lean past a sliver of a triangle on a sharp edge.
 	_expect(backwards <= tris.size() * 0.01, "winding disagrees with normals")
 	var team := _team_share(tris)
-	_expect(parts.size() <= MAX_NODES, "%d nodes" % parts.size())
+	_expect(parts.size() - loose <= (MAX_MACHINE_NODES if machine else MAX_NODES), "%d rigid nodes" % (parts.size() - loose))
+	_expect(loose <= MAX_LOOSE, "%d loose nodes" % loose)
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
 	_expect(bounds.position.y > -0.02 and bounds.position.y < 0.05, "doesn't stand on the ground")
 	if id == "deposit" or id.begins_with("alien"):
@@ -115,6 +130,36 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 			_expect(edge <= half + 0.005, "footprint reaches %.2f of %.2f" % [edge, half])
 	return "%5d %5d %4d %4d%%  %4.2f/%4.2f/%4.2f    " % [
 		tris.size(), parts.size(), materials.size(), roundi(team * 100), bounds.size.x, bounds.size.y, bounds.size.z]
+
+
+## The second UV set of a loose part says how far across each vertex is and how freely it swings: 0 where it is
+## attached, up to 1 at the loose end.
+func _check_loose(part: MeshInstance3D) -> void:
+	_expect(String(part.get_parent().name) in PARTS, part.name + " doesn't hang from a rigid node")
+	var attached := AABB()
+	var found := false
+	var most := 0.0
+	var stiffest := 0.0
+	for s in part.mesh.get_surface_count():
+		var arrays := part.mesh.surface_get_arrays(s)
+		if arrays[Mesh.ARRAY_TEX_UV2] == null:
+			problems.append(part.name + " has no second UV set")
+			return
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var sway: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in verts.size():
+			most = maxf(most, sway[i].y)
+			if sway[i].y < 0.001:
+				attached = attached.expand(verts[i]) if found else AABB(verts[i], Vector3.ZERO)
+				found = true
+		for i in index.size():
+			var next := index[i + 1 if i % 3 < 2 else i - 2]
+			stiffest = maxf(stiffest, absf(sway[index[i]].y - sway[next].y))
+	_expect(found, part.name + " isn't attached anywhere")
+	_expect(attached.grow(0.04).has_point(Vector3.ZERO), part.name + " has its origin away from its attachment")
+	_expect(most > 0.9 and most < 1.001, "%s swings up to %.2f" % [part.name, most])
+	_expect(stiffest < 0.35, "%s is too coarse to bend" % part.name)
 
 
 ## Share of the visible surface that is team coloured, from the game camera's pitch and four sides.

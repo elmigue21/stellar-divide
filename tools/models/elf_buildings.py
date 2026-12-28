@@ -118,7 +118,7 @@ def elf_nectar_well(m):
             limbs.append(spline([polar(0.42, a + o * 1.8, 0.0, 0.034), polar(0.40, a + o, 0.20, 0.030), polar(0.31, a - o, 0.48, 0.026), polar(0.13, a + o * 2, 0.68, 0.024), polar(0.03, a + pi, 0.72, 0.018)]))
         limbs.append(spline([polar(0.36, a, 0.36, 0.018), polar(0.45, a + 0.25, 0.50, 0.012), polar(0.43, a + 0.5, 0.60, 0.003)]))
     e.grown(limbs, 1100)
-    e.mantle("Body", (0, 0.715, 0), 9, 0.42, 0.125, 104, 20, out=0.03, tris=90, curl=0.9, cup=1.6)
+    e.mantle("Loose_Petal_1", (0, 0.715, 0), 9, 0.42, 0.125, 104, 20, out=0.03, tris=90, curl=0.9, cup=1.6)
     e.mantle("Body", (0, 0.735, 0), 6, 0.25, 0.085, 64, 0, out=0.015, curl=1.4, cup=2.0)
     e.gem("Body", (0, 0.79, 0), (0.050, 0.072, 0.050), NECTAR, 90)
     bell = lambda p: smax(length(p[:, [0, 2]]) - 0.035 - 1.45 * (0.66 - p[:, 1]).clamp(min=0) ** 1.6, (p[:, 1] - 0.56).abs() - 0.11 + 0.016 * torch.sin(torch.atan2(p[:, 2], p[:, 0]) * 6), 0.006)
@@ -188,7 +188,7 @@ def elf_genesis_bloom(m):
     e.dais(rune=0.93)
     e.grown([spline([polar(0.41, a, 0.02, 0.012), polar(0.27, a + 0.3, 0.055, 0.034), polar(0.12, a + 0.8, 0.12, 0.044), polar(0.06, a + 1.8, 0.28, 0.034)]) for a in ring(9, 0.2, 2 * pi)], 1000, 0.5, hexa("7fa04a"))
     for n, (count, long, wide, lean, y, out) in enumerate(((9, 0.43, 0.140, 84, 0.200, 0.03), (8, 0.41, 0.130, 60, 0.230, 0.03), (6, 0.36, 0.115, 34, 0.245, 0.04))):
-        e.mantle("Body", (0, y, 0), count, long, wide, lean, 20 * n, out=out, tris=130, curl=0.8, cup=1.6, thick=0.012)
+        e.mantle("Loose_Petal_%d" % (n + 1), (0, y, 0), count, long, wide, lean, 20 * n, out=out, tris=130, curl=0.8, cup=1.6, thick=0.012)
     e.mantle("Body", (0, 0.13, 0), 7, 0.30, 0.085, 74, 12, out=0.10, colour=IVY, tris=60)
     e.gem("Body", (0, 0.42, 0), (0.105, 0.150, 0.105), tris=200)
     m.part("Body", "Main", tubes([spline([polar(0.04, a, 0.25, 0.018), polar(0.125, a + 0.1, 0.36, 0.014), polar(0.105, a + 0.6, 0.52, 0.012), polar(0.03, a + 1.1, 0.63, 0.003)]) for a in ring(4, 0, 2 * pi)], 0.01), gilded, 280)
