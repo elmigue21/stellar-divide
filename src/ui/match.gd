@@ -12,6 +12,7 @@ var _views: Dictionary[int, EntityView] = {}
 var _mode: StringName = &""
 var _mode_def: StringName = &""
 var _ghost: MeshInstance3D
+var _vines: VineView
 var _drag_from := Vector2.INF
 
 
@@ -27,6 +28,8 @@ func _ready() -> void:
 	var fog := FogView.new(state)
 	rig.camera.add_child(fog)
 	fog.position.z = -1.0
+	_vines = VineView.new(state, defs, Session.info.sides, Session.my_side())
+	add_child(_vines)
 	hud = Hud.new(selection)
 	hud.minimap.state = state
 	hud.minimap.rig = rig
@@ -59,6 +62,8 @@ func _process(delta: float) -> void:
 			var known: Dictionary = state.own.get("buildings", {}).get(id, {})
 			progress = clampf(known.get("progress", (e.hp - 0.1) / 0.9), 0.0, 0.99)
 		view.set_progress(progress)
+		view.set_arrival(e, state.now)
+		view.walk(Vector2(view.position.x, view.position.z), delta)
 	_move_ghost()
 	hud.overlay.queue_redraw()
 
@@ -123,7 +128,7 @@ func _finish_select(to: Vector2, adding: bool) -> void:
 	selection.pick_box(inside)
 
 
-# --- Picking a spot for a building, flag or attack-move ---
+# --- Picking a spot on the ground ---
 
 func _begin(mode: StringName, def_id: StringName) -> void:
 	_end_mode()
@@ -136,13 +141,16 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 		_ghost.mesh = box
 		_ghost.material_override = EntityView.material(Color(1, 1, 1, 0.45), true)
 		add_child(_ghost)
+	_vines.show_reach(mode in [&"build", &"sprout"])
 	var what := {&"build": "Choose where to build.", &"flag": "Choose where to plant the flag.",
+			&"sprout": "Choose where to plant the sprout.", &"paratroop": "Choose where to drop them.",
 			&"attack_move": "Choose where to attack."}
 	hud.say(what[mode] + " Esc cancels.")
 
 
 func _end_mode() -> void:
 	_mode = &""
+	_vines.show_reach(false)
 	if _ghost != null:
 		_ghost.queue_free()
 		_ghost = null
@@ -155,6 +163,10 @@ func _use_spot(screen: Vector2, again: bool) -> void:
 			Session.send_order({type = &"build", units = selection.my_units(), def = _mode_def, pos = _snap(pos)})
 		&"flag":
 			Session.send_order({type = &"flag", pos = pos})
+		&"sprout":
+			Session.send_order({type = &"sprout", pos = pos})
+		&"paratroop":
+			Session.send_order({type = &"paratroop", units = selection.can_drop(), pos = pos})
 		&"attack_move":
 			var target := entity_at(screen)
 			if target >= 0 and selection.is_enemy(target):
@@ -212,6 +224,8 @@ func _show(id: int) -> void:
 	var view := EntityView.make(e.def_id, defs, e.side)
 	view.position = Vector3(e.pos.x, 0, e.pos.y)
 	add_child(view)
+	if not e.finished:
+		view.add_site(e.pos, state.map_size)
 	_views[id] = view
 	view.set_selected(selection.ids.has(id))
 

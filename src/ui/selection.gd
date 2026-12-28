@@ -126,3 +126,33 @@ func _forget(id: int, _died: bool) -> void:
 	if ids.has(id):
 		ids.erase(id)
 		changed.emit()
+
+
+## Standing towers that can get up, and anything dug in.
+func can_detach() -> Array:
+	return ids.filter(func(id: int) -> bool:
+		if not is_mine(id):
+			return false
+		var e := state.entities[id]
+		return not e.changing and e.finished and (e.anchored or defs.building(e.def_id).has("mobile")))
+
+
+## Walking towers and the like that can dig in.
+func can_anchor() -> Array:
+	return my_units().filter(func(id: int) -> bool:
+		var e := state.entities[id]
+		return not e.changing and not e.anchored and defs.unit(e.def_id).get("anchors", false))
+
+
+## Selected infantry that can go on a Death from Above drop.
+func can_drop() -> Array:
+	var classes := ["light", "heavy"] if state.own.get("upgrades", []).has(&"orc_heavy_pods") else ["light"]
+	return my_units().filter(func(id: int) -> bool: return classes.has(defs.unit(state.entities[id].def_id)["class"]))
+
+
+func why_not_drop() -> String:
+	if state.own.get("drop_wait", 0.0) > 0.0:
+		return "The next drop is ready in %d s." % ceili(state.own.drop_wait)
+	if state.own.get("minerals", 0.0) < Drops.SQUAD_COST:
+		return "Not enough minerals."
+	return ""

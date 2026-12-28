@@ -29,6 +29,8 @@ class Seen:
 	var remembered := false
 	## Just made or just arrived, rather than coming into view.
 	var fresh := false
+	## When it came into view, on the `now` clock.
+	var shown_at := 0.0
 	var connected := true
 	var anchored := false
 	var airborne := false
@@ -104,6 +106,7 @@ func _apply_event(event: Dictionary) -> void:
 			e.side = event.side
 			e.pos = event.pos
 			e.finished = event.finished
+			e.shown_at = now
 			e.fresh = event.get("fresh", false)
 			e.airborne = event.get("airborne", false)
 			e.samples = [[now, event.pos]]

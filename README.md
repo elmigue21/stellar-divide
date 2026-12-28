@@ -2,9 +2,17 @@
 
 A multiplayer RTS made with Godot 4.8 (standard edition).
 
+| Race | Builds by | Special |
+|---|---|---|
+| Humans | Workers raise it; more workers are faster | Rally flags strengthen infantry nearby |
+| Elves | A worker plants it, then it grows; only among the vines | Lifebloom sprouts heal and extend the vines |
+| Dwarves | One worker stays while it is pulled up in half the time | Towers detach, walk and anchor; so does the Iron Golem |
+| Orcs | No workers: with nothing selected, call it down from the sky near any orc | Death from Above drops infantry on any explored spot |
+
 ## Play
 
 Open the project in Godot 4.8 and press F5, or run `godot --path .` with the Godot 4.8 executable.
+After getting new models, open it in the editor once (or run `godot --headless --import`) so they show up.
 
 - **Host a match** opens a lobby. Friends enter your IP address and press **Join**.
 - Over the internet, forward UDP port 7777 on the host's router, or put everyone on a virtual network such as ZeroTier.
@@ -30,7 +38,7 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 |---|---|
 | `sh tests/run.sh` | The rules, state updates and selection |
 | `"$GODOT" --headless --path . -s tests/net_check.gd` | Real matches between separate processes; needs port 7777 free |
-| `"$GODOT" --path . res://tests/ui_check.tscn -- <folder>` | A whole match through the real window, with screenshots |
+| `"$GODOT" --path . res://tests/ui_check.tscn -- <folder> [race]` | A whole match through the real window, with screenshots; `elf`, `dwarf` or `orc` tries that race |
 | `"$GODOT" --headless --path . -s tests/bench.gd` | Speed with 480 units |
 
 ## Layout

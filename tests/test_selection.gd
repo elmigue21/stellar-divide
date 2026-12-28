@@ -67,3 +67,36 @@ func test_why_not(t: T) -> void:
 	t.eq(s.why_not(&"human_war_academy"), "Not enough minerals.", "too dear")
 	t.ok(s.why_not(&"human_bastion_turret").begins_with("Needs a War Academy or Ballistics Foundry"), "missing building")
 	t.ok(s.why_not(&"human_weapons_2").begins_with("Needs Weapons I"), "missing upgrade")
+
+
+## A selection with one of each: id 1 upwards, all mine and finished.
+func _mine(defs: Array[StringName]) -> Selection:
+	var s := _make()
+	s.state.entities.clear()
+	for i in defs.size():
+		s.state.apply(&"event", {type = &"show", id = i + 1, def = defs[i], side = 0, pos = Vector2(i, 5), finished = true})
+	s.pick(range(1, defs.size() + 1))
+	return s
+
+
+func test_what_can_detach_or_anchor(t: T) -> void:
+	var s := _mine([&"dwarf_stonebreaker_cannon", &"dwarf_stormhammer_battery_mobile", &"dwarf_iron_golem",
+			&"dwarf_iron_golem", &"dwarf_ironguard", &"dwarf_runebound_hall"])
+	s.state.entities[4].anchored = true
+	t.eq(s.can_detach(), [1, 4], "standing towers and dug-in golems")
+	t.eq(s.can_anchor(), [2, 3], "walking towers and free golems")
+	s.state.entities[1].changing = true
+	s.state.entities[2].changing = true
+	t.eq([s.can_detach(), s.can_anchor()], [[4], [3]], "not while busy changing")
+
+
+func test_who_can_drop(t: T) -> void:
+	var s := _mine([&"orc_gorefang", &"orc_crusher", &"orc_stomper", &"orc_bloodpit"])
+	t.eq(s.can_drop(), [1], "light infantry only")
+	s.state.own = {upgrades = [&"orc_heavy_pods"], minerals = 500.0, drop_wait = 0.0}
+	t.eq(s.can_drop(), [1, 2], "heavies after the upgrade")
+	t.eq(s.why_not_drop(), "", "ready")
+	s.state.own.drop_wait = 12.3
+	t.eq(s.why_not_drop(), "The next drop is ready in 13 s.", "waiting")
+	s.state.own = {minerals = 50.0, drop_wait = 0.0}
+	t.eq(s.why_not_drop(), "Not enough minerals.", "too poor")

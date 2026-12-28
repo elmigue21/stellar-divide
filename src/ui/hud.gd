@@ -2,12 +2,14 @@ class_name Hud
 extends CanvasLayer
 ## Everything drawn flat over the battlefield: numbers, buttons, queue, minimap, messages.
 
-## The player pressed a button that needs a spot on the ground: build, flag or attack_move.
+## The player pressed a button that needs a spot on the ground: build, flag, sprout, paratroop or attack_move.
 signal wants_spot(mode: StringName, def_id: StringName)
 signal order(order: Dictionary)
 signal leave
 
 const MESSAGE_SECONDS := 4.0
+## The order that plants each race's special.
+const PLANTS := {&"human_rally_flag": &"flag", &"elf_lifebloom": &"sprout"}
 
 var overlay := Control.new()
 var minimap := Minimap.new()
@@ -96,7 +98,7 @@ func _refresh() -> void:
 		_shown = str(what)
 		_make_buttons(what)
 	for item in _priced:
-		var reason := _selection.why_not(item[1])
+		var reason := _selection.why_not_drop() if item[1] == &"paratroop" else _selection.why_not(item[1])
 		item[0].disabled = reason != ""
 		item[0].tooltip_text = reason
 
@@ -117,7 +119,15 @@ func _show_details() -> void:
 		if e.side >= 0:
 			lines.append(_selection.sides[e.side].name)
 		if not e.finished:
-			lines.append("Under construction")
+			lines.append("On its way down" if _race_of(e) == "orc" else "Under construction")
+		elif e.airborne:
+			lines.append("Falling")
+		elif e.changing:
+			lines.append("Changing")
+		elif e.anchored:
+			lines.append("Anchored: takes half damage, can't move")
+		elif not e.connected:
+			lines.append("Cut off from the vines")
 	_details.text = ("\n" if _selection.ids.size() == 1 else ", ").join(lines)
 
 
@@ -161,8 +171,9 @@ func _what_to_offer() -> Array:
 		offer.append([&"stop"])
 		offer.append([&"attack_move"])
 		if units.any(_selection.is_worker):
-			for id in _selection.defs.ids_for(_race(), &"building"):
-				offer.append([&"build", id])
+			_offer_buildings(offer)
+		if not _selection.can_drop().is_empty() and _race() == &"orc":
+			offer.append([&"paratroop", &"paratroop"])
 	else:
 		var buildings := _selection.my_buildings()
 		var producer := _producer()
@@ -174,17 +185,33 @@ func _what_to_offer() -> Array:
 			if _selection.defs.building(def_id).role == "upgrade":
 				for id in _selection.defs.ids_for(_race(), &"upgrade"):
 					offer.append([&"research", id])
-		elif not buildings.is_empty():
+		elif not buildings.is_empty() and _race() != &"orc":
 			offer.append([&"cancel", buildings[0]])
+		# Orcs have no workers: they call buildings down with nothing selected, or from their town hall.
+		if _race() == &"orc" and (buildings.is_empty() or producer >= 0
+				and _selection.defs.building(_state.entities[producer].def_id).role == "town_hall"):
+			_offer_buildings(offer)
+	if not _selection.can_detach().is_empty():
+		offer.append([&"detach"])
+	if not _selection.can_anchor().is_empty():
+		offer.append([&"anchor"])
 	for id in _selection.ids:
-		if _selection.is_mine(id) and _state.entities[id].def_id == &"human_rally_flag":
+		if _selection.is_mine(id) and PLANTS.has(_state.entities[id].def_id):
 			offer.append([&"cancel", id])
 			break
-	if _state.own.get("no_hall", false):
-		offer.append([&"build", _selection.defs.building_for(_race(), "town_hall")])
-	offer.append([&"flag", &"human_rally_flag"])
+	var hall := [&"build", _selection.defs.building_for(_race(), "town_hall")]
+	if _state.own.get("no_hall", false) and not offer.has(hall):
+		offer.append(hall)
+	for id: StringName in PLANTS:
+		if _selection.defs.special(id).race == String(_race()):
+			offer.append([PLANTS[id], id])
 	offer.append([&"surrender"])
 	return offer
+
+
+func _offer_buildings(offer: Array) -> void:
+	for id in _selection.defs.ids_for(_race(), &"building"):
+		offer.append([&"build", id])
 
 
 func _make_buttons(offer: Array) -> void:
@@ -206,6 +233,16 @@ func _make_buttons(offer: Array) -> void:
 			&"cancel":
 				button.text = "Remove" if _state.entities[item[1]].finished else "Cancel construction"
 				button.pressed.connect(func() -> void: order.emit({type = &"cancel", target = item[1]}))
+			&"detach":
+				button.text = "Detach"
+				button.pressed.connect(func() -> void: order.emit({type = &"detach", units = _selection.can_detach()}))
+			&"anchor":
+				button.text = "Anchor"
+				button.pressed.connect(func() -> void: order.emit({type = &"anchor", units = _selection.can_anchor()}))
+			&"paratroop":
+				button.text = "Death from Above (%d)" % Drops.SQUAD_COST
+				_priced.append([button, item[1]])
+				button.pressed.connect(func() -> void: wants_spot.emit(&"paratroop", &""))
 			&"surrender":
 				button.text = "Surrender"
 				button.pressed.connect(_confirm_surrender)
@@ -265,6 +302,10 @@ func _on_defeated(side: int) -> void:
 
 func _race() -> StringName:
 	return StringName(_selection.sides[_selection.my_side].race)
+
+
+func _race_of(e: ClientState.Seen) -> String:
+	return _selection.sides[e.side].race if e.side >= 0 else ""
 
 
 func _def(id: StringName) -> Dictionary:

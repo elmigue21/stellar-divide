@@ -19,7 +19,9 @@ func _initialize() -> void:
 		root.add_child(session)
 	if OS.get_cmdline_user_args().size() > 1:
 		session.port = int(OS.get_cmdline_user_args()[1])
-	create_timer(LIMIT_SECONDS).timeout.connect(func() -> void:
+	# The window test's guest has to outlast that test.
+	var limit := 90.0 if OS.get_cmdline_user_args().has("guest") else LIMIT_SECONDS
+	create_timer(limit).timeout.connect(func() -> void:
 		print("FAIL %s: ran out of time" % role)
 		quit(1))
 	_play.call_deferred()

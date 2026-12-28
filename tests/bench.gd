@@ -1,17 +1,20 @@
 extends SceneTree
-## Times the simulation with 8 sides of 60 army units fighting in the middle.
+## Times the simulation with 8 sides of 60 army units fighting in the middle, two of each race.
 
-const SECONDS := 60
+const SECONDS := 40
 ## Stop early on a slow machine; the numbers are still valid for the part that ran.
 const MOST_REAL_SECONDS := 45
 
 
 func _initialize() -> void:
 	var defs := Defs.load_all()
-	var army := defs.ids_for(&"human", &"unit").filter(func(id: StringName) -> bool: return defs.unit(id).pop == 1)
+	var races: Array[StringName] = [&"human", &"elf", &"dwarf", &"orc"]
+	var armies: Array[Array] = []
+	for race in races:
+		armies.append(defs.ids_for(race, &"unit").filter(func(id: StringName) -> bool: return defs.unit(id).pop == 1))
 	var sides: Array[Side] = []
 	for i in 8:
-		sides.append(Side.make(i, i, &"human", str(i)))
+		sides.append(Side.make(i, i, races[i % 4], str(i)))
 	var sim := Sim.new(defs, MapGen.generate(1, 8), sides)
 	var middle := Vector2.ONE * sim.map.size / 2.0
 	var times: Array[int] = []
@@ -22,6 +25,7 @@ func _initialize() -> void:
 		if tick % 20 == 0:
 			for side in sides:
 				var fresh: Array[int] = []
+				var army := armies[side.id % 4]
 				for i in 60 - side.population(sim):
 					var spot := sim.map.starts[side.id].lerp(middle, 0.45) + Vector2(i % 8, i / 8) * 1.2
 					fresh.append(sim.spawn(army[i % army.size()], side.id, sim.nav.nearest_free(spot)).id)

@@ -1,6 +1,8 @@
 extends Control
 ## Everyone in the lobby, with their race and team.
 
+const RACE_NAMES := {&"human": "Humans", &"elf": "Elves", &"dwarf": "Dwarves", &"orc": "Orcs"}
+
 var _rows := GridContainer.new()
 var _start := Button.new()
 
@@ -36,6 +38,9 @@ func _ready() -> void:
 		preload("res://src/ui/menu.gd").notice = message
 		_go("res://src/ui/menu.tscn"))
 	_show_players(Session.players)
+	if Session.state != null:
+		# The host started before this screen was up.
+		_go("res://src/ui/match.tscn")
 
 
 func _show_players(players: Array) -> void:
@@ -52,7 +57,7 @@ func _show_players(players: Array) -> void:
 		_rows.add_child(player)
 		var race := OptionButton.new()
 		for id: StringName in Session.RACES:
-			race.add_item(String(id).capitalize() + "s")
+			race.add_item(RACE_NAMES[id])
 		race.selected = Session.RACES.find(p.race)
 		race.disabled = not is_me
 		_rows.add_child(race)

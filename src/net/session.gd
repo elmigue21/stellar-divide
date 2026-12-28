@@ -9,7 +9,7 @@ signal session_ended(message: String)
 
 const HOST := 1
 const JOIN_SECONDS := 8.0
-const RACES: Array[StringName] = [&"human"]
+const RACES: Array[StringName] = [&"human", &"elf", &"dwarf", &"orc"]
 
 var port := 7777
 var version: String = ProjectSettings.get_setting("application/config/version")

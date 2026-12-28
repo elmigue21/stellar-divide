@@ -1,11 +1,25 @@
 class_name EntityView
 extends Node3D
-## Placeholder model for one thing: shape shows its role, size its tier, colour its side.
+## What one thing looks like. Uses its model from assets/models if there is one, else simple shapes:
+## shape shows its role, size its tier, colour its side.
+
+const MODELS := "res://assets/models/%s.glb"
+const FALL_HEIGHT := 25.0
+const DROP_HEIGHT := 60.0
+const SPROUT_SECONDS := 0.8
 
 var height := 1.0
 var radius := 0.5
 var _body := Node3D.new()
-var _scaffold: Node3D
+var _race := ""
+## What stands around a building site: scaffold, vine, homeworld line or landing mark.
+var _site: Node3D
+var _pod: Node3D
+var _turret: Node3D
+var _legs: Array[Node3D] = []
+var _stride := 0.0
+var _last_at := Vector2.INF
+static var _team_paints: Dictionary[int, Material] = {}
 var _ring: MeshInstance3D
 var _flash: MeshInstance3D
 var _flash_left := 0.0
@@ -20,21 +34,39 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 	var paint := material(color_of(side))
 	var gray := material(Color(0.45, 0.47, 0.5))
 	view.add_child(view._body)
-	if not defs.unit(def_id).is_empty():
-		view._make_unit(defs.unit(def_id), paint, gray)
-	elif not defs.building(def_id).is_empty():
-		view._make_building(defs.building(def_id), paint, gray)
+	var def := defs.unit(def_id)
+	if def.is_empty():
+		def = defs.building(def_id)
+	view._race = def.get("race", "")
+	var has_model := view._use_model(def_id, side)
+	if def.has("class"):
+		view.radius = Entity.RADIUS[def["class"]]
+		if not has_model:
+			view._make_unit(def, paint, gray)
+	elif def.has("size"):
+		view.radius = def.size / 2.0
+		if not has_model:
+			view._make_building(def, paint, gray)
 	elif def_id == &"human_rally_flag":
 		view.radius = 0.3
-		view.height = 3.0
-		view._part(_cylinder(0.06, 0.06, 3.0), gray, Vector3(0, 1.5, 0))
-		view._part(_box(Vector3(1.1, 0.7, 0.05)), paint, Vector3(0.6, 2.6, 0))
+		if not has_model:
+			view.height = 3.0
+			view._part(_cylinder(0.06, 0.06, 3.0), gray, Vector3(0, 1.5, 0))
+			view._part(_box(Vector3(1.1, 0.7, 0.05)), paint, Vector3(0.6, 2.6, 0))
+	elif def_id == &"elf_lifebloom":
+		view._race = "elf"
+		view.radius = 0.3
+		if not has_model:
+			view.height = 1.0
+			view._part(_cylinder(0.05, 0.12, 0.7), material(Color(0.2, 0.6, 0.25)), Vector3(0, 0.35, 0))
+			view._part(_sphere(0.25), paint, Vector3(0, 0.8, 0))
 	else:
 		view.radius = 1.5
-		view.height = 0.8
-		for i in 7:
-			var spot := Vector2.from_angle(i * 2.4) * sqrt(i) * 0.5
-			view._part(_cylinder(0.0, 0.35, 0.9), paint, Vector3(spot.x, 0.45, spot.y))
+		if not has_model:
+			view.height = 0.8
+			for i in 7:
+				var spot := Vector2.from_angle(i * 2.4) * sqrt(i) * 0.5
+				view._part(_cylinder(0.0, 0.35, 0.9), paint, Vector3(spot.x, 0.45, spot.y))
 	view._ring = view._extra(_ring_mesh(view.radius + 0.15), material(Color.WHITE, true), Vector3(0, 0.06, 0))
 	view._flash = view._extra(_sphere(0.22), material(Color(1.0, 0.85, 0.3), true),
 			Vector3(view.radius + 0.4, view.height * 0.6, 0))
@@ -60,17 +92,51 @@ func flash() -> void:
 	_flash_left = 0.1
 
 
-## Shows how far a building has risen out of the ground, inside its scaffold.
+## Shows how far along a building is. Each race puts them up its own way.
 func set_progress(progress: float) -> void:
 	var done := progress >= 1.0
-	_body.position.y = 0.0 if done else -height * (1.0 - progress)
-	if _scaffold != null:
-		_scaffold.visible = not done
+	if _site != null:
+		_site.visible = not done
+	match _race:
+		"elf":
+			_body.scale = Vector3.ONE * lerpf(0.1, 1.0, progress)
+		"orc":
+			_body.position.y = DROP_HEIGHT * (1.0 - progress)
+		_:
+			_body.position.y = 0.0 if done else -height * (1.0 - progress)
+
+
+## Shows new troops arriving: orcs fall in pods, elves sprout.
+func set_arrival(e: ClientState.Seen, now: float) -> void:
+	var age := now - e.shown_at
+	if e.airborne:
+		if _pod == null:
+			_pod = _make_pod(e.side)
+		_pod.position.y = FALL_HEIGHT * maxf(0.0, 1.0 - age / Drops.FALL_SECONDS)
+	elif _pod != null:
+		_pod.queue_free()
+		_pod = null
+	_body.visible = _pod == null
+	if _race == "elf" and e.fresh and e.finished:
+		_body.scale = Vector3.ONE * clampf(age / SPROUT_SECONDS, 0.1, 1.0)
+
+
+## Swings the legs of models that have them, as far as the unit has moved.
+func walk(at: Vector2, delta: float) -> void:
+	if _legs.is_empty():
+		return
+	var speed := at.distance_to(_last_at) / maxf(delta, 0.001) if _last_at != Vector2.INF else 0.0
+	_last_at = at
+	_stride += speed * delta * 3.0 / maxf(height * 0.6, 0.5)
+	var swing := 0.5 * minf(1.0, speed)
+	for i in _legs.size():
+		_legs[i].rotation.z = sin(_stride + PI * i) * swing
 
 
 func set_facing(angle: float, delta: float) -> void:
-	_body.rotation.y = lerp_angle(_body.rotation.y, -angle, minf(1.0, delta * 12.0))
-	_flash.position = Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, _body.rotation.y)
+	var turning := _turret if _turret != null else _body
+	turning.rotation.y = lerp_angle(turning.rotation.y, -angle, minf(1.0, delta * 12.0))
+	_flash.position = Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, turning.rotation.y)
 	if _flash_left > 0.0:
 		_flash_left -= delta
 		if _flash_left <= 0.0:
@@ -79,8 +145,7 @@ func set_facing(angle: float, delta: float) -> void:
 
 ## Front is +X, matching a facing of 0.
 func _make_unit(def: Dictionary, paint: Material, gray: Material) -> void:
-	radius = Entity.RADIUS[def["class"]]
-	var tier := int(String(def.role).get_slice("_", 1)) if String(def.role).contains("_") else 1
+	var tier := maxi(1, int(String(def.role).get_slice("_", 1)))
 	var size := 0.85 + 0.15 * tier
 	match String(def.role).get_slice("_", 0):
 		"worker":
@@ -100,7 +165,7 @@ func _make_unit(def: Dictionary, paint: Material, gray: Material) -> void:
 			_part(_box(Vector3(0.8, 1.2, 1.1) * size), paint, Vector3(0, 0.6 * size, 0))
 			_part(_sphere(0.3 * size), gray, Vector3(0, 1.35 * size, 0))
 			_part(_box(Vector3(0.8, 0.25, 0.25) * size), gray, Vector3(0.6, 0.7, 0) * size)
-		"mech":
+		"mech", "mobile":
 			height = 3.0 * size
 			for z: float in [-0.5, 0.5]:
 				_part(_box(Vector3(0.45, 1.5, 0.4) * size), gray, Vector3(0, 0.75, z) * size)
@@ -110,7 +175,6 @@ func _make_unit(def: Dictionary, paint: Material, gray: Material) -> void:
 
 func _make_building(def: Dictionary, paint: Material, gray: Material) -> void:
 	var size := float(def.size)
-	radius = size / 2.0
 	var base := 0.5 if String(def.role).ends_with("tower") else 1.4
 	_part(_box(Vector3(size - 0.2, base, size - 0.2)), gray, Vector3(0, base / 2, 0))
 	var top := Vector3(0, base, 0)
@@ -142,17 +206,94 @@ func _make_building(def: Dictionary, paint: Material, gray: Material) -> void:
 			_part(_cylinder(0.6, 0.7, 1.0), paint, top + Vector3(0, 0.5, 0))
 			for z: float in [-0.3, 0.3]:
 				_part(_cylinder(0.12, 0.12, 1.5), gray, top + Vector3(0, 1.6, z))
-	_scaffold = Node3D.new()
-	add_child(_scaffold)
+
+
+## Adds what is seen around a building on its way up. Vines and lines to the homeworld come in from
+## beyond the nearest map edge.
+func add_site(at: Vector2, map_size: float) -> void:
+	_site = Node3D.new()
+	add_child(_site)
+	match _race:
+		"elf":
+			_from_edge(at, map_size, 0.35, 0.2, 0.2, material(Color(0.2, 0.6, 0.25)))
+		"dwarf":
+			_from_edge(at, map_size, 0.08, height, 14.0, material(Color(0.4, 0.8, 1.0), true))
+		"orc":
+			_part(_ring_mesh(radius), material(Color(1.0, 0.3, 0.1), true), Vector3(0, 0.06, 0), false, _site)
+		_:
+			_add_scaffold()
+
+
+func _from_edge(at: Vector2, map_size: float, thick: float, near_height: float, far_height: float, paint: Material) -> void:
+	var edge := Vector2(0.0 if at.x < map_size / 2.0 else map_size, at.y)
+	if minf(at.y, map_size - at.y) < absf(edge.x - at.x):
+		edge = Vector2(at.x, 0.0 if at.y < map_size / 2.0 else map_size)
+	var out := edge + at.direction_to(edge) * 10.0 - at
+	var from := Vector3(0, near_height, 0)
+	var to := Vector3(out.x, far_height, out.y)
+	var line := _part(_cylinder(thick, thick, from.distance_to(to)), paint, (from + to) / 2.0, false, _site)
+	line.quaternion = Quaternion(Vector3.UP, from.direction_to(to))
+
+
+func _add_scaffold() -> void:
+	var size := radius * 2.0
 	var wood := material(Color(0.75, 0.6, 0.3))
 	for x: float in [-radius, radius]:
 		for z: float in [-radius, radius]:
-			_part(_box(Vector3(0.12, height, 0.12)), wood, Vector3(x, height / 2, z), false, _scaffold)
+			_part(_box(Vector3(0.12, height, 0.12)), wood, Vector3(x, height / 2, z), false, _site)
 	for level: float in [0.5, 1.0]:
 		for side: float in [-radius, radius]:
-			_part(_box(Vector3(size, 0.1, 0.1)), wood, Vector3(0, height * level, side), false, _scaffold)
-			_part(_box(Vector3(0.1, 0.1, size)), wood, Vector3(side, height * level, 0), false, _scaffold)
-	_scaffold.visible = false
+			_part(_box(Vector3(size, 0.1, 0.1)), wood, Vector3(0, height * level, side), false, _site)
+			_part(_box(Vector3(0.1, 0.1, size)), wood, Vector3(side, height * level, 0), false, _site)
+
+
+func _make_pod(side: int) -> Node3D:
+	var pod := _load_model(&"orc_drop_pod", side)
+	if pod != null:
+		add_child(pod)
+		return pod
+	return _part(_cylinder(0.3, 0.6, 2.0), material(color_of(side)), Vector3.ZERO, false, self)
+
+
+func _use_model(def_id: StringName, side: int) -> bool:
+	var model := _load_model(def_id, side)
+	if model == null:
+		return false
+	_body.add_child(model)
+	height = 0.5
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var place := part.transform
+		var above := part.get_parent()
+		while above != model and above is Node3D:
+			place = above.transform * place
+			above = above.get_parent()
+		height = maxf(height, (place * part.get_aabb()).end.y)
+	_turret = model.find_child("Turret", true, false)
+	for leg: String in ["LegL", "LegR"]:
+		var found := model.find_child(leg, true, false)
+		if found != null:
+			_legs.append(found)
+	return true
+
+
+## A model in its side's colour, or null if there is none yet.
+static func _load_model(def_id: StringName, side: int) -> Node3D:
+	var path := MODELS % def_id
+	if not ResourceLoader.exists(path):
+		return null
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return null
+	var model: Node3D = scene.instantiate()
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count():
+			var paint := part.mesh.surface_get_material(i)
+			if paint != null and paint.resource_name == "Team":
+				if not _team_paints.has(side):
+					_team_paints[side] = paint.duplicate()
+					_team_paints[side].albedo_color = color_of(side)
+				part.set_surface_override_material(i, _team_paints[side])
+	return model
 
 
 func _part(mesh: Mesh, paint: Material, at: Vector3, lying := false, parent: Node3D = null) -> MeshInstance3D:

@@ -1,19 +1,24 @@
 extends Node
 ## Plays the game through its real window with simulated clicks and keys.
 ## Run: godot --path . res://tests/ui_check.tscn -- <folder for screenshots>
+## Add a race (elf, dwarf or orc) for a shorter run with that race's own abilities.
 ## It gives itself money and speeds up time so every building and unit fits in about a minute.
 
 ## Not the usual port, so a real game can stay open meanwhile.
-const PORT := 7790
-const LIMIT_MSEC := 75000
+var port := 7790
+const LIMIT_MSEC := 80000
 
 var folder := "user://"
 var failures := 0
+var race: StringName = &"human"
 
 
 func _ready() -> void:
 	if not OS.get_cmdline_user_args().is_empty():
 		folder = OS.get_cmdline_user_args()[0]
+	if OS.get_cmdline_user_args().size() > 1:
+		race = StringName(OS.get_cmdline_user_args()[1])
+		port += 1 + Session.RACES.find(race)
 	_play.call_deferred()
 
 
@@ -25,7 +30,7 @@ func _process(_delta: float) -> void:
 
 func _play() -> void:
 	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
-	Session.port = PORT
+	Session.port = port
 	get_tree().current_scene = null  # or changing scene would delete this node
 	get_tree().change_scene_to_file("res://src/ui/menu.tscn")
 	await _frames(5)
@@ -33,8 +38,14 @@ func _play() -> void:
 	await _press("Host a match")
 	await _frames(5)
 	OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-			"-s", "tests/net_check.gd", "--", "guest", str(PORT)])
+			"-s", "tests/net_check.gd", "--", "guest", str(port)])
 	await _until(func() -> bool: return Session.players.size() == 2, "guest joined")
+	await _frames(5)
+	for choice: OptionButton in get_tree().root.find_children("*", "OptionButton", true, false):
+		if not choice.disabled and choice.get_item_text(0) == "Humans":
+			choice.select(Session.RACES.find(race))
+			choice.item_selected.emit(choice.selected)
+	await _until(func() -> bool: return Session.players[0].race == race, "race chosen")
 	await _frames(5)
 	await _shot("2_lobby")
 	await _press("Start match")
@@ -48,6 +59,12 @@ func _play() -> void:
 	await _shot("4_base")
 	await _train_everything(game, sim)
 	await _shot("5_army")
+	if race != &"human":
+		Engine.time_scale = 1.0
+		await call("_try_%s" % race, game, sim)
+		print("%d failed" % failures)
+		_finish(1 if failures > 0 else 0)
+		return
 	await _controls(game, sim)
 	await _battle(game, sim)
 	await _join_as_guest()
@@ -56,12 +73,14 @@ func _play() -> void:
 
 
 func _build_everything(game: Node, sim: Sim) -> void:
-	Engine.time_scale = 5.0
+	Engine.time_scale = 5.0 if race == &"human" else 10.0
 	sim.sides[0].minerals = 50000
 	var home := sim.map.starts[0]
 	game.rig.zoom(3)
+	# Keeps the first deposit out from under the panel.
+	game.rig.look_at_spot(home.lerp(sim.map.deposits[0], 0.7))
 	await _frames(3)
-	for id in game.defs.ids_for(&"human", &"building"):
+	for id in game.defs.ids_for(race, &"building"):
 		var def: Dictionary = game.defs.building(id)
 		await _select_workers(game)
 		var spot := Vector2.INF
@@ -87,7 +106,7 @@ func _build_everything(game: Node, sim: Sim) -> void:
 
 
 func _train_everything(game: Node, sim: Sim) -> void:
-	for id in game.defs.ids_for(&"human", &"unit"):
+	for id in game.defs.ids_for(race, &"unit"):
 		var def: Dictionary = game.defs.unit(id)
 		var building: Entity = _own(sim, def.from)[-1]
 		await _click(game._on_screen(building.id))
@@ -96,8 +115,50 @@ func _train_everything(game: Node, sim: Sim) -> void:
 		await _press("%s (%d)" % [def.name, def.cost])
 		await _until(func() -> bool: return building.queue.size() == before + 1, "queued %s" % def.name)
 	await _shot("4b_queue")
-	for id in game.defs.ids_for(&"human", &"unit"):
+	for id in game.defs.ids_for(race, &"unit"):
 		await _until(func() -> bool: return not _own(sim, id).is_empty(), "trained %s" % id)
+
+
+func _try_elf(game: Node, sim: Sim) -> void:
+	await _press("Lifebloom (50)")
+	await _frames(30)
+	await _shot("6_reach")
+	var at := _open_ground(game, sim)
+	await _click(game.rig.camera.unproject_position(Vector3(at.x, 0, at.y)))
+	await _until(func() -> bool: return sim.specials.size() == 1, "sprout planted")
+	await get_tree().create_timer(1.5).timeout
+	await _shot("7_sprout")
+
+
+func _try_dwarf(game: Node, sim: Sim) -> void:
+	var tower: Entity = _own(sim, &"dwarf_stonebreaker_cannon")[0]
+	await _click(game._on_screen(tower.id))
+	await _press("Detach")
+	await _until(func() -> bool: return tower.kind == Entity.Kind.UNIT, "the tower gets up")
+	await _frames(20)
+	var from := tower.pos
+	await _click(Vector2(640, 330), MOUSE_BUTTON_RIGHT)
+	await _until(func() -> bool: return tower.pos.distance_to(from) > 2.0, "and walks")
+	await _shot("6_walking_tower")
+	await _key(KEY_S)
+	await _press("Anchor")
+	await _until(func() -> bool: return tower.kind == Entity.Kind.BUILDING, "and settles down again")
+	await _frames(20)
+	await _shot("7_anchored")
+
+
+func _try_orc(game: Node, sim: Sim) -> void:
+	var squad: Array = sim.units.filter(func(e: Entity) -> bool: return e.side == 0 and e.def["class"] == "light")
+	game.selection.pick(squad.map(func(e: Entity) -> int: return e.id))
+	await _frames(3)
+	await _press("Death from Above (100)")
+	await _click(Vector2(640, 330))
+	await _until(func() -> bool: return squad.any(func(e: Entity) -> bool: return e.airborne), "dropped")
+	await get_tree().create_timer(1.8).timeout
+	await _shot("6_drop")
+	await _until(func() -> bool: return squad.all(func(e: Entity) -> bool: return not e.airborne), "landed")
+	await _frames(20)
+	await _shot("7_landed")
 
 
 func _controls(game: Node, sim: Sim) -> void:
@@ -113,7 +174,7 @@ func _controls(game: Node, sim: Sim) -> void:
 	await _click(Vector2(1000, 60))
 	await _key(KEY_1)
 	check(game.selection.ids == chosen, "Ctrl+1 then 1 brings the group back")
-	var goal: Vector2 = game.rig.ground_at(Vector2(640, 330))
+	var goal := _open_ground(game, sim)
 	await _click(Vector2(640, 330), MOUSE_BUTTON_RIGHT)
 	await _until(func() -> bool: return army.any(func(e: Entity) -> bool: return e.order.get("type") == &"move"), "right-click moves")
 	await _key(KEY_S)
@@ -175,8 +236,8 @@ func _scene() -> String:
 
 func _join_as_guest() -> void:
 	OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-			"-s", "tests/net_check.gd", "--", "brief_host", str(PORT)])
-	await get_tree().create_timer(1.5).timeout
+			"-s", "tests/net_check.gd", "--", "brief_host", str(port)])
+	await get_tree().create_timer(4.0).timeout
 	await _press("Join")
 	await _until(func() -> bool: return _scene() == "match" and not Session.state.own.is_empty(), "joined and playing")
 	check(Session.my_side() == 1, "as the second side")
@@ -186,6 +247,18 @@ func _join_as_guest() -> void:
 	await _frames(3)
 	var texts := get_tree().root.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	check(texts.has("The host left, so the match has ended."), "and told why")
+
+
+## A spot near the base that is on screen, free to stand on and, for elves, among the vines.
+func _open_ground(game: Node, sim: Sim) -> Vector2:
+	for i in 200:
+		var screen := Vector2(640, 300) + Vector2.from_angle(i * 2.4) * sqrt(i) * 14.0
+		var at: Vector2 = game.rig.ground_at(screen)
+		if Rect2(20, 50, 1240, 400).has_point(screen) and game.entity_at(screen) < 0 and sim.is_visible(0, at) \
+				and sim.nav.is_free(NavGrid.corner(at, 3), 3) and (race != &"elf" or Network.covers(sim, 0, at)):
+			return at
+	check(false, "found open ground")
+	return sim.map.starts[0]
 
 
 func _own(sim: Sim, id: StringName) -> Array:
@@ -199,7 +272,7 @@ func _side_hall(sim: Sim, side: int) -> Entity:
 ## Selects by clicking a worker, then shift-clicking the rest.
 func _select_workers(game: Node) -> void:
 	game.selection.pick(Session.state.entities.values().filter(func(e: ClientState.Seen) -> bool:
-		return e.side == 0 and e.def_id == &"human_worker").map(func(e: ClientState.Seen) -> int: return e.id))
+		return e.side == 0 and e.def_id == StringName("%s_worker" % race)).map(func(e: ClientState.Seen) -> int: return e.id))
 	await _frames(2)
 
 
