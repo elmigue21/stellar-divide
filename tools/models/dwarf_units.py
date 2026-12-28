@@ -453,7 +453,7 @@ def dwarf_runewarden(m):
     m.reach = 1.3
     d = Forge(m)
     great_body(d, 0.96)
-    d.cloak(0.06, 0.34, -0.38, 420)
+    d.cloak(0.06, 0.34, -0.44, 420, -0.26)
     buried_head(d, 0.10, 1.02, hexa("e9e4da"))
     for s in (1, -1):
         d.plate("Body", at(-0.02, 1.00, s * 0.335, rx=-s * 14), (0.140, 0.065, 0.110), 0.045, (0.5, 0.3), True, tris=90, runes=lambda q, s=s: marks(q[:, 0] + 0.02, q[:, 1], 0.045) * (q[:, 2] * s > 0.06), light=RUNE)
@@ -495,10 +495,11 @@ def dwarf_behemoth(m):
     m.node("Turret", (-0.02, 0.735, 0))
     d.plate("Turret", at(-0.03, 0.860, 0), (0.230, 0.125, 0.205), 0.06, (0.25, 0.2), True, tris=150, trim=0.03, runes=d.bolt_runes(size=0.055, row=0.03))
     d.plate("Turret", at(0.165, 0.905, 0, rz=6), (0.050, 0.055, 0.105), 0.025, tris=70, trim=0.012, lamp=lambda q: step(0.018, 0.014, q[:, 1].abs()) * step(0.080, 0.076, q[:, 2].abs()) * (q[:, 0] > 0.02))
-    d.plate("Turret", at(-0.03, 1.005, 0), (0.165, 0.030, 0.150), 0.026, (0.6, 0.6), tris=80)
+    d.plate("Turret", at(-0.03, 1.005, 0), (0.175, 0.030, 0.160), 0.026, (0.6, 0.6), True, tris=80)
     d.plate("Turret", at(-0.02, 1.050, 0), (0.090, 0.035, 0.090), 0.026, (0.5, 0.5), True, tris=70)
     for s in (1, -1):
-        d.plate("Turret", at(-0.01, 0.920, s * 0.245), (0.105, 0.090, 0.050), 0.034, tris=80)
+        d.plate("Turret", at(-0.01, 0.935, s * 0.250), (0.125, 0.105, 0.055), 0.034, team=True, tris=80)
+        d.plate("Turret", at(-0.02, 1.035, s * 0.335, rx=s * 4), (0.150, 0.022, 0.085), 0.016, (0.6, 0.6), True, tris=60)
         d.barrel("Turret", (0.60, 0.975, s * 0.335), (-0.21, 0.915, s * 0.335), 0.078, 0.70, (0.04, 0.32, 0.62, 0.95), tris=300, flare=0.12)
         d.chimney("Turret", -0.205, s * 0.115, 0.90, 1.32, 0.042, 100)
         m.part("Turret", "Main", tubes([spline([(-0.22, 0.80, s * 0.15, 0.022), (-0.30, 0.86, s * 0.13, 0.022), (-0.27, 0.98, s * 0.12, 0.022)])]), bronze, 60)
@@ -532,8 +533,11 @@ def dwarf_iron_golem(m):
         m.part(node, "Main", tubes([[(0, 1.05, s * 0.36, 0.072), (0.0, 0.80, s * 0.42, 0.062)]]), lambda c: metal(c, IRON * 0.7, 0.6), 60, lambda p: -0.006 * step(0.3, 0.7, torch.sin(p[:, 1] * 190)))
         fore = along((0.0, 0.84, s * 0.42), (0.11, 0.60, s * 0.42))
         d.plate(node, fore, (0.098, 0.135, 0.095), 0.040, (0.15, 0.12), tris=100, runes=lambda q, s=s: marks(q[:, 0] + 0.03, q[:, 1], 0.06) * (q[:, 2] * s > 0.05))
-        if s > 0:  # a rune cannon in place of the right hand
-            d.barrel(node, (0.40, 0.560, s * 0.42), (0.04, 0.625, s * 0.42), 0.088, 0.70, (0.05, 0.45, 0.94), tris=230, fire=RUNE, flare=0.14)
+        if s > 0:  # a rune hammer in place of the right hand, to slam the ground
+            head = at(0.170, 0.455, s * 0.43, rz=-20)
+            d.plate(node, head, (0.150, 0.110, 0.115), 0.040, tris=110, trim=0, runes=lambda q: marks(q[:, 0] + 0.045, q[:, 1], 0.09) * (q[:, 2].abs() > 0.08), light=RUNE)
+            for end in (1, -1):
+                d.plate(node, lambda p, h=head, end=end: h(p) - T(end * 0.140, 0, 0), (0.034, 0.128, 0.132), 0.032, colour=BRONZE, tris=80, trim=0)
             continue
         hand = at(0.140, 0.500, s * 0.42, rz=-24)
         d.plate(node, hand, (0.105, 0.080, 0.105), 0.040, tris=80, trim=0)
