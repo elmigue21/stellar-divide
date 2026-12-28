@@ -151,8 +151,9 @@ func _try_orc(game: Node, sim: Sim) -> void:
 	var squad: Array = sim.units.filter(func(e: Entity) -> bool: return e.side == 0 and e.def["class"] == "light")
 	game.selection.pick(squad.map(func(e: Entity) -> int: return e.id))
 	await _frames(3)
+	var at := _open_ground(game, sim)
 	await _press("Death from Above (100)")
-	await _click(Vector2(640, 330))
+	await _click(game.rig.camera.unproject_position(Vector3(at.x, 0, at.y)))
 	await _until(func() -> bool: return squad.any(func(e: Entity) -> bool: return e.airborne), "dropped")
 	await get_tree().create_timer(1.8).timeout
 	await _shot("6_drop")
