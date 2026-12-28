@@ -1,0 +1,7 @@
+config_version=5
+
+[application]
+
+config/name="Stellar Divide"
+config/version="0.1.0"
+config/features=PackedStringArray("4.8")

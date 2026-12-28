@@ -1,0 +1,7 @@
+{
+	"human_weapons_1": {"name": "Weapons I", "race": "human", "cost": 150, "time": 40, "needs": [], "effect": "weapons", "amount": 0.1},
+	"human_weapons_2": {"name": "Weapons II", "race": "human", "cost": 250, "time": 40, "needs": ["human_weapons_1"], "effect": "weapons", "amount": 0.1},
+	"human_armor_1": {"name": "Armor I", "race": "human", "cost": 150, "time": 40, "needs": [], "effect": "armor", "amount": 0.1},
+	"human_armor_2": {"name": "Armor II", "race": "human", "cost": 250, "time": 40, "needs": ["human_armor_1"], "effect": "armor", "amount": 0.1},
+	"human_flag_radius": {"name": "Wider Rally Flags", "race": "human", "cost": 150, "time": 40, "needs": [], "effect": "flag_radius", "amount": 0.5}
+}

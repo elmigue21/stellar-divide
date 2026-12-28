@@ -1,0 +1,55 @@
+class_name Defs
+extends RefCounted
+## Every unit, building and upgrade, read from data/*.json.
+## `needs` lists alternatives: owning any one of them is enough.
+
+var units: Dictionary = {}
+var buildings: Dictionary = {}
+var upgrades: Dictionary = {}
+
+
+static func load_all() -> Defs:
+	var d := Defs.new()
+	d.units = _read("res://data/units.json")
+	d.buildings = _read("res://data/buildings.json")
+	d.upgrades = _read("res://data/upgrades.json")
+	return d
+
+
+func unit(id: StringName) -> Dictionary:
+	return units.get(id, {})
+
+
+func building(id: StringName) -> Dictionary:
+	return buildings.get(id, {})
+
+
+func upgrade(id: StringName) -> Dictionary:
+	return upgrades.get(id, {})
+
+
+## Ids in file order. `kind` is unit, building or upgrade.
+func ids_for(race: StringName, kind: StringName) -> Array[StringName]:
+	var table: Dictionary = {&"unit": units, &"building": buildings, &"upgrade": upgrades}[kind]
+	var ids: Array[StringName] = []
+	for id: StringName in table:
+		if table[id].race == String(race):
+			ids.append(id)
+	return ids
+
+
+## The race's building with this role, such as town_hall.
+func building_for(race: StringName, role: String) -> StringName:
+	for id in ids_for(race, &"building"):
+		if buildings[id].role == role:
+			return id
+	return &""
+
+
+static func _read(path: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	assert(parsed is Dictionary, "%s is not valid JSON" % path)
+	var table: Dictionary = {}
+	for key: String in parsed:
+		table[StringName(key)] = parsed[key]
+	return table

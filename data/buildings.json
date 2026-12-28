@@ -1,0 +1,11 @@
+{
+	"human_command_nexus": {"name": "Command Nexus", "race": "human", "role": "town_hall", "cost": 400, "time": 60, "hp": 1500, "size": 4, "needs": [], "sight": 12},
+	"human_extraction_refinery": {"name": "Extraction Refinery", "race": "human", "role": "resource", "cost": 100, "time": 20, "hp": 500, "size": 3, "needs": [], "sight": 12},
+	"human_war_academy": {"name": "War Academy", "race": "human", "role": "melee", "cost": 150, "time": 25, "hp": 800, "size": 3, "needs": ["human_command_nexus"], "sight": 12},
+	"human_ballistics_foundry": {"name": "Ballistics Foundry", "race": "human", "role": "ranged", "cost": 150, "time": 25, "hp": 800, "size": 3, "needs": ["human_command_nexus"], "sight": 12},
+	"human_military_research_complex": {"name": "Military Research Complex", "race": "human", "role": "upgrade", "cost": 200, "time": 30, "hp": 700, "size": 3, "needs": ["human_war_academy", "human_ballistics_foundry"], "sight": 12},
+	"human_armored_operations_center": {"name": "Armored Operations Center", "race": "human", "role": "heavy", "cost": 250, "time": 35, "hp": 1000, "size": 3, "needs": ["human_military_research_complex"], "sight": 12},
+	"human_mechanized_assembly_plant": {"name": "Mechanized Assembly Plant", "race": "human", "role": "mech", "cost": 350, "time": 45, "hp": 1200, "size": 4, "needs": ["human_armored_operations_center"], "sight": 12},
+	"human_bastion_turret": {"name": "Bastion Turret", "race": "human", "role": "ground_tower", "cost": 125, "time": 20, "hp": 600, "size": 2, "needs": ["human_war_academy", "human_ballistics_foundry"], "sight": 14, "damage": 25, "cooldown": 1.5, "range": 11, "targets": "ground"},
+	"human_skywatch_battery": {"name": "Skywatch Battery", "race": "human", "role": "air_tower", "cost": 125, "time": 20, "hp": 600, "size": 2, "needs": ["human_war_academy", "human_ballistics_foundry"], "sight": 14, "damage": 40, "cooldown": 1.0, "range": 13, "targets": "air"}
+}
