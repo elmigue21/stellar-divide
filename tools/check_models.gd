@@ -1,0 +1,161 @@
+## Checks every model against what the game expects of it. Run after importing:
+## godot --headless --path . -s tools/check_models.gd [-- <race> ...]
+extends SceneTree
+
+const DIR := "res://assets/models/"
+const PARTS: Array[String] = ["Body", "Turret", "LegL", "LegR", "ArmL", "ArmR"]
+const MAX_NODES := 5
+const MAX_MATERIALS := 6
+const MIN_TEAM := 0.25
+const GRID := 160
+## Lowest and highest allowed height, and the collision radius, by unit class.
+const CLASSES := {
+	"worker": [0.9, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
+	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
+}
+const EXTRA_CLASS := {
+	"elf_lifebloom": "sprout", "orc_drop_pod": "pod",
+	"dwarf_stonebreaker_cannon_mobile": "walking_tower", "dwarf_stormhammer_battery_mobile": "walking_tower",
+}
+
+var problems: Array[String] = []
+
+
+func _init() -> void:
+	var list := preload("model_list.gd").new()
+	var ids: Array = []
+	for race in list.races:
+		ids += list.all_ids(race)
+	var failed := 0
+	print("%-34s %5s %5s %4s %5s  %-18s %s" % ["model", "tris", "nodes", "mats", "team", "size x/y/z", "result"])
+	for id: String in ids:
+		problems.clear()
+		var line := _check(id, EXTRA_CLASS.get(id, list.units.get(id, {}).get("class", "")), list.buildings.get(id, {}))
+		print("%-34s %s  %s" % [id, line, "PASS" if problems.is_empty() else "FAIL: " + "; ".join(problems)])
+		failed += int(not problems.is_empty())
+	print("%d of %d models pass" % [ids.size() - failed, ids.size()])
+	quit(1 if failed else 0)
+
+
+func _expect(ok: bool, problem: String) -> void:
+	if not ok:
+		problems.append(problem)
+
+
+func _check(id: String, unit_class: String, building: Dictionary) -> String:
+	var path := DIR + id + ".glb"
+	if not ResourceLoader.exists(path):
+		problems.append("missing")
+		return ""
+	var scene: Node = (load(path) as PackedScene).instantiate()
+	var parts := scene.find_children("*", "MeshInstance3D", true, false)
+	var materials := {}
+	var tris: Array = []  # [a, b, c, is_team]
+	var body := AABB()
+	var bounds := AABB()
+	for part: MeshInstance3D in parts:
+		_expect(String(part.name) in PARTS, "unexpected node " + part.name)
+		var placed := part.transform
+		var up := part.get_parent()
+		while up is Node3D:
+			placed = (up as Node3D).transform * placed
+			up = up.get_parent()
+		var box := placed * part.mesh.get_aabb()
+		bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
+		if part.name == "Body":
+			body = box
+		for s in part.mesh.get_surface_count():
+			var mat := part.mesh.surface_get_material(s) as StandardMaterial3D
+			materials[mat.resource_name] = mat
+			_expect(mat.albedo_texture == null, "textured")
+			_expect(mat.cull_mode == BaseMaterial3D.CULL_BACK, mat.resource_name + " is double sided")
+			var arrays := part.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for i in range(0, index.size(), 3):
+				var a := verts[index[i]]
+				var b := verts[index[i + 1]]
+				var c := verts[index[i + 2]]
+				# Godot's front faces are clockwise.
+				var face := (c - a).cross(b - a).normalized()
+				if face.dot(normals[index[i]]) < 0.9:
+					_expect("winding disagrees with normals" in problems, "winding disagrees with normals")
+				tris.append([placed * a, placed * b, placed * c, mat.resource_name == "Team"])
+	scene.free()
+
+	var team := _team_share(tris)
+	_expect(parts.size() <= MAX_NODES, "%d nodes" % parts.size())
+	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
+	_expect(bounds.position.y > -0.02 and bounds.position.y < 0.05, "doesn't stand on the ground")
+	if id == "deposit":
+		_expect(not materials.has("Team"), "neutral, shouldn't have Team")
+	else:
+		_expect(materials.has("Team") and materials.Team.albedo_color.is_equal_approx(Color.WHITE), "no white Team material")
+		_expect(team >= MIN_TEAM, "too little team colour")
+	if unit_class:
+		var limits: Array = CLASSES[unit_class]
+		_expect(tris.size() < 1500, "too many triangles")
+		_expect(bounds.end.y >= limits[0] and bounds.end.y <= limits[1], "height %.2f" % bounds.end.y)
+		# Packs and shoulders may overhang the collision circle, but not by much.
+		var reach: float = limits[2] * 1.75
+		for edge: float in [-body.position.z, body.end.z, -body.position.x, body.end.x]:
+			_expect(edge <= reach, "body reaches %.2f" % edge)
+	else:
+		_expect(tris.size() < 3000, "too many triangles")
+		var half: float = building.get("size", 3) / 2.0 - 0.1
+		var fits := body if String(building.get("role", "")).ends_with("tower") else bounds
+		for edge: float in [-fits.position.x, fits.end.x, -fits.position.z, fits.end.z]:
+			_expect(edge <= half + 0.005, "footprint reaches %.2f of %.2f" % [edge, half])
+	return "%5d %5d %4d %4d%%  %4.2f/%4.2f/%4.2f    " % [
+		tris.size(), parts.size(), materials.size(), roundi(team * 100), bounds.size.x, bounds.size.y, bounds.size.z]
+
+
+## Share of the visible surface that is team coloured, from the game camera's pitch and four sides.
+## Also catches inside-out faces: the nearest one along any line of sight must face the camera.
+func _team_share(tris: Array) -> float:
+	var seen := 0
+	var team := 0
+	var inside_out := 0
+	for turn in 4:
+		var view := Basis(Vector3.RIGHT, deg_to_rad(55)) * Basis(Vector3.UP, turn * PI / 2 + 0.4)
+		var depth := PackedFloat32Array()
+		depth.resize(GRID * GRID)
+		depth.fill(-INF)
+		var hit := PackedByteArray()
+		hit.resize(GRID * GRID)
+		var box := AABB(view * (tris[0][0] as Vector3), Vector3.ZERO)
+		for t: Array in tris:
+			for k in 3:
+				box = box.expand(view * (t[k] as Vector3))
+		var cell := maxf(box.size.x, box.size.y) / (GRID - 1)
+		for t: Array in tris:
+			var p: Array[Vector2] = []
+			var z := Vector3.ZERO
+			for k in 3:
+				var v := view * (t[k] as Vector3) - box.position
+				p.append(Vector2(v.x, v.y) / cell)
+				z[k] = v.z
+			var area := (p[1] - p[0]).cross(p[2] - p[0])
+			if absf(area) < 0.0001:
+				continue
+			var low := p[0].min(p[1]).min(p[2]).ceil()
+			var high := p[0].max(p[1]).max(p[2]).floor()
+			for y in range(int(low.y), int(high.y) + 1):
+				for x in range(int(low.x), int(high.x) + 1):
+					var at := Vector2(x, y)
+					var u := (p[2] - p[1]).cross(at - p[1]) / area
+					var v := (p[0] - p[2]).cross(at - p[2]) / area
+					if u < 0.0 or v < 0.0 or u + v > 1.0:
+						continue
+					var d := u * z.x + v * z.y + (1.0 - u - v) * z.z
+					if d > depth[y * GRID + x]:
+						depth[y * GRID + x] = d
+						hit[y * GRID + x] = 1 + int(t[3]) + (4 if area > 0.0 else 0)
+		for h in hit:
+			seen += int(h > 0)
+			team += int(h & 3 == 2)
+			inside_out += int(h & 4 != 0)
+	# A few pixels on shared edges are rounding.
+	_expect(inside_out < seen * 0.004, "%.1f%% inside out" % (100.0 * inside_out / seen))
+	return float(team) / seen
