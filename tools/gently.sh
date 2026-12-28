@@ -1,10 +1,14 @@
 #!/bin/sh
 # Runs a heavy command only when no other one is running and enough memory is free, at low priority:
 #   sh tools/gently.sh sh tests/run.sh
+# It keeps to the processor's 8 low-power cores and rests between jobs, because this laptop resets when it is
+# worked hard. Expect a build to take several times longer than flat out.
 # Every worktree shares the same queue, so builds, tests and renders take turns, first come first served.
 lock=${GENTLY_LOCK:-/d/dev/.rts-busy}
 queue=$lock-queue
 need=${NEED_MB:-5000}
+cores=${GENTLY_CORES:-0xFF000}
+rest=${GENTLY_REST:-30}
 free_mb() { awk '/MemFree/ {print int($2 / 1024)}' /proc/meminfo; }
 alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; }
 mkdir -p "$queue"
@@ -32,4 +36,12 @@ while :; do
 	sleep 2
 done
 rm -f "$queue/$ticket"
-nice -n 10 "$@"
+# Whatever starts from here on inherits the cores this shell may use.
+powershell.exe -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).ProcessorAffinity = $cores" </dev/null ||
+	echo "gently: could not limit the cores" >&2
+export OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8 NUMBA_NUM_THREADS=8 JOBS="${JOBS:-1}"
+nice -n 15 "$@"
+result=$?
+# The next in line waits until the machine has cooled down a little.
+[ -z "$(ls "$queue")" ] || sleep "$rest"
+exit $result
