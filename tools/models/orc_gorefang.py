@@ -277,24 +277,3 @@ class Orc:
             self.m.part(name, "Main", lambda p, x=x, z=z: smax(ellipsoid(p, (0.100 + x, 0.385, z), (0.080, 0.095, 0.098)), 0.075 + x - p[:, 0], 0.012), lambda c: (rust(c), bloody(c, torch.full((len(c.p),), 0.30))), 90,
                    lambda p: 0.007 * noise(p, 30, 3))
             self.m.part(name, "Main", tubes([[(0.135 + x, 0.39, z, 0.022), (0.225 + x, 0.425, z, 0.002)]]), old_bone(0.40), 40)
-
-
-@sculpture
-def orc_gorefang(m):
-    m.thrift = 0.9
-    m.scale = 1.18, 1.18, 1.24  # looms over everyone else
-    o = Orc(m)
-    o.torso()
-    o.head()
-    o.crown()
-    o.scrap_shoulder()
-    o.skull((0.075, 1.205, 0.290), -35, 0, 1.25)
-    o.skull((-0.050, 1.215, 0.345), -80, 0, 1.1)
-    o.belt()
-    o.skull((0.190, 0.600, 0.0), 0, 0, 1.15)
-    o.skull((0.120, 0.580, 0.150), -50, 0, 0.85)
-    o.banner()
-    o.fist()
-    o.stump()
-    o.cleaver()
-    o.legs()
