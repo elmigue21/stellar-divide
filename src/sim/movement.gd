@@ -15,7 +15,7 @@ static func step(sim: Sim) -> void:
 			budget -= 1
 			e.needs_path = false
 			follow(e, sim.nav.path(e.pos, e.path[-1]))
-		if not e.path.is_empty() and not e.needs_path:
+		if not e.path.is_empty() and not e.needs_path and e.move_speed() > 0.0:
 			_walk(sim, e)
 	# Half the units each step: spacing doesn't need to be exact, and this is costly in crowds.
 	for e in sim.units:
@@ -120,6 +120,8 @@ static func move_by(sim: Sim, e: Entity, offset: Vector2) -> void:
 
 
 static func _separate(sim: Sim, e: Entity) -> void:
+	if e.anchored or not e.can_act():
+		return
 	var push := Vector2.ZERO
 	for other in sim.units_near(e.pos, e.radius):
 		if other == e:

@@ -2,7 +2,7 @@ class_name Entity
 extends RefCounted
 ## Anything that stands on the map.
 
-enum Kind { UNIT, BUILDING, FLAG, DEPOSIT }
+enum Kind { UNIT, BUILDING, SPECIAL, DEPOSIT }
 
 const RADIUS := { "worker": 0.4, "light": 0.4, "heavy": 0.6, "mech": 1.0 }
 
@@ -36,6 +36,18 @@ var deposit_id := -1
 var queue: Array[Dictionary] = []
 var rally := Vector2.INF
 var airborne := false
+var poison_left := 0.0
+var poison_side := -1
+var root_left := 0.0
+## Until it can be rooted again.
+var root_wait := 0.0
+## Dug in: can't move, takes half damage.
+var anchored := false
+## Busy detaching or anchoring, and what it turns into ("" to switch `anchored`).
+var change_left := 0.0
+var change_to: StringName = &""
+## Joined to an Elderheart. Always true for other races.
+var connected := true
 var cooldown_left := 0.0
 var since_hit := 1000.0
 var slow_left := 0.0
@@ -55,7 +67,14 @@ var repaths := 0
 var check_pos := Vector2.ZERO
 
 
+## Whether it can move and fight at the moment.
+func can_act() -> bool:
+	return change_left <= 0.0
+
+
 func move_speed() -> float:
+	if root_left > 0.0 or anchored or not can_act():
+		return 0.0
 	return speed * (1.15 if flagged else 1.0) * (0.7 if slow_left > 0.0 else 1.0)
 
 

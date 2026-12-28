@@ -35,12 +35,12 @@ func special(id: StringName) -> Dictionary:
 	return specials.get(id, {})
 
 
-## Ids in file order. `kind` is unit, building or upgrade.
+## Ids in file order, without hidden ones such as walking towers. `kind` is unit, building or upgrade.
 func ids_for(race: StringName, kind: StringName) -> Array[StringName]:
 	var table: Dictionary = {&"unit": units, &"building": buildings, &"upgrade": upgrades}[kind]
 	var ids: Array[StringName] = []
 	for id: StringName in table:
-		if table[id].race == String(race):
+		if table[id].race == String(race) and not table[id].get("hidden", false):
 			ids.append(id)
 	return ids
 

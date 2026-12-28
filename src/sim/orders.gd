@@ -32,7 +32,13 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 		&"rally":
 			return _rally(sim, side_id, order)
 		&"flag":
-			return _flag(sim, side_id, order)
+			return _plant(sim, side_id, order, &"human_rally_flag")
+		&"sprout":
+			return _plant(sim, side_id, order, &"elf_lifebloom")
+		&"detach":
+			return Fortress.detach(sim, side_id, _owned(sim, side_id, order))
+		&"anchor":
+			return Fortress.anchor(sim, _owned(sim, side_id, order))
 	return "Unknown order."
 
 
@@ -40,6 +46,9 @@ static func _move(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var group := _units(sim, side_id, order)
 	if group.is_empty():
 		return "Nothing there can do that."
+	group = group.filter(func(e: Entity) -> bool: return e.can_act() and not e.anchored)
+	if group.is_empty():
+		return "It can't move right now."
 	if not _has_pos(sim, order):
 		return "That is not on the map."
 	for e in group:
@@ -53,7 +62,8 @@ static func _attack(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var target := _target(sim, order)
 	if target == null or target.side < 0 or target.team == sim.sides[side_id].team or not sim.can_see(side_id, target):
 		return "That can't be attacked."
-	var group := _units(sim, side_id, order).filter(func(e: Entity) -> bool: return Combat.can_hit(e, target))
+	var group := _units(sim, side_id, order).filter(func(e: Entity) -> bool:
+		return Combat.can_hit(e, target) and e.can_act())
 	if group.is_empty():
 		return "Nothing there can do that."
 	for e in group:
@@ -94,6 +104,8 @@ static func _join(sim: Sim, side_id: int, order: Dictionary) -> String:
 	if site == null or site.side != side_id or site.kind != Entity.Kind.BUILDING or site.finished:
 		return "There is nothing to build there."
 	var crew := _workers(sim, side_id, order)
+	if site.self_building:
+		return "That is growing by itself."
 	if crew.is_empty():
 		return "A worker has to build that."
 	_assign(crew, site)
@@ -111,7 +123,7 @@ static func _cancel(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var target := _target(sim, order)
 	if target == null or target.side != side_id or not target.is_structure():
 		return "There is nothing to cancel."
-	if target.kind == Entity.Kind.FLAG:
+	if target.kind == Entity.Kind.SPECIAL:
 		sim.remove(target.id)
 		return ""
 	if not target.finished:
@@ -156,21 +168,24 @@ static func _rally(sim: Sim, side_id: int, order: Dictionary) -> String:
 	return ""
 
 
-static func _flag(sim: Sim, side_id: int, order: Dictionary) -> String:
+## Plants a rally flag or a sprout.
+static func _plant(sim: Sim, side_id: int, order: Dictionary, def_id: StringName) -> String:
 	var side := sim.sides[side_id]
-	var def := sim.defs.special(&"human_rally_flag")
-	if side.race != &"human":
-		return "Only humans use rally flags."
+	var def := sim.defs.special(def_id)
+	if def.race != String(side.race):
+		return "Your race can't do that."
 	if not _has_pos(sim, order) or not sim.nav.is_walkable(order.pos):
-		return "A flag can't stand there."
+		return "That can't stand there."
 	if not sim.is_visible(side_id, order.pos):
 		return "You can't see that spot."
-	if sim.flags.filter(func(e: Entity) -> bool: return e.side == side_id).size() >= def.limit:
-		return "You have the most flags allowed."
+	if side.race == &"elf" and not Network.covers(sim, side_id, order.pos):
+		return "That is outside your vine network."
+	if sim.specials.filter(func(e: Entity) -> bool: return e.side == side_id).size() >= def.limit:
+		return "You have the most allowed."
 	if side.minerals < def.cost:
 		return "Not enough minerals."
 	side.minerals -= def.cost
-	sim.spawn_flag(side_id, order.pos)
+	sim.spawn_special(def_id, side_id, order.pos)
 	return ""
 
 

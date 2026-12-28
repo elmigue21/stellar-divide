@@ -9,7 +9,7 @@ const WORKER_CAP := 12
 
 static func step(sim: Sim) -> void:
 	for building in sim.structures.duplicate():
-		if building.queue.is_empty():
+		if building.queue.is_empty() or not building.connected:
 			continue
 		var job: Dictionary = building.queue[0]
 		job.left = maxf(0.0, job.left - Sim.DT)
@@ -58,7 +58,7 @@ static func can_train(sim: Sim, building: Entity, def_id: StringName) -> String:
 	var is_worker: bool = def.pop == 0
 	if is_worker and side.count_units(sim, true) >= WORKER_CAP:
 		return "You have the most workers allowed."
-	if not is_worker and side.population(sim) >= ARMY_CAP:
+	if not is_worker and side.population(sim) + int(def.pop) > ARMY_CAP:
 		return "Your army is at its limit."
 	if side.minerals < def.cost:
 		return "Not enough minerals."

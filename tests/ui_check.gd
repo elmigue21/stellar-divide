@@ -125,10 +125,10 @@ func _controls(game: Node, sim: Sim) -> void:
 	await _key(KEY_ESCAPE)
 	await _click(Vector2(640, 300))
 	await _frames(10)
-	check(sim.flags.is_empty(), "Escape cancels")
+	check(sim.specials.is_empty(), "Escape cancels")
 	await _press("Rally Flag (50)")
 	await _click(game.rig.camera.unproject_position(Vector3(goal.x, 0, goal.y)))
-	await _until(func() -> bool: return sim.flags.size() == 1, "flag planted")
+	await _until(func() -> bool: return sim.specials.size() == 1, "flag planted")
 	var barracks: Entity = _own(sim, &"human_war_academy")[0]
 	await _click(game._on_screen(barracks.id))
 	await _click(Vector2(500, 350), MOUSE_BUTTON_RIGHT)

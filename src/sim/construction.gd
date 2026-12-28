@@ -4,6 +4,7 @@ extends RefCounted
 
 const BASE_INCOME := 1.0
 const REFINERY_INCOME := 5.0
+const DEVOUR_SPEED := 1.5
 const CONQUER_BONUS := 0.1
 const CONQUER_LIMIT := 0.5
 const MOST_WORKERS := 5
@@ -29,12 +30,13 @@ static func _pay_income(sim: Sim) -> void:
 	working.resize(sim.sides.size())
 	mined.resize(sim.sides.size())
 	for e in sim.structures:
-		if e.kind != Entity.Kind.BUILDING or not e.finished or e.def.role != "resource":
+		if e.kind != Entity.Kind.BUILDING or not e.finished or not e.connected or e.def.role != "resource":
 			continue
 		var deposit: Entity = sim.entities.get(e.deposit_id)
 		if deposit == null or deposit.stock <= 0.0:
 			continue
-		var amount := minf(REFINERY_INCOME * Sim.DT, deposit.stock)
+		var speed := DEVOUR_SPEED if sim.sides[e.side].race == &"dwarf" else 1.0
+		var amount := minf(REFINERY_INCOME * speed * Sim.DT, deposit.stock)
 		deposit.stock -= amount
 		if deposit.stock < 0.0001:
 			deposit.stock = 0.0
@@ -42,7 +44,9 @@ static func _pay_income(sim: Sim) -> void:
 		mined[e.side] += amount
 	for side in sim.sides:
 		if side.alive:
-			var bonus := clampf(CONQUER_BONUS * (working[side.id] - 1), 0.0, CONQUER_LIMIT)
+			var bonus := 0.0
+			if side.race == &"human":
+				bonus = clampf(CONQUER_BONUS * (working[side.id] - 1), 0.0, CONQUER_LIMIT)
 			side.minerals += BASE_INCOME * Sim.DT + mined[side.id] * (1.0 + bonus)
 
 
@@ -50,6 +54,10 @@ static func _pay_income(sim: Sim) -> void:
 static func _tend(sim: Sim, worker: Entity, crews: Dictionary[int, int]) -> void:
 	var site: Entity = sim.entities.get(worker.order.target)
 	if site == null or site.finished:
+		worker.go_idle()
+	elif worker.gap_to(site) <= WORK_REACH and worker.def.race == "elf":
+		# Planted. The vine does the rest.
+		site.self_building = true
 		worker.go_idle()
 	elif worker.gap_to(site) <= WORK_REACH:
 		worker.halt()
@@ -62,7 +70,8 @@ static func _tend(sim: Sim, worker: Entity, crews: Dictionary[int, int]) -> void
 static func _raise(sim: Sim, site: Entity, crew: int) -> void:
 	if crew == 0:
 		return
-	var rate := 1.0 + 0.5 * (mini(crew, MOST_WORKERS) - 1)
+	# Only humans build faster together.
+	var rate := 1.0 + 0.5 * (mini(crew, MOST_WORKERS) - 1) if site.def.race == "human" else 1.0
 	var gain := minf(rate * Sim.DT / site.def.time, 1.0 - site.progress)
 	site.progress += gain
 	site.hp = minf(site.hp + gain * (1.0 - START_HEALTH) * site.max_hp, site.max_hp)
@@ -89,6 +98,8 @@ static func can_place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) 
 		return "That is not on the map."
 	if not sim.is_visible(side_id, spot):
 		return "You can't see that spot."
+	if side.race == &"elf" and def.role != "town_hall" and not Network.covers(sim, side_id, spot):
+		return "That is outside your vine network."
 	var deposit := deposit_at(sim, spot, footprint)
 	if def.role == "resource":
 		if deposit == null:
@@ -122,7 +133,12 @@ static func place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) -> E
 	sim.sides[side_id].minerals -= def.cost
 	var site := sim.spawn(def_id, side_id, snap(sim, def, pos), false)
 	site.hp = site.max_hp * START_HEALTH
+	clear_ground(sim)
+	return site
+
+
+## Nudges units off ground that has just been built on.
+static func clear_ground(sim: Sim) -> void:
 	for e in sim.units:
 		if not sim.nav.is_walkable(e.pos):
 			e.pos = sim.nav.nearest_free(e.pos)
-	return site

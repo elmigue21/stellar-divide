@@ -16,7 +16,8 @@ var sides: Array[Side] = []
 var entities: Dictionary[int, Entity] = {}
 var units: Array[Entity] = []
 var structures: Array[Entity] = []
-var flags: Array[Entity] = []
+## Rally flags and healing sprouts.
+var specials: Array[Entity] = []
 var vision: Vision
 var tick := 0
 ## The team that has won, or -1 while the match is on.
@@ -54,10 +55,12 @@ func step() -> void:
 	for e in units:
 		if (tick + e.id) % 5 == 0:
 			e.flagged = flag_bonus(e)
+	Fortress.step(self)
 	Combat.step(self)
 	Movement.step(self)
 	Construction.step(self)
 	Production.step(self)
+	Network.step(self)
 	vision.step(self)
 	Victory.step(self)
 
@@ -68,66 +71,80 @@ func issue(side_id: int, order: Dictionary) -> String:
 
 
 func spawn(def_id: StringName, side_id: int, pos: Vector2, finished := true) -> Entity:
+	var e := _new_entity(side_id, pos)
+	e.finished = finished
+	e.progress = 1.0 if finished else 0.0
+	_become(e, def_id)
+	e.hp = e.max_hp
+	e.shield = e.max_shield
+	_add(e)
+	return e
+
+
+## Turns one thing into another, such as a tower into a walker. It keeps its id and its health.
+func transform(e: Entity, def_id: StringName, pos: Vector2) -> void:
+	_take_off_map(e)
+	e.pos = pos
+	e.queue.clear()
+	e.rally = Vector2.INF
+	e.go_idle()
+	_become(e, def_id)
+	_add(e)
+
+
+func _new_entity(side_id: int, pos: Vector2) -> Entity:
 	var e := Entity.new()
 	e.id = _next_id
 	_next_id += 1
-	e.def_id = def_id
 	e.side = side_id
 	e.team = sides[side_id].team if side_id >= 0 else -1
 	e.pos = pos
-	e.finished = finished
-	e.progress = 1.0 if finished else 0.0
+	return e
+
+
+## Takes on a unit's or building's kind, size and strengths.
+func _become(e: Entity, def_id: StringName) -> void:
+	e.def_id = def_id
 	e.def = defs.unit(def_id)
 	if e.def.is_empty():
 		e.kind = Entity.Kind.BUILDING
 		e.def = defs.building(def_id)
 		e.radius = e.def.size / 2.0
 		e.sight = e.def.sight
-		nav.set_rect(NavGrid.corner(pos, int(e.def.size)), int(e.def.size), true)
+		e.speed = 0.0
 		if e.def.role == "resource":
-			var deposit := Construction.deposit_at(self, pos, int(e.def.size))
+			var deposit := Construction.deposit_at(self, e.pos, int(e.def.size))
 			e.deposit_id = deposit.id if deposit else -1
 	else:
+		e.kind = Entity.Kind.UNIT
 		e.radius = Entity.RADIUS[e.def["class"]]
-		e.speed = e.def.speed
+		e.sight = 12.0
+		e.speed = e.def.speed * (1.25 if e.def.effect == "fast" else 1.0)
 	e.max_hp = e.def.hp
-	e.hp = e.max_hp
-	if e.def.get("effect") == "shield":
-		e.max_shield = e.max_hp * 0.3
-		e.shield = e.max_shield
-	_add(e)
-	return e
+	e.max_shield = e.max_hp * 0.3 if e.def.get("effect") == "shield" else 0.0
 
 
 func spawn_deposit(pos: Vector2) -> Entity:
-	var e := Entity.new()
-	e.id = _next_id
-	_next_id += 1
+	var e := _new_entity(-1, pos)
 	e.def_id = &"deposit"
 	e.def = {name = "Mineral Deposit"}
 	e.kind = Entity.Kind.DEPOSIT
-	e.pos = pos
 	e.radius = 1.5
 	e.stock = 3000.0
 	_add(e)
 	return e
 
 
-func spawn_flag(side_id: int, pos: Vector2) -> Entity:
-	var e := Entity.new()
-	e.id = _next_id
-	_next_id += 1
-	e.def_id = &"human_rally_flag"
-	e.def = defs.special(e.def_id)
-	e.kind = Entity.Kind.FLAG
-	e.side = side_id
-	e.team = sides[side_id].team
-	e.pos = pos
+## Rally flags and sprouts: small things that stand on the map without blocking it.
+func spawn_special(def_id: StringName, side_id: int, pos: Vector2) -> Entity:
+	var e := _new_entity(side_id, pos)
+	e.def_id = def_id
+	e.def = defs.special(def_id)
+	e.kind = Entity.Kind.SPECIAL
 	e.radius = 0.3
 	e.sight = e.def.sight
 	e.max_hp = e.def.hp
 	e.hp = e.max_hp
-	flags.append(e)
 	_add(e)
 	return e
 
@@ -136,8 +153,8 @@ func spawn_flag(side_id: int, pos: Vector2) -> Entity:
 func flag_bonus(e: Entity) -> bool:
 	if e.def.race != "human" or not e.def["class"] in ["light", "heavy"]:
 		return false
-	for flag in flags:
-		if flag.team == e.team:
+	for flag in specials:
+		if flag.team == e.team and flag.def_id == &"human_rally_flag":
 			var reach: float = flag.def.radius * (1.5 if sides[flag.side].upgrades.has(&"human_flag_radius") else 1.0)
 			if flag.pos.distance_squared_to(e.pos) <= reach * reach:
 				return true
@@ -186,18 +203,20 @@ func can_see(side_id: int, e: Entity) -> bool:
 
 
 func remove(id: int) -> void:
-	var e: Entity = entities.get(id)
-	if e == null:
-		return
-	entities.erase(id)
-	if e.is_structure():
-		structures.erase(e)
-		flags.erase(e)
-		_structure_cells[_cell(e.pos, STRUCTURE_CELL)].erase(e)
-		if e.kind == Entity.Kind.BUILDING:
-			nav.set_rect(NavGrid.corner(e.pos, int(e.def.size)), int(e.def.size), false)
-	else:
+	if entities.has(id):
+		_take_off_map(entities[id])
+
+
+func _take_off_map(e: Entity) -> void:
+	entities.erase(e.id)
+	if not e.is_structure():
 		units.erase(e)
+		return
+	structures.erase(e)
+	specials.erase(e)
+	_structure_cells[_cell(e.pos, STRUCTURE_CELL)].erase(e)
+	if e.kind == Entity.Kind.BUILDING:
+		nav.set_rect(NavGrid.corner(e.pos, int(e.def.size)), int(e.def.size), false)
 
 
 ## Everything whose edge is within `radius` of `pos`.
@@ -254,6 +273,10 @@ func _add(e: Entity) -> void:
 		vision.reveal(e.team, e.pos, e.sight)
 	if e.is_structure():
 		structures.append(e)
+		if e.kind == Entity.Kind.SPECIAL:
+			specials.append(e)
+		elif e.kind == Entity.Kind.BUILDING:
+			nav.set_rect(NavGrid.corner(e.pos, int(e.def.size)), int(e.def.size), true)
 		_structure_cells.get_or_add(_cell(e.pos, STRUCTURE_CELL), []).append(e)
 	else:
 		units.append(e)

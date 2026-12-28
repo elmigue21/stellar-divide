@@ -29,17 +29,24 @@ func population(sim: Sim) -> int:
 	return count_units(sim, false)
 
 
+## Workers, or the population used by everything else.
 func count_units(sim: Sim, workers: bool) -> int:
 	var total := 0
 	for e in sim.units:
-		if e.side == id and (e.def.pop == 0) == workers:
-			total += 1
+		if e.side == id:
+			total += _weight(e.def, workers)
 	for e in sim.structures:
 		if e.side == id:
+			if e.change_to != &"":
+				total += _weight(sim.defs.unit(e.change_to), workers)
 			for job in e.queue:
-				if not job.upgrade and (sim.defs.unit(job.def).pop == 0) == workers:
-					total += 1
+				if not job.upgrade:
+					total += _weight(sim.defs.unit(job.def), workers)
 	return total
+
+
+static func _weight(def: Dictionary, workers: bool) -> int:
+	return int(def.pop == 0) if workers else int(def.pop)
 
 
 static func make(id_: int, team_: int, race_: StringName, name_: String) -> Side:

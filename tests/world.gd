@@ -3,13 +3,14 @@ extends RefCounted
 ## Test helper: a small empty map with sides at known places.
 
 
-static func make(sides := 2, teams: Array[int] = []) -> Sim:
+static func make(sides := 2, teams: Array[int] = [], races: Array[StringName] = []) -> Sim:
 	var map := MapData.new()
 	map.size = 96
 	var list: Array[Side] = []
 	for i in sides:
 		map.starts.append(Vector2(16 + 64 * (i % 2), 16 + 64 * (i / 2)))
-		list.append(Side.make(i, teams[i] if i < teams.size() else i, &"human", "P%d" % i))
+		list.append(Side.make(i, teams[i] if i < teams.size() else i,
+				races[i] if i < races.size() else &"human", "P%d" % i))
 	return Sim.new(Defs.load_all(), map, list)
 
 

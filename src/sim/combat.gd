@@ -4,6 +4,10 @@ extends RefCounted
 
 const SPLASH := 2.0
 const SLOW_SECONDS := 2.0
+const POISON_SECONDS := 4.0
+const POISON_DAMAGE := 3.0
+const ROOT_SECONDS := 1.5
+const ROOT_AGAIN := 6.0
 const SHIELD_DELAY := 5.0
 const SHIELD_REGROWTH := 0.1
 const SCAN_STEPS := 5
@@ -19,9 +23,16 @@ static func step(sim: Sim) -> void:
 			continue
 		e.since_hit += Sim.DT
 		e.slow_left = maxf(0.0, e.slow_left - Sim.DT)
+		e.root_left = maxf(0.0, e.root_left - Sim.DT)
+		e.root_wait = maxf(0.0, e.root_wait - Sim.DT)
+		if e.poison_left > 0.0:
+			e.poison_left -= Sim.DT
+			hurt(sim, e, POISON_DAMAGE * Sim.DT, e.poison_side)
+			if not sim.entities.has(e.id):
+				continue
 		if e.max_shield > 0.0 and e.since_hit > SHIELD_DELAY:
 			e.shield = minf(e.max_shield, e.shield + e.max_shield * SHIELD_REGROWTH * Sim.DT)
-		if e.def.has("damage") and e.kind != Entity.Kind.FLAG and e.finished:
+		if e.def.has("damage") and e.kind != Entity.Kind.SPECIAL and e.finished and e.can_act():
 			e.cooldown_left = maxf(0.0, e.cooldown_left - Sim.DT)
 			_fight(sim, e)
 
@@ -33,7 +44,7 @@ static func _fight(sim: Sim, e: Entity) -> void:
 		return
 	var target: Entity = sim.entities.get(e.target_id)
 	var reach: float = e.def.range
-	var notice := reach if e.is_structure() else maxf(reach + 3.0, 8.0)
+	var notice := reach if e.is_structure() or e.anchored else maxf(reach + 3.0, 8.0)
 	var scanning := (sim.tick + e.id) % SCAN_STEPS == 0
 	var gap := e.gap_to(target) if target != null else INF
 	if target != null and ((not on_command and gap > notice + CHASE_SPARE)
@@ -59,10 +70,10 @@ static func _fight(sim: Sim, e: Entity) -> void:
 		e.halt()
 		e.facing = (target.pos - e.pos).angle()
 		if e.cooldown_left <= 0.0:
-			e.cooldown_left = e.def.cooldown
+			e.cooldown_left = pause_between_attacks(e)
 			e.fired = true
 			hit(sim, e, target)
-	elif not e.is_structure():
+	elif not e.is_structure() and not e.anchored:
 		_chase(sim, e, target)
 
 
@@ -97,7 +108,7 @@ static func _closest(sim: Sim, e: Entity, distance: float, limit: float) -> Enti
 		if other.team == e.team or not can_hit(e, other):
 			continue
 		var score := e.gap_to(other)
-		if not other.def.has("damage") or other.def.get("class") == "worker" or other.kind == Entity.Kind.FLAG:
+		if not other.def.has("damage") or other.def.get("class") == "worker" or other.kind == Entity.Kind.SPECIAL:
 			score += HARMLESS
 		if score < best_score and sim.can_see(e.side, other):
 			best = other
@@ -125,6 +136,10 @@ static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
 		amount *= 1.0 - sim.sides[victim.side].upgrade_total(sim, "armor")
 	if victim.def.get("effect") == "tough":
 		amount *= 0.8
+	if victim.anchored:
+		amount *= 0.5
+	if e.def.has("penalty") and sim.sides[e.side].upgrade_total(sim, "mobile_damage") == 0.0:
+		amount *= 1.0 - e.def.penalty
 	return amount
 
 
@@ -135,15 +150,34 @@ static func hit(sim: Sim, e: Entity, victim: Entity) -> void:
 			if other != victim and can_hit(e, other):
 				struck.append(other)
 	for other in struck:
-		if e.def.get("effect") == "slow":
-			other.slow_left = SLOW_SECONDS
-		hurt(sim, other, damage(sim, e, other))
+		if other.kind == Entity.Kind.UNIT:
+			_afflict(e, other)
+		hurt(sim, other, damage(sim, e, other), e.side)
 
 
-static func hurt(sim: Sim, victim: Entity, amount: float) -> void:
+static func _afflict(e: Entity, victim: Entity) -> void:
+	match e.def.get("effect", ""):
+		"slow":
+			victim.slow_left = SLOW_SECONDS
+		"poison":
+			victim.poison_left = POISON_SECONDS
+			victim.poison_side = e.side
+		"root" when victim.root_wait <= 0.0:
+			victim.root_left = ROOT_SECONDS
+			victim.root_wait = ROOT_AGAIN
+
+
+static func pause_between_attacks(e: Entity) -> float:
+	var frenzied: bool = e.def.get("effect") == "frenzy" and e.hp < e.max_hp / 2.0
+	return e.def.cooldown / 1.3 if frenzied else e.def.cooldown
+
+
+## Takes health away. `by_side` gets any reward for a kill.
+static func hurt(sim: Sim, victim: Entity, amount: float, _by_side := -1) -> void:
 	victim.since_hit = 0.0
 	var absorbed := minf(victim.shield, amount)
 	victim.shield -= absorbed
 	victim.hp -= amount - absorbed
 	if victim.hp <= 0.0:
+		Network.absorb(sim, victim)
 		sim.remove(victim.id)

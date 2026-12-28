@@ -13,7 +13,7 @@ func test_defeat_when_buildings_gone(t: T) -> void:
 	World.run(sim, 1.0)
 	t.eq(sim.winner_team, -1, "still going")
 	sim.spawn(&"human_war_academy", 1, Vector2(50.5, 50.5), false)
-	sim.spawn_flag(1, Vector2(60, 60))
+	sim.spawn_special(&"human_rally_flag", 1, Vector2(60, 60))
 	_raze(sim, 1)
 	World.run(sim, 0.5)
 	t.ok(not sim.sides[1].alive, "sites and flags don't save a side")
