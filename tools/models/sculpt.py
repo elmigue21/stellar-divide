@@ -77,6 +77,48 @@ def cape(p, top, low, wide, back, wrap=0.1, folds=11.0, deep=0.018, hem=None):
     return smax((p[:, 0] - x).abs() * 0.7 - 0.0095, smax(p[:, 2].abs() - half, smax(p[:, 1] - top, end, 0.005), 0.005), 0.006) * 0.8
 
 
+def drape(top, low, wide, back, wrap=0.1, folds=11.0, deep=0.018, hem=None, front=False, rows=8, cols=12):
+    """A cape as a loose part: its shape, how freely each point swings, where it hangs from, and an even mesh that
+    bends well. front hangs it before the body instead of behind."""
+    flip = T(-1 if front else 1, 1, 1)
+
+    def across(p):
+        return p[:, 2] / (wide[0] + (wide[1] - wide[0]) * ((top - p[:, 1]) / (top - low)).clamp(0, 1))
+
+    def sway(p):
+        u = across(p).clamp(-1, 1)
+        end = low + (hem(u) if hem else 0)
+        return u / 2 + 0.5, ((top - 0.006 - p[:, 1]) / (top - 0.006 - end)).clamp(0, 1)
+
+    def sheet():
+        down, u = (v.reshape(-1) for v in torch.meshgrid(torch.linspace(0, 1, rows + 1), torch.linspace(-1, 1, cols + 1), indexing="ij"))
+        y = top - 0.004 + (low + (hem(u) if hem else 0) + 0.004 - top) * down
+        t = ((top - y) / (top - low)).clamp(0, 1)
+        half = wide[0] + (wide[1] - wide[0]) * t
+        x = back[0] + (back[1] - back[0]) * t ** 1.3 + wrap * u ** 2 + deep * (0.25 + t) * torch.sin(u * folds + 1.6 * torch.sin(u * 3 + 1))
+        verts = torch.cat([torch.stack([x + side, y, u * half], 1) for side in (0.0125, -0.0125)]) * flip
+        n, w = (rows + 1) * (cols + 1), cols + 1
+        quads = []
+        for r in range(rows):
+            for k in range(cols):
+                a = r * w + k
+                quads += [(a, a + 1, a + w + 1, a + w), (n + a, n + a + w, n + a + w + 1, n + a + 1)]
+        rim = [k for k in range(w)] + [r * w + cols for r in range(1, rows + 1)] + [rows * w + k for k in range(cols - 1, -1, -1)] + [r * w for r in range(rows - 1, 0, -1)]
+        quads += [(b, a, n + a, n + b) for a, b in zip(rim, rim[1:] + rim[:1])]
+        faces = np.array([t for a, b, c, d in quads for t in ((a, b, c), (a, c, d))], np.int32)
+        verts = verts.numpy().astype(np.float32)
+        a, b, c = (verts[faces[:, k]] for k in range(3))
+        return verts, faces if (np.cross(a, b) * c).sum() > 0 else faces[:, ::-1].copy()
+    return SimpleNamespace(shape=lambda p: cape(p * flip, top, low, wide, back, wrap, folds, deep, hem), sway=sway, sheet=sheet,
+                           pivot=(back[0] * (-1 if front else 1), top - 0.006, 0))
+
+
+def hanging(a, b, side=(0, 0, 1), wide=0.2):
+    """How freely points swing on something that hangs from a and ends at b: across from 0 to 1, and along from 0 to 1."""
+    a, way, side = T(*a), T(*b) - T(*a), T(*side)
+    return lambda p: (((p - a) @ side / wide + 0.5).clamp(0, 1), ((p - a) @ way / (way @ way)).clamp(0, 1))
+
+
 def veins(q, long, spread=26):
     """The midrib and side veins of a leaf, 0 to 1."""
     side = torch.sin((q[:, 1] - 0.9 * q[:, 2].abs()) / long * spread * 3.1416)
@@ -374,6 +416,40 @@ def _normals(verts, faces):
     return _unit(total)[same].astype(np.float32)
 
 
+def _supple(part, rows=5):
+    """Halves the edges that would keep a loose part from bending in at least this many places."""
+    verts, faces = part.verts, part.faces
+    for _ in range(4):
+        free = part.sway(torch.tensor(verts))[1].numpy()
+        edges = np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), 1)
+        edges, which = np.unique(edges, axis=0, return_inverse=True)
+        which = which.reshape(3, -1).T
+        long = np.abs(free[edges[:, 0]] - free[edges[:, 1]]) > 1.35 / rows
+        if not long.any():
+            break
+        middle = torch.tensor(verts[edges[long]].mean(1))
+        for _ in range(2):
+            middle = middle - gradient(part.shape, middle, 0.002) * part.shape(middle)[:, None].clamp(-0.01, 0.01)
+        new = np.full(len(edges), -1)
+        new[long] = len(verts) + np.arange(long.sum())
+        verts, out = np.concatenate([verts, middle.numpy()]), []
+        for (a, b, c), (ab, bc, ca) in zip(faces.tolist(), new[which].tolist()):
+            for _ in range(3):  # turn it until the pattern of halved edges is one of those below
+                if ab >= 0 and (ca < 0 or bc >= 0):
+                    break
+                a, b, c, ab, bc, ca = b, c, a, bc, ca, ab
+            if ab < 0:
+                out.append((a, b, c))
+            elif bc < 0:
+                out += [(a, ab, c), (ab, b, c)]
+            elif ca < 0:
+                out += [(ab, b, bc), (a, ab, bc), (a, bc, c)]
+            else:
+                out += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+        faces = np.array(out, np.int32)
+    return verts.astype(np.float32), faces
+
+
 def _split_edges(verts, normals, uv, faces):
     """Triangles on a knife edge, that face away from their smooth normals or have none, get corners and a normal of their own."""
     a, b, c = (verts[faces[:, k]] for k in range(3))
@@ -432,6 +508,8 @@ class Sculpture:
     def __init__(self, name):
         self.name = name
         self.nodes = {"Body": (0, 0, 0)}
+        self.parents = {}  # loose node: the rigid node it hangs from
+        self.swings = {}  # loose node: sway(p) for its cards
         self.parts = []
         self.cards = []  # flat pieces (node, material, verts, normals, uvs, faces) with a painted texture
         self.painted = {}  # material: maps for its cards
@@ -439,39 +517,62 @@ class Sculpture:
     def node(self, name, pivot):
         self.nodes[name] = pivot
 
-    def part(self, node, material, shape, paint, tris, detail=None, grid=110, density=1.0):
+    def hang(self, name, pivot, parent="Body"):
+        """Adds a loose node, like Loose_Cape_1, that the game swings. The pivot is where it is attached.
+        Its parts need sway(p): how far across (0 to 1) and how free (0 where attached, 1 at the loose end)."""
+        self.nodes[name] = pivot
+        self.parents[name] = parent
+
+    def part(self, node, material, shape, paint, tris, detail=None, grid=110, density=1.0, sway=None, sheet=None):
         """shape(p) is the distance to the surface, detail(p) the height of fine relief on it, and
-        paint(c) sets c.albedo, c.rough, c.metal and c.glow for the texels at c.p."""
-        self.parts.append(SimpleNamespace(node=node, material=material, shape=shape, paint=paint, tris=tris,
+        paint(c) sets c.albedo, c.rough, c.metal and c.glow for the texels at c.p. sheet() gives a ready-made mesh."""
+        if (node in self.parents) != (sway is not None):
+            raise ValueError(f"{self.name}: loose parts, and only those, need sway ({node})")
+        self.parts.append(SimpleNamespace(node=node, material=material, shape=shape, paint=paint, tris=tris, sway=sway, sheet=sheet,
                                           detail=detail or (lambda p: 0.0), grid=grid, density=density))
 
     def save(self, path):
         lo, hi = self.bounds
         for part in self.parts:
-            part.verts, part.faces = _surface(part.shape, lo, hi, part.grid)
+            part.verts, part.faces = part.sheet() if part.sheet else _surface(part.shape, lo, hi, part.grid)
             if not len(part.faces):
                 raise ValueError(f"{self.name}: part {self.parts.index(part)} has no surface")
-        done = _godot("simplify", [(p.verts, _normals(p.verts, p.faces), p.faces[:, ::-1], round(p.tris * self.thrift)) for p in self.parts])
-        for part in self.parts:
+        carved = [p for p in self.parts if not p.sheet]
+        done = _godot("simplify", [(p.verts, _normals(p.verts, p.faces), p.faces[:, ::-1], round(p.tris * self.thrift)) for p in carved])
+        for part in carved:
             faces = _read(done, np.int32, 1).reshape(-1, 3)[:, ::-1]
             faces = faces[self._visible(part, faces)]
             used, faces = np.unique(faces, return_inverse=True)
             part.verts, part.faces = part.verts[used], faces.reshape(-1, 3).astype(np.int32)
+            if part.sway and len(part.faces):
+                part.verts, part.faces = _supple(part)
         self.parts = [part for part in self.parts if len(part.faces)]  # some may be hidden altogether
         self._measure_space(lo, hi)
         surfaces, maps = {}, {}
         for material in dict.fromkeys(p.material for p in self.parts):
             maps[material] = self._bake(material, [p for p in self.parts if p.material == material], surfaces)
+        self._check_clearance()
         maps |= self.painted
         for node, material, *card in self.cards:
-            surfaces.setdefault((node, material), []).append(card)
+            free = np.stack(self.swings[node](torch.tensor(card[0], dtype=torch.float32)), 1).astype(np.float32) if node in self.parents else None
+            surfaces.setdefault((node, material), []).append([*card, free])
         # The colours carry most of the detail, so the other maps are half their size.
         maps = {name: {kind: _shrink(pixels, (name in self.small) + (kind != "albedo")) for kind, pixels in slots.items()}
                 for name, slots in maps.items()}
         scale = np.array(self.scale, np.float32)
-        surfaces = {key: [(v * scale, _unit(n / scale).astype(np.float32), uv, f) for v, n, uv, f in pieces] for key, pieces in surfaces.items()}
-        _write_glb(path, {name: np.multiply(pivot, scale) for name, pivot in self.nodes.items()}, surfaces, maps)
+        surfaces = {key: [(v * scale, _unit(n / scale).astype(np.float32), uv, f, free) for v, n, uv, f, free in pieces] for key, pieces in surfaces.items()}
+        _write_glb(path, {name: np.multiply(pivot, scale) for name, pivot in self.nodes.items()}, surfaces, maps, self.parents)
         print("  %d triangles, %.1f MB" % (sum(len(m[3]) for s in surfaces.values() for m in s), path.stat().st_size / 1e6))
+
+    def _check_clearance(self):
+        """Tells how close each loose part's free half hangs to the solid ones, so that it can be moved off them."""
+        for node in self.parents:
+            verts = torch.tensor(np.concatenate([p.verts for p in self.parts if p.node == node]))
+            free = torch.cat([p.sway(torch.tensor(p.verts))[1] for p in self.parts if p.node == node])
+            verts = verts[free > 0.4]
+            gap = torch.stack([p.shape(verts) for p in self.parts if p.node not in self.parents], 1).amin(1)
+            k = int(gap.argmin())
+            print("  %s: %.3f clear at %s, %d%% closer than 0.01" % (node, gap[k], [round(v, 2) for v in verts[k].tolist()], 100 * (gap < 0.01).float().mean()))
 
     def _visible(self, part, faces):
         """Leaves out triangles well inside another part of the same node, or under the ground."""
@@ -536,7 +637,8 @@ class Sculpture:
             faces = faces.reshape(-1, 3)[:, ::-1].copy()
             uv = (uv * [width, height] / (SIZE / 2)).astype(np.float32)
             meshes.append(_split_edges(verts.astype(np.float32), _normals(verts, faces), uv, faces))
-            surfaces.setdefault((part.node, material), []).append(meshes[-1])
+            free = part.sway and torch.stack(part.sway(torch.tensor(meshes[-1][0])), 1).numpy().astype(np.float32)
+            surfaces.setdefault((part.node, material), []).append((*meshes[-1], free))
 
         size = SIZE * SMOOTHING
         maps = np.zeros((size, size, 12), np.float32)  # colour, normal, occlusion, roughness, metal, glow
@@ -617,7 +719,7 @@ def _image(pixels):
     return out.getvalue(), "image/jpeg"
 
 
-def _write_glb(path, nodes, surfaces, maps):
+def _write_glb(path, nodes, surfaces, maps, parents):
     blob, views, accessors = bytearray(), [], []
 
     def view(data, **more):
@@ -667,10 +769,15 @@ def _write_glb(path, nodes, surfaces, maps):
                 "NORMAL": accessor(normals, "VEC3", 34962),
                 "TANGENT": accessor(_tangents(verts, normals, uvs, faces.astype(np.int64)), "VEC4", 34962),
                 "TEXCOORD_0": accessor(uvs, "VEC2", 34962)}})
+            if name in parents:
+                primitives[-1]["attributes"]["TEXCOORD_1"] = accessor(np.concatenate([m[4] for m in pieces]), "VEC2", 34962)
         meshes.append({"name": name, "primitives": primitives})
-        places.append({"name": name, "mesh": len(meshes) - 1, "translation": list(map(float, pivot))})
+        places.append({"name": name, "mesh": len(meshes) - 1, "translation": list(map(float, np.subtract(pivot, nodes.get(parents.get(name), (0, 0, 0)))))})
+    names = list(nodes)
+    for name, parent in parents.items():
+        places[names.index(parent)].setdefault("children", []).append(names.index(name))
     blob.extend(b"\0" * (-len(blob) % 4))
-    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(places)))}], "nodes": places,
+    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [k for k, name in enumerate(names) if name not in parents]}], "nodes": places,
            "meshes": meshes, "materials": materials, "textures": textures, "images": images,
            "samplers": [{"magFilter": 9729, "minFilter": 9987}], "accessors": accessors, "bufferViews": views,
            "buffers": [{"byteLength": len(blob)}]}
@@ -814,12 +921,15 @@ class Placed:
     def node(self, name, pivot):
         pass
 
-    def part(self, node, material, shape, paint, tris, detail=None, grid=110, density=1.0):
+    def hang(self, name, pivot, parent="Body"):
+        pass
+
+    def part(self, node, material, shape, paint, tris, detail=None, grid=110, density=1.0, sway=None, sheet=None):
         local, size = self.local, self.size
 
         def painted(c):
             outside, c.p = c.p, local(c.p)
             paint(c)
             c.p = outside
-        self.m.part(self.into or node, material, lambda p: shape(local(p)) * size, painted, max(24, round(tris * self.share)),
+        self.m.part(self.into or ("Body" if node.startswith("Loose") else node), material, lambda p: shape(local(p)) * size, painted, max(24, round(tris * self.share)),
                     detail and (lambda p: detail(local(p)) * size), grid, density * self.density)

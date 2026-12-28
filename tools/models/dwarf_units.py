@@ -242,7 +242,7 @@ def dwarf_rune_berserker(m):
     for s in (1, -1):
         d.plate("Body", at(0.0, 0.945, s * 0.375, rx=-s * 22), (0.125, 0.045, 0.095), 0.036, (0.4, 0.3), True)
         m.part("Body", "Main", tubes([[(x, 0.97, s * 0.39, 0.026), (x * 1.2, 1.09, s * 0.47, 0.002)] for x in (-0.075, 0.0, 0.075)]), bronze, 90)
-    d.cloak(0.24, 0.26, -0.42, 300, -0.27)
+    d.cloak(0.24, 0.26, -0.42, -0.27)
     for node, s, elbow, hand in (("ArmL", -1, (0.03, 0.72, -0.47), (0.24, 0.72, -0.44)), ("ArmR", 1, (0.0, 0.72, 0.475), (0.20, 0.80, 0.465))):
         m.node(node, (0, 0.92, s * 0.36))
         limb = tubes([[(0, 0.92, s * 0.34, 0.098), (0.01, 0.82, s * 0.43, 0.100), (*elbow, 0.074)], [(*elbow, 0.080), (*hand, 0.058)]], 0.03)
@@ -301,7 +301,7 @@ def dwarf_thunderer(m):
     d.body()
     d.belt()
     d.skirt()
-    d.cloak(0.28, 0.29, -0.42, 320, -0.26)
+    d.cloak(0.28, 0.29, -0.42, -0.26)
     d.fur(hexa("8a7050"), 480)
     d.shoulders()
     d.face(hexa("3a2a22"))
@@ -323,7 +323,7 @@ def dwarf_longshot(m):
     d.body(LEATHER * 1.3)
     d.belt()
     d.skirt()
-    d.cloak(0.12, 0.36, -0.46, 440, -0.26)
+    d.cloak(0.12, 0.36, -0.46, -0.26)
     d.face(hexa("b8a184"))
     hood = lambda p: smin(ellipsoid(p, (-0.005, 1.105, 0), (0.170, 0.175, 0.160)), tubes([[(-0.05, 1.18, 0, 0.09), (-0.20, 1.17, 0, 0.045), (-0.29, 1.09, 0, 0.005)], [(-0.02, 0.985, 0.17, 0.080), (-0.02, 0.985, -0.17, 0.080)]], 0.05)(p), 0.05)
     opening = lambda p: ellipsoid(p, (0.165, 1.06, 0), (0.165, 0.130, 0.112))
@@ -453,7 +453,7 @@ def dwarf_runewarden(m):
     m.reach = 1.3
     d = Forge(m)
     great_body(d, 0.96)
-    d.cloak(0.06, 0.34, -0.44, 420, -0.26)
+    d.cloak(0.06, 0.34, -0.44, -0.26)
     buried_head(d, 0.10, 1.02, hexa("e9e4da"))
     for s in (1, -1):
         d.plate("Body", at(-0.02, 1.00, s * 0.335, rx=-s * 14), (0.140, 0.065, 0.110), 0.045, (0.5, 0.3), True, tris=90, runes=lambda q, s=s: marks(q[:, 0] + 0.02, q[:, 1], 0.045) * (q[:, 2] * s > 0.06), light=RUNE)

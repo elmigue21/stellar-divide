@@ -4,7 +4,7 @@ from math import cos, pi, sin
 
 import torch
 
-from .sculpt import (T, along, bump, cape, ellipsoid, hexa, leaf, length, mix, noise, over, sculpture, shine, smax, smin,
+from .sculpt import (T, along, bump, drape, ellipsoid, hanging, hexa, leaf, length, mix, noise, over, sculpture, shine, smax, smin,
                      spline, step, tubes, turned, veins)
 
 GOLD, SILVER, LEATHER, WOOD = hexa("f2bd45"), hexa("a9ddcb"), hexa("8a5a34"), hexa("cfa56a")
@@ -76,7 +76,8 @@ class Elf:
             c.albedo = mix(c.albedo, c.albedo * 0.45 + 0.55 * T(1, 1, 0.85), veins(frame(c.p), long) * 0.75)
             over(c, border(c.p), painted, *((colour * 0.66,) if material == "Team" else (GOLD, hexa("b3642a"), hexa("fff0b0"))))
         self.m.part(node, material, lambda p: leaf(frame(p), long, wide, thick, curl, cup), paint, tris,
-               lambda p: -0.0035 * veins(frame(p), long) * (1 - border(p)) + 0.003 * border(p))
+               lambda p: -0.0035 * veins(frame(p), long) * (1 - border(p)) + 0.003 * border(p),
+               sway=(lambda p: ((frame(p)[:, 2] / wide / 2 + 0.5).clamp(0, 1), ((frame(p)[:, 1] / long - 0.05) / 0.93).clamp(0, 1))) if node.startswith("Loose") else None, grid=190 if node.startswith("Loose") else 110)
 
     def body(self, armour=SILVER, skin=SKIN):
         # Body, in mail of small scales
@@ -122,12 +123,13 @@ class Elf:
         turns = [k * 2 * pi / 24 for k in range(25)]
         belt = [[(0.082 * cos(a), 0.905 + 0.010 * sin(a * 6 + o), 0.102 * sin(a), 0.011) for a in turns] for o in (0, pi)]
         self.m.part("Body", "Main", tubes(belt, 0.004), gilded, 200)
+        self.m.hang("Loose_Leaf_1", (0, 0.905, 0))
         for s in (1, -1):
             for yaw, long in skirt:
-                self.petal("Body", "Main", colours[yaw == 92],
-                      lambda p, a=-s * yaw: turned(turned(p, (0, 0.905, 0), ry=a), (0.088, 0, 0), 180, 0, 13), long, 0.076, 60, -0.35, 2.0)
+                self.petal("Loose_Leaf_1", "Main", colours[yaw == 92],
+                      lambda p, a=-s * yaw: turned(turned(p, (0, 0.905, 0), ry=a), (0.090, 0, 0), 180, 0, 21), long, 0.076, 84, -0.35, 2.0)
 
-    def cloth(self, tabard=True, cloak=(0.085, 0.285, -0.34), tris=900):
+    def cloth(self, tabard=True, cloak=(0.085, 0.285, -0.34)):
         # Tabard and cloak, with an embroidered border
         def embroidered(c, edge):
             painted(c, CLOTH, CLOTH * 0.62, CLOTH)
@@ -149,11 +151,15 @@ class Elf:
             half = wide[0] + (wide[1] - wide[0]) * ((top - p[:, 1]) / (top - low)).clamp(0, 1)
             return torch.maximum(p[:, 2].abs() - half, low + hem(p[:, 2] / half) - p[:, 1])
         if tabard:
-            self.m.part("Body", "Team", lambda p: cape(p * T(-1, 1, 1), 0.905, 0.36, (0.052, 0.075), (-0.092, -0.175), 0.10, 7, 0.010, points),
-               lambda c: embroidered(c, edge_of(c.p, 0.905, 0.36, (0.052, 0.075), points) + 0.008), 140)
+            front = drape(0.905, 0.36, (0.052, 0.075), (-0.096, -0.190), 0.02, 7, 0.010, points, True, cols=5)
+            self.m.hang("Loose_Tabard_1", front.pivot)
+            self.m.part("Loose_Tabard_1", "Team", front.shape,
+               lambda c: embroidered(c, edge_of(c.p, 0.905, 0.36, (0.052, 0.075), points) + 0.008), 0, sway=front.sway, sheet=front.sheet)
         low, wide, back = cloak
-        self.m.part("Body", "Team", lambda p: cape(p, 1.235, low, (0.105, wide), (-0.085, back), 0.13, 12, 0.026, lobes),
-               lambda c: embroidered(c, edge_of(c.p, 1.235, low, (0.105, wide), lobes)), tris, grid=170)
+        cloak = drape(1.235, low, (0.105, wide), (-0.085, back), 0.13, 12, 0.026, lobes, cols=16)
+        self.m.hang("Loose_Cape_1", cloak.pivot)
+        self.m.part("Loose_Cape_1", "Team", cloak.shape,
+               lambda c: embroidered(c, edge_of(c.p, 1.235, low, (0.105, wide), lobes)), 0, sway=cloak.sway, sheet=cloak.sheet)
 
     def head(self, skin=SKIN, eyes=GLOW, war_paint="2f7a46"):
         # Head, a quarter larger than life
@@ -199,7 +205,10 @@ class Elf:
         for s in (1, -1):
             locks.append(spline([(0.045, 1.53, s * 0.045, 0.014), (0.040, 1.44, s * 0.070, 0.013), (0.075, 1.28, s * 0.088, 0.014), (0.092, 1.10, s * 0.080, 0.003)]))
         mane = tubes(locks)
-        self.m.part("Body", "Main", big(mane), lambda c: tresses(c, colour, mane(near(c.p), True)[1]), tris, lambda p: 0.009 * noise(mane(near(p), True)[1], 75, 2), 150)
+        # Rigid on the head, free from the nape down
+        self.m.hang("Loose_Hair_1", (-0.10, 1.36, 0))
+        self.m.part("Loose_Hair_1", "Main", big(mane), lambda c: tresses(c, colour, mane(near(c.p), True)[1]), tris, lambda p: 0.009 * noise(mane(near(p), True)[1], 75, 2), 150,
+                    sway=hanging((-0.10, 1.36, 0), (-0.20, 0.82, 0), wide=0.32))
 
     def circlet(self):
         # Circlet of branches
@@ -281,7 +290,7 @@ class Elf:
 
 @sculpture
 def elf_thornling(m):
-    m.thrift = 0.95
+    m.thrift = 0.86
     e = Elf(m)
     e.body()
     e.leaves()

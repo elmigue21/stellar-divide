@@ -4,7 +4,7 @@ from math import cos, pi, sin
 
 import torch
 
-from .sculpt import (T, along, block, bump, cape, cells, cloth, cylinder, ellipsoid, hair, hexa, leather, length, metal, mix, noise,
+from .sculpt import (T, along, block, bump, cells, cloth, cylinder, drape, ellipsoid, hair, hanging, hexa, leather, length, metal, mix, noise,
                      over, scatter, sculpture, shine, skin, smax, smin, spline, step, tubes, turned, weathered)
 
 IRON, BRONZE, LEATHER, FUR = hexa("565c63"), hexa("c07a35"), hexa("5a3a22"), hexa("6e5238")
@@ -98,14 +98,19 @@ class Dwarf:
                 self.m.part("Body", "Main", lambda p, f=place: block(f(p), (0.018, 0.095, 0.092), 0.022, (0, -0.15)),
                        lambda c, f=place: (hammered(c), over(c, step(-0.062, -0.065, f(c.p)[:, 1]), bronze)), 60,
                        lambda p, f=place: dents(p) + 0.004 * step(-0.062, -0.065, f(p)[:, 1]) + 0.007 * rivets(f(p)[:, 2] + 0.021, f(p)[:, 1] - 0.070, 0.042))
-        self.m.part("Body", "Team", lambda p: block(turned(p, (0.262, 0.375, 0), rz=10), (0.012, 0.115, 0.080), 0.012),
-               lambda c: (cloth(c, TEAM), over(c, marks(c.p[:, 2] + 0.017, c.p[:, 1] - 0.345), cloth, TEAM * 0.35)), 60, lambda p: 0.003 * noise(p, 60, 2))
+        tabard = drape(0.486, 0.245, (0.080, 0.080), (-0.281, -0.322), 0.010, 5, 0.003, front=True, cols=4)
+        self.m.hang("Loose_Tabard_1", tabard.pivot)
+        self.m.part("Loose_Tabard_1", "Team", tabard.shape,
+               lambda c: (cloth(c, TEAM), over(c, marks(c.p[:, 2] + 0.017, c.p[:, 1] - 0.345), cloth, TEAM * 0.35)), 0, lambda p: 0.003 * noise(p, 60, 2),
+               sway=tabard.sway, sheet=tabard.sheet)
 
-    def cloak(self, low=0.16, wide=0.33, back=-0.36, tris=420, top=-0.19):
+    def cloak(self, low=0.16, wide=0.33, back=-0.42, top=-0.285):
         hem = lambda u: 0.05 * u.abs() + 0.02 * torch.sin(u * 23)
-        self.m.part("Body", "Team", lambda p: cape(p, 0.98, low, (0.25, wide), (top, back), 0.10, 9, 0.022, hem),
+        cloak = drape(0.98, low, (0.25, wide), (top, back), 0.10, 9, 0.022, hem)
+        self.m.hang("Loose_Cape_1", cloak.pivot)
+        self.m.part("Loose_Cape_1", "Team", cloak.shape,
                lambda c: (cloth(c, TEAM, 0.9), over(c, step(0.055, 0.05, (c.p[:, 1] - low - 0.17).abs()) * 0.8, cloth, TEAM * 0.55),
-                          over(c, marks(c.p[:, 2], c.p[:, 1] - low - 0.17, 0.05), cloth, TEAM)), tris, grid=140)
+                          over(c, marks(c.p[:, 2], c.p[:, 1] - low - 0.17, 0.05), cloth, TEAM)), 0, sway=cloak.sway, sheet=cloak.sheet)
 
     def fur(self, colour=FUR, tris=620):
         # Shaggy fur over the shoulders
@@ -158,7 +163,7 @@ class Dwarf:
         for s in (1, -1):
             self.m.part("Body", "Main", lambda p, s=s: block(turned(p, (0.055, 1.030, s * 0.128), rx=s * 8), (0.052, 0.080, 0.016), 0.03, (0.15, 0)), lambda c: hammered(c, IRON * 1.15), 60, dents)
 
-    def beard(self, colour=BEARD, tris=900):
+    def beard(self, colour=BEARD, tris=700):
         # The beard: thick locks, three braids with bronze rings
         locks = []
         for k in range(15):
@@ -170,11 +175,14 @@ class Dwarf:
         braids = []
         for z, low in ((0, 0.50), (0.105, 0.60), (-0.105, 0.60)):
             for o in range(3):
-                braids.append([(0.302 - 0.3 * abs(z) + 0.013 * cos(2 * t + o * 2.094 * 2), 0.74 - (0.74 - low) * t / 7, z + 0.017 * sin(t + o * 2.094), 0.0175 - 0.0008 * t) for t in [i * 0.5 for i in range(15)]])
+                braids.append([(0.302 - 0.3 * abs(z) + 0.0095 * t + 0.013 * cos(2 * t + o * 2.094 * 2), 0.74 - (0.74 - low) * t / 7, z + 0.017 * sin(t + o * 2.094), 0.0175 - 0.0008 * t) for t in [i * 0.5 for i in range(15)]])
         beard = tubes(locks + braids, 0.008)
-        self.m.part("Body", "Main", beard, lambda c: hair(c, colour, beard(c.p, True)[1]), tris, lambda p: 0.006 * noise(beard(p, True)[1], 190, 2), 150, density=1.15)
+        # It is rooted in the face down to the chin, and swings from there
+        swing = hanging((0.215, 0.90, 0), (0.340, 0.50, 0), wide=0.30)
+        self.m.hang("Loose_Beard_1", (0.215, 0.90, 0))
+        self.m.part("Loose_Beard_1", "Main", beard, lambda c: hair(c, colour, beard(c.p, True)[1]), tris, lambda p: 0.006 * noise(beard(p, True)[1], 190, 2), 150, 1.15, swing)
         for z, y in ((0, 0.515), (0.105, 0.615), (-0.105, 0.615)):
-            self.m.part("Body", "Main", lambda p, z=z, y=y: cylinder(p, (0.302 - 0.3 * abs(z), y, z), (0, 1, 0), 0.031, 0.017, 0.008), bronze, 60)
+            self.m.part("Loose_Beard_1", "Main", lambda p, z=z, y=y: cylinder(p, (0.366 - 0.3 * abs(z), y, z), (0, 1, 0), 0.031, 0.017, 0.008), bronze, 60, sway=swing)
 
     def arm(self, node, s, elbow, hand, pivot=True):
         shoulder = (0, 0.92, s * 0.36)
@@ -244,7 +252,7 @@ class Dwarf:
 
 @sculpture
 def dwarf_ironguard(m):
-    m.thrift = 0.9
+    m.thrift = 0.84
     m.scale = 0.92, 0.82, 0.92  # a head shorter than anyone else
     d = Dwarf(m)
     d.body()

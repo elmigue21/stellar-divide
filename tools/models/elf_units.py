@@ -191,7 +191,7 @@ def elf_sylvan_stalker(m):
     e.body(armour=hexa("5f9a86"))
     e.leaves(SILVER, ((118, 0.20, 1.20), (80, 0.25, 1.23)))
     e.belt(((60, 0.26), (120, 0.30)))
-    e.cloth(True, (0.22, 0.330, -0.42), 760)
+    e.cloth(True, (0.22, 0.330, -0.42))
     e.head(eyes=POISON, war_paint="1f5a4a")
     e.hood()
     e.arm("ArmL", -1, (-0.075, 1.01, -0.250), (0.125, 0.90, -0.285), "4f7a5c")
@@ -213,7 +213,7 @@ def elf_briar_guardian(m):
     e.body()
     e.leaves(GOLD, ((128, 0.27, 1.17), (100, 0.31, 1.21), (66, 0.29, 1.245)))
     e.belt(((40, 0.36), (92, 0.38), (140, 0.36)), (SILVER, IVY))
-    e.cloth(False, (0.30, 0.250, -0.28), 600)
+    e.cloth(False, (0.30, 0.250, -0.28))
     e.head()
 
     def helm(p):
@@ -293,7 +293,7 @@ def elf_vineweaver(m):
     e.head(eyes=hexa("d9a0ff"), war_paint="7a3fb0")
     e.hair(hexa("c9d8ff"), 560)
     e.circlet()
-    e.cloth(True, (0.16, 0.330, -0.38), 700)
+    e.cloth(True, (0.16, 0.330, -0.38))
     vines = []
     for k, a in enumerate(ring(11, 8)):
         a, long = a * pi / 180, 0.25 + 0.07 * (k % 3)
@@ -343,7 +343,7 @@ def elf_bloomcaster(m):
     e.body(armour=hexa("f0a6b8"))
     e.leaves(IVY, ((118, 0.22, 1.19), (84, 0.25, 1.22)))
     e.belt()
-    e.cloth(True, (0.36, 0.220, -0.26), 480)
+    e.cloth(True, (0.36, 0.220, -0.26))
     e.head(war_paint="b03f6a")
     e.hair(hexa("ff9a6a"), 480)
     e.arm("Body", -1, (0.00, 1.01, -0.235), (0.190, 1.06, -0.12))

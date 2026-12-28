@@ -2,7 +2,7 @@
 thrusters and cyan lights."""
 import torch
 
-from .sculpt import (T, along, block, bump, cylinder, hexa, length, metal, over, panels, scatter, sculpture, shine, smax, step,
+from .sculpt import (T, along, block, bump, cylinder, hanging, hexa, length, metal, over, panels, scatter, sculpture, shine, smax, step, tubes,
                      turned, weathered)
 
 WHITE, GOLD, STEEL, FRAME, CYAN, TEAM = (hexa(c) for c in ("d6d3c9", "e0a02c", "7b838c", "2b3038", "4fe6ff", "f4f4f4"))
@@ -154,6 +154,14 @@ def human_vanguard(m):
         suit.nozzle("Body", (-0.265, 0.915, s * 0.075), (-0.55, -0.83, 0), 0.036)
         armour("Body", TEAM, at(-0.315, 1.235, s * 0.185, rx=s * 28, rz=26), (0.052, 0.165, 0.012), 0.03, (0.17, 0), tris=60, size=0.07,
                stripes=lambda q: step(0.018, 0.015, (q[:, 1] - 0.10).abs()))
+
+    # Whip aerial on the pack
+    root, tip = (-0.235, 1.165, -0.125), (-0.330, 1.600, -0.145)
+    m.part("Body", "Main", lambda p: cylinder(p, (-0.232, 1.170, -0.125), (-0.2, 1, 0), 0.020, 0.022, 0.006), lambda c: weathered(c, FRAME), 40)
+    m.hang("Loose_Antenna_1", root)
+    m.part("Loose_Antenna_1", "Main", tubes([[(*root, 0.0085), (*tip, 0.0050)]]), lambda c: (weathered(c, FRAME), over(c, step(0.02, 0.0, (c.p[:, 1] - 1.40).abs()), weathered, GOLD)), 60,
+           sway=hanging(root, tip, wide=0.02), density=1.5)
+    m.part("Loose_Antenna_1", "Main", lambda p: block(p - T(*tip), (0.011, 0.020, 0.011), 0.006), lambda c: shine(c, CYAN), 24, sway=hanging(root, tip, wide=0.02))
 
     # Skirt armour
     for s in (1, -1):
