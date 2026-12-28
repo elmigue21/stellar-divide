@@ -134,7 +134,7 @@ def elf_nectar_well(m):
 @sculpture
 def elf_thorn_sanctuary(m):
     """A leaf pavilion inside a crown of giant thorns: where the blades are taught."""
-    e = Garden(m, 3.0, 0.4667)
+    e = Garden(m, 2.92, 0.4767)
     e.dais()
     claws = []
     for a in ring(9, 0.35, 2 * pi):
@@ -323,7 +323,11 @@ def elf_sporewatch(m):
                 q, out = wall(c.p)
                 painted(c, hexa("f08ab0"), hexa("8a3a6a"))
                 c.albedo = c.albedo * (0.75 + 0.35 * step(-0.3, 0.5, torch.sin(torch.atan2(q[:, 2], q[:, 0]) * 10)))[:, None]
-                over(c, step(-0.006, -0.012, out) * (q[:, 1] > 0.12), shine, POISON)
+                # The throat is dark and veined, and only burns deep inside
+                inside, deep = step(-0.006, -0.012, out) * (q[:, 1] > 0.12), step(0.285, 0.215, q[:, 1])
+                veins = step(0.2, 0.9, torch.sin(torch.atan2(q[:, 2], q[:, 0]) * 14 + 3 * noise(c.p, 30, 2)))
+                over(c, inside, lambda d: painted(d, hexa("6a2a5e"), hexa("2c0f33")))
+                over(c, inside * (deep + 0.45 * veins * step(0.33, 0.26, q[:, 1])).clamp(max=1) * (0.55 + 0.45 * noise(c.p, 45, 2)), shine, POISON)
 
             def trumpet(p, wall=wall):
                 q, out = wall(p)
