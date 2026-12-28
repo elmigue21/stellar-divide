@@ -67,7 +67,7 @@ static func _attack(sim: Sim, side_id: int, order: Dictionary) -> String:
 	# Something out of sight is attacked where the player last saw it. The answer mustn't depend on
 	# what is really there, or it would give that away.
 	var seen := target != null and sim.can_see(side_id, target)
-	if seen and (target.side < 0 or target.team == sim.sides[side_id].team) or not seen and not _has_pos(sim, order):
+	if seen and (target.kind == Entity.Kind.DEPOSIT or target.team == sim.sides[side_id].team) or not seen and not _has_pos(sim, order):
 		return "That can't be attacked."
 	var group := _units(sim, side_id, order).filter(func(e: Entity) -> bool:
 		return e.can_act() and (not seen or Combat.can_hit(e, target)))

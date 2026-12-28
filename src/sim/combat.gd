@@ -24,7 +24,7 @@ const HELP_DISTANCE := 6.0
 
 static func step(sim: Sim) -> void:
 	for e: Entity in sim.units + sim.structures:
-		if not sim.entities.has(e.id) or e.side < 0:
+		if not sim.entities.has(e.id) or e.kind == Entity.Kind.DEPOSIT:
 			continue
 		e.since_hit += Sim.DT
 		e.slow_left = maxf(0.0, e.slow_left - Sim.DT)
@@ -166,14 +166,15 @@ static func _harmless(other: Entity) -> bool:
 
 
 static func can_hit(e: Entity, other: Entity) -> bool:
-	if other.side < 0 or other.team == e.team or other.kind == Entity.Kind.DROP:
+	if other.kind == Entity.Kind.DEPOSIT or other.team == e.team or other.kind == Entity.Kind.DROP:
 		return false
 	return e.def.targets == "both" or (e.def.targets == "air") == other.airborne
 
 
 static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
 	var amount: float = e.def.damage
-	amount *= 1.0 + sim.sides[e.side].upgrade_total(sim, "weapons")
+	if e.side >= 0:
+		amount *= 1.0 + sim.sides[e.side].upgrade_total(sim, "weapons")
 	if e.flagged:
 		amount *= 1.0 + sim.defs.special(&"human_rally_flag").damage
 	match e.def.get("effect", ""):
@@ -181,7 +182,7 @@ static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
 			amount *= 1.5
 		"siege" when victim.kind == Entity.Kind.BUILDING:
 			amount *= 2.0
-	if victim.kind == Entity.Kind.UNIT:
+	if victim.kind == Entity.Kind.UNIT and victim.side >= 0:
 		amount *= 1.0 - sim.sides[victim.side].upgrade_total(sim, "armor")
 	if victim.def.get("effect") == "tough":
 		amount *= 0.8
@@ -250,4 +251,5 @@ static func hurt(sim: Sim, victim: Entity, amount: float, by_side := -1) -> void
 	if victim.hp <= 0.0:
 		Network.absorb(sim, victim)
 		Drops.pillage(sim, victim, by_side)
+		Aliens.pay_bounty(sim, victim, by_side)
 		sim.remove(victim.id)

@@ -48,6 +48,7 @@ func _init(defs_: Defs, map_: MapData, sides_: Array[Side]) -> void:
 		for w in 4:
 			var spot := map.starts[i] + Vector2(-1.5 + w, 3.5)
 			spawn(StringName("%s_worker" % sides[i].race), i, nav.nearest_free(spot))
+	Aliens.populate(self)
 	_index_units()
 
 
@@ -62,6 +63,7 @@ func step() -> void:
 	Drops.step(self)
 	Fortress.step(self)
 	Combat.step(self)
+	Aliens.step(self)
 	Movement.step(self)
 	Construction.step(self)
 	Production.step(self)
@@ -103,7 +105,7 @@ func _new_entity(side_id: int, pos: Vector2) -> Entity:
 	e.id = _next_id
 	_next_id += 1
 	e.side = side_id
-	e.team = sides[side_id].team if side_id >= 0 else -1
+	e.team = sides[side_id].team if side_id >= 0 else -1  # _become() gives aliens their own.
 	e.pos = pos
 	e.born = tick
 	return e
@@ -124,6 +126,8 @@ func _become(e: Entity, def_id: StringName) -> void:
 			e.deposit_id = deposit.id if deposit else -1
 	else:
 		e.kind = Entity.Kind.UNIT
+		if e.def.race == "alien":
+			e.team = Aliens.TEAM
 		e.radius = Entity.RADIUS[e.def["class"]]
 		e.sight = 12.0
 		e.speed = e.def.speed * (1.25 if e.def.effect == "fast" else 1.0)
@@ -212,8 +216,9 @@ func sees_all(side_id: int) -> bool:
 	return not sides[side_id].alive and not Victory.living_teams(self).has(sides[side_id].team)
 
 
+## Aliens (side -1) see whatever comes near them; they never look further.
 func can_see(side_id: int, e: Entity) -> bool:
-	if e.side < 0 or e.team == sides[side_id].team or is_visible(side_id, e.pos):
+	if side_id < 0 or e.kind == Entity.Kind.DEPOSIT or e.team == sides[side_id].team or is_visible(side_id, e.pos):
 		return true
 	if e.kind != Entity.Kind.BUILDING:
 		return false

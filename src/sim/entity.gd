@@ -45,6 +45,8 @@ var poison_side := -1
 var root_left := 0.0
 ## Until it can be rooted again.
 var root_wait := 0.0
+## Where an alien belongs.
+var home := Vector2.ZERO
 ## Dug in: can't move, takes half damage.
 var anchored := false
 ## Busy detaching or anchoring, and what it turns into ("" to switch `anchored`).

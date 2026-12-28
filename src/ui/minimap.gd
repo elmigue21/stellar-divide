@@ -26,7 +26,7 @@ func _draw() -> void:
 	draw_texture_rect(fog, Rect2(Vector2.ZERO, size), false, Color(0.3, 0.45, 0.3))
 	for e: ClientState.Seen in state.entities.values():
 		var dot := 3.0
-		draw_rect(Rect2(e.pos * scale_ - Vector2.ONE * dot / 2, Vector2.ONE * dot), EntityView.color_of(e.side))
+		draw_rect(Rect2(e.pos * scale_ - Vector2.ONE * dot / 2, Vector2.ONE * dot), EntityView.color_of(e.side) if e.side >= 0 or e.def_id == &"deposit" else EntityView.ALIEN)
 	var corners := PackedVector2Array()
 	var view := get_viewport_rect().size
 	for corner: Vector2 in [Vector2.ZERO, Vector2(view.x, 0), view, Vector2(0, view.y), Vector2.ZERO]:

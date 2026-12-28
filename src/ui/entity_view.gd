@@ -4,6 +4,8 @@ extends Node3D
 ## shape shows its role, size its tier, colour its side.
 
 const MODELS := "res://assets/models/%s.glb"
+## A stand-in colour, unlike the crystals, until the aliens have models.
+const ALIEN := Color(0.75, 0.3, 0.75)
 const FALL_HEIGHT := 25.0
 const DROP_HEIGHT := 60.0
 const SPROUT_SECONDS := 0.8
@@ -165,6 +167,11 @@ func _make_unit(def: Dictionary, paint: Material, gray: Material) -> void:
 			_part(_box(Vector3(0.8, 1.2, 1.1) * size), paint, Vector3(0, 0.6 * size, 0))
 			_part(_sphere(0.3 * size), gray, Vector3(0, 1.35 * size, 0))
 			_part(_box(Vector3(0.8, 0.25, 0.25) * size), gray, Vector3(0.6, 0.7, 0) * size)
+		"alien":
+			height = 0.9 * tier
+			_part(_sphere(0.42 * tier), material(ALIEN), Vector3(0, 0.45 * tier, 0))
+			for z: float in [-0.25, 0.25]:
+				_part(_cylinder(0.0, 0.1 * tier, 0.6 * tier), gray, Vector3(0.45, 0.6, z) * tier, true)
 		"mech", "mobile":
 			height = 3.0 * size
 			for z: float in [-0.5, 0.5]:

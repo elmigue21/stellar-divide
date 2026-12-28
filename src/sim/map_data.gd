@@ -5,4 +5,6 @@ extends RefCounted
 var size := 0
 var starts: Array[Vector2] = []
 var deposits: Array[Vector2] = []
+## Deposits guarded by aliens. The last one is the big camp in the middle.
+var camps: Array[Vector2] = []
 var blocked: Array[Vector2i] = []
