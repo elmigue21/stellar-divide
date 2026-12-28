@@ -1,7 +1,7 @@
 """Everything dwarven: thick iron with real mass. Metal that is struck low, rings densely and is damped at once,
 so that it is heavy instead of tinny; the bigger the thing, the lower and longer."""
 from book import family, sound
-from bodies import CRIES, collapse, dirt, drop, grinding, groan, stomp
+from bodies import CRIES, collapse, dirt, drop, grinding, groan, stamp
 from synth import *
 from voices import rune, speak
 from weapons import lightning, makes_way, powder, rounds, steam, toss, vary
@@ -39,24 +39,17 @@ def shut(r, hz=190):
     return mix((unit(slide), 0.3), (clank(r, hz * 1.5, 0.03), 0.6, 0.01), (clank(r, hz, 0.055), 1.0, 0.1), (thump(0.2, 130, 60, 0.04), 0.6, 0.1))
 
 
-def slam(r, hz, tau, knock=0.7, bright=900):
-    """Tons of iron dropped flat: one dead blow at one pitch. No glide, no ring and nothing after it."""
-    k = count(tau * 5)
-    body = thump(tau * 5, hz * 1.35, hz, tau, 0.008) + 0.8 * thump(tau * 5, hz * 2.6, hz * 2.2, tau * 0.6, 0.008)
-    slap = unit(low(noise(r, k, 0.3), bright * vary(r, 0.2))) * decay(k, 0.016, 0.001)
-    return unit(drive(mix((unit(body), 1.0), (slap, knock), (RINGING(r, hz * 3.1 * vary(r, 0.12), 0.016, 0.7), 0.55)), 1.8))
-
-
-def footfall(r, take, hz, tau, knock=0.7):
-    """Four feet that differ in weight and in how hard the ground is."""
-    return slam(r, hz * (0.88, 1.0, 1.2, 1.06)[take], tau * (1.1, 0.8, 0.9, 1.2)[take], knock * (1.0, 1.9, 0.4, 0.8)[take], (800, 1300, 420, 2400)[take])
+def footfall(r, take, hz, tau, grit=0.25):
+    """Four stomps that differ in weight and in how hard the ground is, with a dull bit of iron inside."""
+    foot = stamp(r, hz * (0.9, 1.0, 1.14, 1.06)[take], tau * (1.1, 0.85, 0.95, 1.2)[take], grit * (1.0, 2.2, 0.5, 1.4)[take], (500, 800, 350, 1200)[take])
+    return mix((foot, 1.0), (low(RINGING(r, hz * 2.4 * vary(r, 0.1), 0.02, 0.6), 400), 0.2))
 
 
 # --- Footsteps. Plates and mail, each only for an instant, or a company on the march would never stop ringing. ---
 
 def tread(r, take, low_hz, tau, plate, plate_tau, *more):
     low_hz *= (1.0, 0.92, 1.0, 1.3)[take]
-    foot = mix((thump(tau * 5 + 0.05, low_hz * 2.3 * vary(r, 0.14), low_hz, tau), 1.0), (clank(r, plate * vary(r, 0.12), plate_tau), 0.75, 0.004), *more)
+    foot = mix((thump(tau * 5 + 0.05, low_hz * 1.2 * vary(r, 0.1), low_hz, tau, 0.01), 1.0), (stamp(r, low_hz * 1.1, tau * 1.1, 0.3, 900), 0.8), (clank(r, plate * vary(r, 0.12), plate_tau), 0.25, 0.002), *more)
     foot = mix((foot, 1.0), (low(noise(r, count(0.08)), 1400) * decay(count(0.08), 0.014, 0.001), (0.1, 1.2, 0.3, 0.0)[take]))
     return uneven(foot, take, 0.2)
 
@@ -74,31 +67,31 @@ def dwarf_light_step(r, take):
 
 @sound
 def dwarf_heavy_step(r, take):
-    """Slabs of plate, one sliding over the next."""
-    return tread(r, take, 44, 0.075, 230, 0.042, (clank(r, 340, 0.026), 0.35, 0.05), (dirt(r, 0.14, 900, 0.03), 0.25))
+    """Slabs of plate, all landing at once."""
+    return tread(r, take, 44, 0.075, 230, 0.042, (dirt(r, 0.14, 900, 0.03), 0.25))
 
 
 @sound
 def dwarf_mech_step(r, take):
-    return footfall(r, take, 44, 0.075)
+    return footfall(r, take, 48, 0.105)
 
 
 @sound
 def dwarf_behemoth_step(r, take):
     """The heaviest foot there is: a block of iron the size of a cart."""
-    return footfall(r, take, 38, 0.09, 0.8)
+    return footfall(r, take, 40, 0.14)
 
 
 @sound
 def dwarf_iron_golem_step(r, take):
-    """A boulder set down on boulders, once."""
-    return mix((footfall(r, take, 41, 0.08, 0.9), 1.0), (struck(r, 0.12, 190 * vary(r, 0.2), STONE, 0.02, 0.6), 0.5))
+    """A boulder comes down, and the ground gives."""
+    return footfall(r, take, 44, 0.12, 0.45)
 
 
 @sound
 def dwarf_tower_step(r, take):
     """A gun tower on the march: a block of stone in an iron shoe."""
-    return footfall(r, take, 47, 0.07, 0.6)
+    return footfall(r, take, 51, 0.1, 0.35)
 
 
 # --- Fighters: the air, what they swing, and the iron they wear ---
@@ -282,11 +275,11 @@ def dwarf_researched(r, take):
 
 @sound
 def dwarf_mech_start(r, take):
-    """A bolt as thick as a leg is thrown, and the whole weight leans forward."""
-    return uneven(mix((slam(r, 95, 0.03), 0.6), (slam(r, 44, 0.09), 1.0, 0.2)), take, 0.15)
+    """The whole weight shifts forward, once."""
+    return footfall(r, take, 58, 0.09, 0.4)
 
 
 @sound
 def dwarf_mech_stop(r, take):
-    """Tons settle, and the bolt falls back."""
-    return uneven(mix((slam(r, 41, 0.1), 1.0), (slam(r, 88, 0.03), 0.5, 0.24)), take, 0.15)
+    """Tons settle, once."""
+    return footfall(r, take, 43, 0.15, 0.2)

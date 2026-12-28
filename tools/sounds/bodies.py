@@ -161,6 +161,24 @@ def stomp(r, hz, tau=0.24):
     return unit(drive(mix((thump(tau * 4.5, hz * 1.5 * vary(r, 0.08), hz * 1.15, tau, 0.015), 1.0), (knock, 0.6), (earth, 0.5, 0.01)), 1.8))
 
 
+def dry_creak(r, seconds, first, last, hz):
+    """Wood straining, slower and slower. Each crack is too short to ring, so it isn't hollow."""
+    return creak(r, seconds * vary(r, 0.1), [(0, first * vary(r, 0.2)), (1, last)], hz * vary(r, 0.15), tau=0.012)
+
+
+def stamp(r, hz, tau, grit=0.25, dark=500):
+    """Tons coming down once. Mostly dense bass without a note of its own, for a clear tone sounds hollow or like a knock
+    on wood. The pitch stands still, or it would burp, and it is choked at the end, so that nothing trails after it."""
+    n = count(tau * 4)
+    choke = np.minimum(1, np.arange(n)[::-1] / count(tau * 2))
+    mass = unit(band(noise(r, n), 32, hz * 2.2)) * decay(n, tau, 0.005)
+    push = np.sin(math.tau * hz * times(n)) * decay(n, tau * 0.8, 0.004)
+    # What small speakers can play of it.
+    chest = unit(band(noise(r, n), hz * 1.8, hz * 4.5)) * decay(n, tau * 0.45, 0.004)
+    ground = unit(low(noise(r, n), dark)) * decay(n, tau * 0.3, 0.003)
+    return unit(drive(mix((mass, 1.0), (push, 0.9), (chest, 0.6), (ground, grit)), 2.4) * choke)
+
+
 def rustle(r, seconds, tau=0.05):
     """Leaves brushing past."""
     n = count(seconds)
@@ -225,8 +243,9 @@ def elf_carnivora_step(r, take):
 
 @sound
 def elf_spore_titan_step(r, take):
-    """A hill of fungus drops its weight. Little of the wet is heard under it."""
-    return mix((stomp(r, 31, 0.19), 1.0), (low(squelch(r, 0.4, 210 * vary(r, 0.16)), 700), 0.4, 0.012), (struck(r, 0.35, 66 * vary(r, 0.12), WOOD, 0.08, 0.55), 0.5, 0.004), (creak(r, 0.65, [(0, 19), (1, 8)], 72, tau=0.06), 0.45, 0.08), (bubbles(r, 0.4, 3, 110, 300, 0.05), 0.08, 0.12))
+    """A hill of fungus on a trunk stomps down. The trunk is softer and creaks lower."""
+    foot = stamp(r, 41 * (0.9, 1.0, 1.12, 1.05)[take], 0.135 * (1.1, 0.9, 1.0, 1.2)[take], (0.15, 0.45, 0.25, 0.08)[take], 380)
+    return mix((foot, 1.0), (dry_creak(r, 0.5, 26, 10, 200), 0.5), (dry_creak(r, 0.34, 38, 17, 310), 0.25, 0.07))
 
 
 @sound
@@ -237,9 +256,9 @@ def elf_heavy_step(r, take):
 
 @sound
 def elf_mech_step(r, take):
-    """A whole tree set down: the trunk lands, and the roots crack as they take hold."""
-    roots = [(struck(r, 0.12, r.uniform(150, 330), WOOD, 0.022, 0.7), r.uniform(0.15, 0.35), 0.05 + i * 0.045 * vary(r, 0.3)) for i in range(4)]
-    return mix((stomp(r, 34, 0.17), 1.0), (struck(r, 0.45, 72 * vary(r, 0.12), WOOD, 0.1, 0.6), 0.8, 0.004), (creak(r, 0.7, [(0, 24), (1, 9)], 88, tau=0.055), 0.6, 0.08), *roots)
+    """A whole tree stomps down, and its wood creaks under the load."""
+    foot = stamp(r, 46 * (0.9, 1.0, 1.12, 1.05)[take], 0.12 * (1.1, 0.9, 1.0, 1.2)[take], (0.2, 0.5, 0.3, 0.1)[take])
+    return mix((foot, 1.0), (dry_creak(r, 0.45, 34, 13, 260), 0.5), (dry_creak(r, 0.3, 48, 22, 390), 0.28, 0.06))
 
 
 @sound
