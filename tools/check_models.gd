@@ -5,6 +5,9 @@ extends SceneTree
 const DIR := "res://assets/models/"
 const PARTS: Array[String] = ["Body", "Turret", "LegL", "LegR", "ArmL", "ArmR"]
 const MAX_NODES := 5
+## Workers that are machines or hover, known by their wheels or fins. Their joints may hang from each other.
+const MACHINE := "^(Body|Arm|Fore|Tool|Claw[LR]|Drill|Winch|Track[LR]|Wheel_[FB][LR][1-9]?|Fin_[LR][1-9])$"
+const MAX_MACHINE_NODES := 16
 ## Cloth, hair, chains and the like that the game swings: Loose_<Kind>_<number>, hanging from a rigid node.
 const MAX_LOOSE := 4
 const MAX_MATERIALS := 6
@@ -13,7 +16,7 @@ const GRID := 160
 ## Lowest and highest allowed height, and the collision radius, by unit class.
 ## Dwarves may be shorter and orcs taller.
 const CLASSES := {
-	"worker": [0.9, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
+	"worker": [0.7, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
 	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
 }
 const EXTRA_CLASS := {
@@ -58,13 +61,15 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	var body := AABB()
 	var bounds := AABB()
 	var loose := 0
+	var machine := parts.any(func(part: Node) -> bool: return part.name.begins_with("Wheel_") or part.name.begins_with("Fin_"))
+	var machine_name := RegEx.create_from_string(MACHINE)
 	var loose_name := RegEx.create_from_string("^Loose_[A-Z][a-z]+_[1-9]$")
 	for part: MeshInstance3D in parts:
 		if loose_name.search(part.name):
 			loose += 1
 			_check_loose(part)
 		else:
-			_expect(String(part.name) in PARTS, "unexpected node " + part.name)
+			_expect(machine_name.search(part.name) != null if machine else String(part.name) in PARTS, "unexpected node " + part.name)
 		var placed := part.transform
 		var up := part.get_parent()
 		while up is Node3D:
@@ -97,7 +102,7 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	# Smooth normals may lean past a sliver of a triangle on a sharp edge.
 	_expect(backwards <= tris.size() * 0.01, "winding disagrees with normals")
 	var team := _team_share(tris)
-	_expect(parts.size() - loose <= MAX_NODES, "%d rigid nodes" % (parts.size() - loose))
+	_expect(parts.size() - loose <= (MAX_MACHINE_NODES if machine else MAX_NODES), "%d rigid nodes" % (parts.size() - loose))
 	_expect(loose <= MAX_LOOSE, "%d loose nodes" % loose)
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
 	_expect(bounds.position.y > -0.02 and bounds.position.y < 0.05, "doesn't stand on the ground")

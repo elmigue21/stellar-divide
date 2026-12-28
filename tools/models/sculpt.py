@@ -509,13 +509,17 @@ class Sculpture:
         self.name = name
         self.nodes = {"Body": (0, 0, 0)}
         self.parents = {}  # loose node: the rigid node it hangs from
+        self.joints = {}  # rigid node that hangs from another: that other node
         self.swings = {}  # loose node: sway(p) for its cards
         self.parts = []
         self.cards = []  # flat pieces (node, material, verts, normals, uvs, faces) with a painted texture
         self.painted = {}  # material: maps for its cards
 
-    def node(self, name, pivot):
+    def node(self, name, pivot, parent=None):
+        """A rigid node. One without any parts comes out empty, to mark a place."""
         self.nodes[name] = pivot
+        if parent:
+            self.joints[name] = parent
 
     def hang(self, name, pivot, parent="Body"):
         """Adds a loose node, like Loose_Cape_1, that the game swings. The pivot is where it is attached.
@@ -561,7 +565,7 @@ class Sculpture:
                 for name, slots in maps.items()}
         scale = np.array(self.scale, np.float32)
         surfaces = {key: [(v * scale, _unit(n / scale).astype(np.float32), uv, f, free) for v, n, uv, f, free in pieces] for key, pieces in surfaces.items()}
-        _write_glb(path, {name: np.multiply(pivot, scale) for name, pivot in self.nodes.items()}, surfaces, maps, self.parents)
+        _write_glb(path, {name: np.multiply(pivot, scale) for name, pivot in self.nodes.items()}, surfaces, maps, self.parents | self.joints)
         print("  %d triangles, %.1f MB" % (sum(len(m[3]) for s in surfaces.values() for m in s), path.stat().st_size / 1e6))
 
     def _check_clearance(self):
@@ -674,6 +678,8 @@ class Sculpture:
         c.edge = (bend(texel * 2.5) * 4).clamp(-1, 1)  # + on edges, - in creases
         c.rough, c.metal, c.glow = torch.full((len(p),), 0.7), torch.zeros(len(p)), torch.zeros(len(p), 3)
         part.paint(c)
+        textured(c)
+        n = c.n
         shade = 0.42 + 0.58 * step(0.1, 0.85, c.light)[:, None]
         cool = T(0.80, 0.86, 1.0)
         albedo = c.albedo * shade * (cool + (1 - cool) * shade)
@@ -769,10 +775,11 @@ def _write_glb(path, nodes, surfaces, maps, parents):
                 "NORMAL": accessor(normals, "VEC3", 34962),
                 "TANGENT": accessor(_tangents(verts, normals, uvs, faces.astype(np.int64)), "VEC4", 34962),
                 "TEXCOORD_0": accessor(uvs, "VEC2", 34962)}})
-            if name in parents:
+            if name.startswith("Loose_"):
                 primitives[-1]["attributes"]["TEXCOORD_1"] = accessor(np.concatenate([m[4] for m in pieces]), "VEC2", 34962)
-        meshes.append({"name": name, "primitives": primitives})
-        places.append({"name": name, "mesh": len(meshes) - 1, "translation": list(map(float, np.subtract(pivot, nodes.get(parents.get(name), (0, 0, 0)))))})
+        if primitives:
+            meshes.append({"name": name, "primitives": primitives})
+        places.append({"name": name, **({"mesh": len(meshes) - 1} if primitives else {}), "translation": list(map(float, np.subtract(pivot, nodes.get(parents.get(name), (0, 0, 0)))))})
     names = list(nodes)
     for name, parent in parents.items():
         places[names.index(parent)].setdefault("children", []).append(names.index(name))
@@ -797,6 +804,65 @@ def mix(a, b, t):
     return a + (b - a) * t[:, None]
 
 
+METAL, HIDE, WEAVE, FIBRE = range(4)
+
+
+def made_of(c, kind):
+    """Notes what a finish is made of, so that it gets that surface's texture."""
+    c.kinds = torch.zeros(len(c.p), 4)
+    if kind is not None:
+        c.kinds[:, kind] = 1
+
+
+def grain_of(kind, p, reach):
+    """The height of a surface's texture, about 0 to 1: broad marks that carry from afar over fine ones for close by."""
+    p = p / reach
+    if kind == METAL:  # beaten and pitted, with long scratches both ways
+        first, second, _ = cells(p, 30)
+        dents = first.clamp(max=0.8) ** 2
+        pits = step(0.66, 0.78, noise(p, 85, 2))
+        lines = torch.maximum(*(step(0.70, 0.80, noise(p @ T(*axes) * T(1, 0.06, 1), 95)) for axes in (
+            ([0.8, 0.5, 0.33], [-0.6, 0.7, 0.4], [0.03, -0.5, 0.86]), ([0.7, -0.6, 0.38], [0.6, 0.8, 0.1], [-0.36, 0.16, 0.92]))))
+        return 0.45 * dents + 0.25 * noise(p, 34, 3) + 0.45 - 0.35 * pits - 0.40 * lines
+    if kind == HIDE:  # pebbled, with creases
+        first, second, _ = cells(p, 70)
+        folds = (noise(p * T(1, 1.8, 1), 17, 2) - 0.5).abs()
+        return 0.55 * step(0.02, 0.40, second - first) + 0.45 * step(0.0, 0.07, folds)
+    if kind == WEAVE:  # coarse threads, some thicker
+        u, v = (p[:, 0] + p[:, 2]) * 430, p[:, 1] * 430
+        slub = noise(p * T(1, 0.12, 1), 90, 2)
+        return 0.30 + 0.30 * torch.sin(u) * torch.sin(v) + 0.55 * slub
+    ridges = 1 - (noise(p * T(1, 0.22, 1), 42, 2) - 0.5).abs() * 5  # long fibres that split
+    return 0.65 * ridges.clamp(0, 1) + 0.35 * noise(p * T(1, 0.3, 1), 110, 2)
+
+
+# how high the texture stands, in metres, and how much it darkens the hollows
+RELIEF = {METAL: (0.0065, 0.75), HIDE: (0.0030, 0.55), WEAVE: (0.0026, 0.55), FIBRE: (0.0050, 0.60)}
+
+
+def textured(c):
+    """Lays the texture of its materials over what was painted: bends the light and darkens the hollows."""
+    kinds, reach, e = getattr(c, "kinds", None), c.model.reach, max(float(c.texel), 0.0012)
+    if kinds is None:
+        return
+    lean, tone = torch.zeros_like(c.p), torch.zeros(len(c.p))
+    for kind, (high, dark) in RELIEF.items():
+        on = kinds[:, kind] > 0.02
+        if not on.any():
+            continue
+        p, share = c.p[on], kinds[on, kind]
+        h = grain_of(kind, p, reach)
+        slope = torch.stack([grain_of(kind, p + T(*(e * (k == a) for k in range(3))), reach) - h for a in range(3)], 1) / e
+        lean[on] += slope * (high * reach * share)[:, None]
+        tone[on] += (h - 0.62) * dark * share * 1.5
+    lean = lean - c.n * (lean * c.n).sum(1, keepdim=True)
+    lean = lean * (0.9 / length(lean).clamp(min=0.9))[:, None]
+    c.n = c.n - lean
+    c.n = c.n / length(c.n)[:, None]
+    c.albedo = c.albedo * (1 + tone.clamp(-0.55, 0.45))[:, None]
+    c.rough = c.rough - 0.25 * tone
+
+
 def metal(c, colour, shine=0.5, wear=0.5):
     """Painted metal: the game has no sky to reflect, so the reflection is part of the paint."""
     up = c.n[:, 1] + 0.12 * (noise(c.p, 9) - 0.5)
@@ -808,6 +874,7 @@ def metal(c, colour, shine=0.5, wear=0.5):
     c.albedo = mix(c.albedo, colour * 0.5 + 0.5, chips * 0.6)
     c.metal = torch.full((len(c.p),), 0.25 * shine)
     c.rough = 0.62 - 0.35 * shine + 0.25 * stains * wear + 0.1 * grain
+    made_of(c, METAL)
 
 
 def weathered(c, colour, amount=1.0, under="4a4e55"):
@@ -840,6 +907,7 @@ def cloth(c, colour, wear=0.6):
     c.albedo = mix(c.albedo, hexa("54422f"), step(0.30, 0.0, q[:, 1] + 0.25 * (fade - 0.5)) * wear * 0.7)
     c.rough = torch.full((len(q),), 0.95)
     c.metal = torch.zeros(len(q))
+    made_of(c, WEAVE)
 
 
 def leather(c, colour):
@@ -848,6 +916,7 @@ def leather(c, colour):
     c.albedo = colour * (0.55 + 0.25 * grain + 0.25 * noise(c.p, 14, 3) + 0.2 * name)[:, None]
     c.albedo = mix(c.albedo, colour * 0.6 + 0.35, step(0.15, 0.7, c.edge) * 0.6)
     c.rough, c.metal = 0.75 - 0.15 * grain, torch.zeros(len(c.p))
+    made_of(c, HIDE)
 
 
 def hair(c, colour, grain):
@@ -857,6 +926,7 @@ def hair(c, colour, grain):
     c.albedo = colour * (0.35 + 0.65 * strand + 0.55 * (lock - 0.4) + 0.18 * c.n[:, 1])[:, None]
     c.albedo = mix(c.albedo, colour * 0.5 + 0.5, step(0.68, 0.9, strand) * step(0, 0.7, c.n[:, 1]) * 0.6)
     c.rough, c.metal = torch.full((len(c.p),), 0.6), torch.zeros(len(c.p))
+    made_of(c, None)
 
 
 def skin(c, colour, blush, pores=150):
@@ -866,6 +936,7 @@ def skin(c, colour, blush, pores=150):
     c.albedo = mix(colour.expand(len(c.p), 3), blush.expand(len(c.p), 3), (step(0.40, 0.75, blotch) * 0.65 + (-c.edge).clamp(0, 1) * 0.35).clamp(0, 1))
     c.albedo = c.albedo * (0.80 + 0.20 * step(0.1, 0.45, f) + 0.12 * (name - 0.5) + 0.20 * c.n[:, 1])[:, None]
     c.rough, c.metal = 0.55 + 0.2 * f.clamp(0, 1), torch.zeros(len(c.p))
+    made_of(c, HIDE)
 
 
 def bone(c):
@@ -873,6 +944,7 @@ def bone(c):
     c.albedo = hexa("d9c9a0") * (0.62 + 0.45 * crack)[:, None]
     c.albedo = mix(c.albedo, hexa("5a4226"), (step(0.5, 0.2, c.light) * 0.8 + step(0.62, 0.7, crack) * 0.15).clamp(0, 1))
     c.rough, c.metal = torch.full((len(c.p),), 0.7), torch.zeros(len(c.p))
+    made_of(c, FIBRE)
 
 
 def rust(c):
@@ -897,10 +969,13 @@ def bloody(c, amount):
 def over(c, mask, paint, *args, **more):
     """Paints another finish where the mask is 1."""
     under = c.albedo, c.rough, c.metal, c.glow
+    kinds = getattr(c, "kinds", torch.zeros(len(c.p), 4))
+    c.kinds = kinds
     c.glow = torch.zeros_like(c.glow)
     paint(c, *args, **more)
     c.albedo, c.glow = mix(under[0], c.albedo, mask), mix(under[3], c.glow, mask)
     c.rough, c.metal = under[1] + (c.rough - under[1]) * mask, under[2] + (c.metal - under[2]) * mask
+    c.kinds = mix(kinds, c.kinds, mask)
 
 
 def shine(c, colour, strength=1.0):
@@ -908,6 +983,7 @@ def shine(c, colour, strength=1.0):
     c.albedo = (colour * 0.5).expand(len(c.p), 3)
     c.glow = (colour * strength).expand(len(c.p), 3).clone()
     c.rough, c.metal = torch.full((len(c.p),), 0.3), torch.zeros(len(c.p))
+    made_of(c, None)
 
 
 class Placed:
@@ -918,7 +994,7 @@ class Placed:
     def __init__(self, m, local, size=1.0, node=None, share=1.0, density=1.0):
         self.m, self.local, self.size, self.into, self.share, self.density = m, local, size, node, share, density
 
-    def node(self, name, pivot):
+    def node(self, name, pivot, parent=None):
         pass
 
     def hang(self, name, pivot, parent="Body"):

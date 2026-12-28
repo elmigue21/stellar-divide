@@ -250,22 +250,184 @@ class Dwarf:
                 self.m.part(name, "Main", lambda p, x=x, z=z, y=y: cylinder(p, (-0.022 + x, y, z), (0, 1, 0), 0.122, 0.013, 0.006), lambda c: leather(c, LEATHER * 0.7), 60)
 
 
+PLATE, GILT, ORANGE = hexa("4a5364"), hexa("c8802a"), hexa("e8791c")
+
+
+class Clansman(Dwarf):
+    """Dwarves in clan armour: thick smooth plates of dark steel, every rim bound in bronze, over a dark quilted suit."""
+
+    def plate(self, node, place, half, cut=0.03, taper=(0, 0), colour=PLATE, trim=0.016, sides=None, tris=80, bevel=0.010, density=1.0, lamp=None):
+        """sides(q) limits where the bronze binding goes. Gives its shape back, for inlays."""
+        shape = lambda p: block(place(p), half, cut, taper, 0.0, bevel)
+
+        def bound(q):
+            x, y, z = q[:, 0].abs() + taper[0] * q[:, 1] - half[0], q[:, 1].abs() - half[1], q[:, 2].abs() + taper[1] * q[:, 1] - half[2]
+            second = torch.stack([x, y, z], 1).topk(2, 1).values[:, 1]
+            on = step(-trim - 0.003, -trim, second) if trim else torch.zeros(len(q))
+            return on if sides is None else on * sides(q)
+
+        def paint(c):
+            q = place(c.p)
+            weathered(c, colour, 0.6, "9aa0a6")
+            c.albedo = c.albedo * (1 - 0.55 * bump(bound(q) - 0.5, 0.25))[:, None]
+            over(c, bound(q), gilt)
+            if lamp:
+                over(c, lamp(q), shine, FIRE)
+        self.m.part(node, "Main", shape, paint, tris, lambda p: 0.0045 * bound(place(p)), 90, density)
+        return shape
+
+    def inlay(self, node, shape, region, tris=50, thick=0.006, density=0.9):
+        """Team colour laid over part of a plate; region is negative where it goes."""
+        self.m.part(node, "Team", lambda p: smax(shape(p) - thick, region(p), 0.003), lambda c: weathered(c, TEAM, 0.7, "9aa0a6"), tris, density=density)
+
+    def quilt(self, node, shape, tris, colour="1c1c21"):
+        pads = lambda p: (torch.sin((p[:, 1] + p[:, 2]) * 95) * torch.sin((p[:, 1] - p[:, 2]) * 95)).abs() ** 0.5
+        self.m.part(node, "Main", shape, lambda c: (leather(c, hexa(colour) * 1.5), setattr(c, "albedo", c.albedo * (0.55 + 0.5 * pads(c.p))[:, None])), tris, lambda p: 0.005 * pads(p))
+
+    def torso(self):
+        self.quilt("Body", lambda p: barrel(p) - 0.004, 200)
+        # Breastplate in two broad halves, a gorget, and a plated belly
+        for s in (1, -1):
+            self.plate("Body", lambda p, s=s: turned(p, (0.205, 0.805, s * 0.135), 0, -s * 28, -8), (0.066, 0.130, 0.140), 0.050, (0, -0.10), tris=110)
+            self.plate("Body", lambda p, s=s: turned(p, (0.255, 0.600, s * 0.135), 0, -s * 32, 6), (0.050, 0.060, 0.125), 0.030, (0, -0.10), trim=0.010, tris=70)
+        self.plate("Body", lambda p: turned(p, (-0.190, 0.800, 0), rz=6), (0.070, 0.160, 0.220), 0.060, (0, -0.10), tris=90)
+        ring = lambda p: smax((length((p[:, [0, 2]] - T(0.01, 0)) / T(0.165, 0.185)) - 1).abs() * 0.16 - 0.018, (p[:, 1] - 0.968).abs() - 0.034, 0.008)
+        self.m.part("Body", "Main", ring, lambda c: (weathered(c, PLATE, 0.6, "9aa0a6"), over(c, step(0.984, 0.987, c.p[:, 1]), gilt)), 160)
+        # Belt with a square bronze buckle, and pouches
+        self.m.part("Body", "Main", lambda p: smax(barrel(p) - 0.022, (p[:, 1] - 0.490).abs() - 0.040, 0.012), lambda c: leather(c, LEATHER), 180, lambda p: 0.004 * bump((p[:, 1] - 0.490).abs() - 0.032, 0.004))
+        eye = lambda q: step(0.026, 0.022, length(q[:, 1:])) * (q[:, 0] > 0.01)
+        self.plate("Body", lambda p: turned(p, (0.292, 0.490, 0)), (0.026, 0.066, 0.072), 0.022, colour=PLATE * 0.7, trim=0.018, tris=80, lamp=eye)
+        for s in (1, -1):
+            self.plate("Body", lambda p, s=s: turned(p, (0.170, 0.475, s * 0.245), 0, -s * 55, 0), (0.030, 0.055, 0.050), 0.016, colour=LEATHER, trim=0, tris=44)
+            # Hip plates
+            for yaw in (58, 112):
+                self.plate("Body", lambda p, a=-s * yaw: turned(turned(p, (0, 0.375, 0), ry=a), (0.275, 0, 0), rz=12), (0.020, 0.100, 0.098), 0.024, (0, -0.12), tris=64)
+
+    def tabard(self):
+        front = drape(0.462, 0.170, (0.078, 0.088), (-0.285, -0.340), 0.010, 5, 0.004, front=True, cols=4)
+
+        def paint(c):
+            cloth(c, TEAM, 0.6)
+            t = ((0.462 - c.p[:, 1]) / 0.292).clamp(0, 1)
+            over(c, step(-0.020, -0.017, torch.maximum(c.p[:, 2].abs() - 0.078 - 0.010 * t, 0.176 - c.p[:, 1])), cloth, TEAM * 0.45)
+        self.m.hang("Loose_Tabard_1", front.pivot)
+        self.m.part("Loose_Tabard_1", "Team", front.shape, paint, 0, sway=front.sway, sheet=front.sheet)
+
+    def pauldrons(self):
+        # Great round shoulders of three lapped plates, the outermost with a panel in the team's colour
+        for s in (1, -1):
+            place = lambda p, s=s: turned(p, (-0.005, 0.915, s * 0.395), rx=-s * 14)
+            dome = lambda p, f=place: smax(ellipsoid(f(p), (0, -0.045, 0), (0.185, 0.175, 0.150)), -0.060 - f(p)[:, 1], 0.012)
+            rim = lambda q: torch.maximum(step(-0.022, -0.026, q[:, 1]), step(0.012, 0.009, (q[:, 0].abs() - 0.112 + 0.2 * q[:, 1]).abs()) * 0)
+            self.m.part("Body", "Main", dome, lambda c, f=place: (weathered(c, PLATE, 0.6, "9aa0a6"), over(c, rim(f(c.p)), gilt)), 230, lambda p, f=place: 0.007 * rim(f(p)))
+            self.inlay("Body", dome, lambda p, f=place: torch.stack([f(p)[:, 0].abs() - 0.082, (f(p)[:, 1] - 0.050).abs() - 0.056], 1).amax(1), 110, 0.007, 1.0)
+            for x in (0.098, -0.098):
+                self.m.part("Body", "Main", lambda p, f=place, x=x: smax(dome(p, f) - 0.012, torch.maximum((f(p)[:, 0] - x).abs() - 0.016, -0.026 - f(p)[:, 1]), 0.004), gilt, 60)
+            low = lambda p, s=s: turned(p, (0.0, 0.800, s * 0.430), rx=-s * 8)
+            self.plate("Body", low, (0.120, 0.048, 0.086), 0.040, (-0.25, -0.2), trim=0.014, sides=lambda q: (q[:, 1] < 0).float(), tris=80)
+
+    def head(self):
+        # Ruddy face with a broad nose under a steel dome bound in bronze, a brow ridge and round ear guards
+        self.face(ORANGE, hexa("ffb84a"))
+        dome = lambda p: smax(ellipsoid(p, (0.012, 1.098, 0), (0.154, 0.150, 0.142)), 1.098 - p[:, 1] - 0.10 * (0.06 - p[:, 0]).clamp(min=0), 0.012)
+        bands = lambda p: torch.maximum(step(0.031, 0.027, p[:, 2].abs()), step(0.024, 0.020, (p[:, 1] - 1.124).abs()))
+        self.m.part("Body", "Main", dome, lambda c: (weathered(c, PLATE * 1.2, 0.5, "9aa0a6"), over(c, bands(c.p), gilt), over(c, step(0.011, 0.008, c.p[:, 2].abs()) * (c.p[:, 1] > 1.15), weathered, PLATE * 0.6)), 280,
+                    lambda p: 0.007 * bands(p) + 0.006 * rivets(torch.atan2(p[:, 2], p[:, 0]) * 0.145, p[:, 1] - 1.124, 0.055), density=1.3)
+        peak = tubes([[(0.120, 1.112, -0.112, 0.013), (0.176, 1.112, -0.050, 0.016), (0.186, 1.100, 0, 0.019), (0.176, 1.112, 0.050, 0.016), (0.120, 1.112, 0.112, 0.013)]], 0.01)
+        self.m.part("Body", "Main", peak, lambda c: weathered(c, PLATE * 1.1, 0.5, "9aa0a6"), 80)
+        for s in (1, -1):
+            hub = lambda p, s=s: cylinder(p, (0.010, 1.065, s * 0.138), (0, 0, 1), 0.054, 0.022, 0.010)
+            self.m.part("Body", "Main", hub, lambda c: (weathered(c, PLATE * 1.1, 0.5, "9aa0a6"), over(c, step(0.032, 0.029, length(c.p[:, :2] - T(0.010, 1.065))), gilt)), 80)
+            self.plate("Body", lambda p, s=s: turned(p, (0.060, 0.995, s * 0.122), rx=s * 8, rz=-8), (0.040, 0.062, 0.018), 0.024, (0.15, 0), trim=0, tris=44, colour=PLATE * 1.1)
+
+    def mane(self):
+        # A great orange beard in one mass, drawn to a point over the belt, and a sweeping moustache
+        locks = []
+        for k in range(17):
+            a = (k - 8) / 8
+            locks.append(spline([(0.120 - 0.05 * a * a, 1.000 - 0.01 * abs(a), a * 0.108, 0.034), (0.222 - 0.085 * a * a, 0.900, a * 0.165, 0.042),
+                                 (0.292 - 0.080 * a * a, 0.760, a * 0.150 + 0.008 * (-1) ** k, 0.038), (0.322 - 0.060 * a * a, 0.620 + 0.06 * abs(a), a * 0.085 + 0.008 * (-1) ** k, 0.026),
+                                 (0.334 - 0.050 * a * a, 0.500 + 0.16 * abs(a), a * 0.030, 0.005)], 3))
+        for s in (1, -1):
+            locks.append(spline([(0.196, 0.990, s * 0.012, 0.021), (0.222, 0.968, s * 0.070, 0.027), (0.190, 0.915, s * 0.135, 0.021), (0.196, 0.850, s * 0.172, 0.005)]))
+        beard = tubes(locks, 0.012)
+        swing = hanging((0.215, 0.90, 0), (0.336, 0.495, 0), wide=0.30)
+        self.m.hang("Loose_Beard_1", (0.215, 0.90, 0))
+        self.m.part("Loose_Beard_1", "Main", beard, lambda c: hair(c, ORANGE, beard(c.p, True)[1] * T(0.55, 0.2, 0.55)), 640, lambda p: 0.007 * noise(beard(p, True)[1] * T(1, 0.35, 1), 75), 150, 1.15, swing)
+
+    def arm(self, node, s, elbow, hand, pivot=True):
+        shoulder = (0, 0.90, s * 0.370)
+        if pivot:
+            self.m.node(node, shoulder)
+        self.quilt(node, tubes([[(*shoulder, 0.092), (*elbow, 0.084)], [(*elbow, 0.082), (*hand, 0.062)]], 0.02), 130)
+        fore = along(elbow, hand)
+        cuff = lambda p: smax(length(fore(p)[:, [0, 2]]) - 0.106 - 0.10 * fore(p)[:, 1], fore(p)[:, 1].abs() - 0.094, 0.012) * 0.95
+        ends = lambda c: step(0.064, 0.068, fore(c)[:, 1].abs())
+        self.m.part(node, "Main", cuff, lambda c: (weathered(c, PLATE, 0.6, "9aa0a6"), over(c, ends(c.p), gilt)), 150, lambda p: 0.006 * ends(p))
+        self.plate(node, lambda p: fore(p) - T(-0.070, 0.105, 0), (0.044, 0.044, 0.062), 0.026, tris=50, trim=0.010)
+        fist = [[(hand[0] + 0.020, hand[1], hand[2] - 0.02, 0.050), (hand[0] + 0.020, hand[1], hand[2] + 0.02, 0.050)]] + [
+            [(hand[0] + 0.045, hand[1] + 0.034, hand[2] + z, 0.022), (hand[0] + 0.078, hand[1] + 0.002, hand[2] + z, 0.021), (hand[0] + 0.048, hand[1] - 0.034, hand[2] + z, 0.020)] for z in (-0.045, -0.015, 0.015, 0.045)]
+        self.m.part(node, "Main", tubes(fist, 0.008), lambda c: leather(c, hexa("3a3230")), 170)
+
+    def kite(self, node):
+        # A door of a shield: six-sided, thick steel bound in bronze, with a knot of runes on a field of the team's colour
+        front = lambda p: turned(p, (0.350, 0.560, -0.400), 0, 12, 4)
+        edge = lambda q: torch.stack([q[:, 1].abs() - 0.455, q[:, 2].abs() - 0.245, (q[:, 1].abs() + 0.62 * q[:, 2].abs() - 0.500) * 0.85], 1).amax(1)
+        trim = lambda q: step(-0.052, -0.048, edge(q)) * step(-0.030, -0.034, edge(q))
+        studs = lambda q: torch.maximum(rivets(q[:, 1], q[:, 2].abs() - 0.228, 0.10, 0.012), rivets(q[:, 2], q[:, 1].abs() - 0.437, 0.10, 0.012))
+        slab = lambda p: smax(front(p)[:, 0].abs() - 0.030, edge(front(p)), 0.012) * 0.9
+        self.m.part(node, "Main", lambda p: smax(slab(p), -smax(edge(front(p)) + 0.052, 0.012 - front(p)[:, 0], 0.003), 0.003),
+                    lambda c: (weathered(c, PLATE * 1.15, 0.7, "9aa0a6"), over(c, trim(front(c.p)) * (front(c.p)[:, 0] > 0), gilt)), 260,
+                    lambda p: 0.006 * trim(front(p)) + 0.007 * studs(front(p)))
+        field = lambda p: smax((front(p)[:, 0] - 0.012).abs() - 0.006, edge(front(p)) + 0.050, 0.002)
+
+        def boards(c):
+            q = front(c.p)
+            weathered(c, TEAM * (0.62 + 0.20 * noise(c.p * T(1, 0.08, 1), 90, 2))[:, None], 0.8, "9aa0a6")
+            c.albedo = c.albedo * (1 - 0.6 * bump(q[:, 2].abs() - 0.098, 0.003))[:, None]
+        self.m.part(node, "Team", field, boards, 60)
+
+        def knot(q):
+            diamond = lambda y, z, r: ((q[:, 2] - z).abs() + (q[:, 1] - y).abs() * 0.80 - r).abs() * 0.75 - 0.0125
+            lines = [diamond(0.165, 0, 0.080), diamond(-0.150, 0, 0.100), diamond(0.020, 0.075, 0.062), diamond(0.020, -0.075, 0.062)]
+            spots = [((q[:, 1] - y).abs() * 0.8 + q[:, 2].abs() - 0.022) * 0.75 for y in (0.165, -0.150)]
+            return torch.stack(lines + spots, 1).amin(1)
+        self.m.part(node, "Main", lambda p: smax((front(p)[:, 0] - 0.019).abs() - 0.014, knot(front(p)), 0.003),
+                    lambda c: (gilt(c), setattr(c, "glow", (ORANGE * 0.45).expand(len(c.p), 3).clone())), 420, grid=170)
+
+    def boots(self):
+        for name, s in (("LegL", -1), ("LegR", 1)):
+            self.m.node(name, (0, 0.40, s * 0.16))
+            x, z = 0.045 * s, s * 0.185
+            self.quilt(name, tubes([[(0, 0.42, s * 0.15, 0.118), (x, 0.20, z, 0.098)]]), 90)
+            thigh = self.plate(name, lambda p, x=x, z=z, s=s: turned(p, (0.070 + x * 0.6, 0.325, z + s * 0.010), rz=10), (0.060, 0.070, 0.090), 0.034, (0, 0.10), tris=80, trim=0.012)
+            self.plate(name, lambda p, x=x, z=z: turned(p, (0.120 + x, 0.235, z), rz=4), (0.030, 0.052, 0.062), 0.030, (0, 0.1), tris=70, colour=PLATE * 1.15, trim=0.012)
+            shin = lambda p, x=x, z=z: smax(length((p - T(x, 0, z))[:, [0, 2]]) - 0.122 - 0.10 * (0.14 - p[:, 1]), (p[:, 1] - 0.130).abs() - 0.068, 0.012) * 0.95
+            self.m.part(name, "Main", shin, lambda c: (weathered(c, PLATE, 0.7, "9aa0a6"), over(c, step(0.050, 0.053, (c.p[:, 1] - 0.130).abs()), gilt)), 130, lambda p: 0.005 * step(0.050, 0.053, (p[:, 1] - 0.130).abs()))
+            foot = lambda p, x=x, z=z: smax(ellipsoid(p, (0.075 + x, 0.028, z), (0.200, 0.108, 0.122)), -p[:, 1], 0.008)
+            self.m.part(name, "Main", foot, lambda c, x=x: (weathered(c, PLATE * 0.9, 0.8, "9aa0a6"), over(c, step(0.010, 0.007, (c.p[:, 0] - 0.165 - x).abs()), gilt), over(c, step(0.026, 0.022, c.p[:, 1]), leather, LEATHER * 0.7)), 170,
+                        lambda p, x=x: 0.005 * step(0.010, 0.007, (p[:, 0] - 0.165 - x).abs()))
+
+
+def gilt(c):
+    """Bright worn bronze, smooth, dark in its corners."""
+    weathered(c, GILT, 0.45, "7a4a1c")
+    c.metal = torch.full((len(c.p),), 0.3)
+
+
 @sculpture
 def dwarf_ironguard(m):
-    m.thrift = 0.84
-    m.scale = 0.92, 0.82, 0.92  # a head shorter than anyone else
-    d = Dwarf(m)
-    d.body()
-    d.belt()
-    d.skirt()
-    d.cloak()
-    d.fur()
-    d.shoulders()
-    d.face()
-    d.helmet()
-    d.beard()
-    d.arm("ArmL", -1, (0.02, 0.70, -0.46), (0.215, 0.62, -0.42))
-    d.arm("ArmR", 1, (0.0, 0.70, 0.475), (0.215, 0.64, 0.455))
-    d.shield("ArmL")
-    d.hammer("ArmR", (0.235, 0.64, 0.455), (0.42, 0.90, 0.05))
-    d.legs()
+    """The clans' wall: a broad dwarf in dark steel and bronze behind a six-sided rune shield."""
+    m.thrift = 0.86
+    m.scale = 0.92, 0.84, 0.92  # a head shorter than anyone else
+    d = Clansman(m)
+    d.torso()
+    d.tabard()
+    d.pauldrons()
+    d.head()
+    d.mane()
+    d.arm("ArmL", -1, (0.03, 0.68, -0.46), (0.215, 0.60, -0.42))
+    d.arm("ArmR", 1, (0.0, 0.68, 0.475), (0.215, 0.62, 0.455))
+    d.kite("ArmL")
+    d.hammer("ArmR", (0.250, 0.62, 0.455), (0.42, 0.90, 0.05))
+    d.boots()

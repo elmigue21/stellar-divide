@@ -4,7 +4,7 @@ from math import cos, pi, sin
 
 import torch
 
-from .sculpt import (T, along, bump, drape, ellipsoid, hanging, hexa, leaf, length, mix, noise, over, sculpture, shine, smax, smin,
+from .sculpt import (FIBRE, T, along, bump, drape, ellipsoid, hanging, hexa, leaf, length, made_of, mix, noise, over, sculpture, shine, smax, smin,
                      spline, step, tubes, turned, veins)
 
 GOLD, SILVER, LEATHER, WOOD = hexa("f2bd45"), hexa("a9ddcb"), hexa("8a5a34"), hexa("cfa56a")
@@ -24,6 +24,7 @@ def painted(c, colour, low=None, high=None, rough=0.7):
     light = colour * 0.72 + T(1, 0.97, 0.86) * 0.28 if high is None else high
     c.albedo = mix(mix(dark.expand(len(c.p), 3), colour.expand(len(c.p), 3), step(0.05, 0.5, up)), light.expand(len(c.p), 3), step(0.55, 1.0, up))
     c.rough, c.metal = torch.full((len(c.p),), rough), torch.zeros(len(c.p))
+    made_of(c, FIBRE)
 
 
 def tresses(c, colour, grain):
@@ -325,18 +326,168 @@ class Elf:
         self.m.part(node, "Main", lambda p: ellipsoid(crown(p), (0, -0.015, 0), (0.024, 0.032, 0.024)), gilded, 60)
 
 
+BARK, IVORY, GREEN, MOSS, LIME = (hexa(c) for c in ("5f4224", "e2c588", "5fa01f", "26421a", "b4ff3c"))
+
+
+def grow(root, tip, face=(1, 0, 0)):
+    """The frame of a leaf growing from root towards tip, with its broad side turned to face."""
+    frame, half = along(tip, root, face), length(T(*tip) - T(*root)).item() / 2
+    return lambda p: frame(p) + T(0, half, 0)
+
+
+class Creature:
+    """Plants that walk: fibrous bark and green sinew, ivory husks, big leaves and glowing eyes. Nothing human."""
+
+    def __init__(self, m):
+        self.m = m
+
+    def frond(self, node, root, tip, wide, colour=GREEN, face=(1, 0, 0), tris=80, curl=0.0, cup=2.0, thick=0.008, edge=IVORY, lit=False, sway=False, tip_=0.62):
+        """A leaf from root to tip, paler towards its tip and along its rim. The Team colour makes it a Team part."""
+        frame, long, team = grow(root, tip, face), length(T(*tip) - T(*root)).item(), colour is CLOTH
+
+        def rim(q):
+            t = (q[:, 1] / long).clamp(0, 1)
+            half = wide * (pi * t ** tip_).sin().clamp(min=0) ** 0.8 + 0.12 * wide * (1 - t)
+            return step(-0.24 * wide, -0.10 * wide, q[:, 2].abs() - half)
+
+        def ribs(q):  # a midrib and long veins drawn towards the tip, not a garden leaf's
+            fan = q[:, 2].abs() / wide / (pi * (q[:, 1] / long).clamp(0.02, 0.98) ** tip_).sin()
+            return torch.maximum(bump(q[:, 2], 0.0045), 0.45 * bump(fan - 0.48, 0.07))
+
+        def paint(c):
+            q = frame(c.p)
+            t = (q[:, 1] / long).clamp(0, 1)
+            painted(c, colour, colour * T(0.34, 0.42, 0.30) if not team else CLOTH * 0.5)
+            c.albedo = c.albedo * (0.55 + 0.55 * t + 0.35 * brush(q * T(1, 0.3, 1), 40))[:, None]
+            c.albedo = mix(c.albedo, c.albedo * 0.40, ribs(q) * 0.8)
+            over(c, rim(q) * 0.9, painted, edge if not team else CLOTH * 0.72)
+            if lit:
+                over(c, bump(q[:, 2], 0.10 * wide) * step(0.92 * long, 0.6 * long, q[:, 1]), shine, LIME, 0.8)
+        self.m.part(node, "Team" if team else "Main", lambda p: leaf(frame(p), long, wide, thick, curl, cup, tip_), paint, tris,
+                    lambda p: -0.0035 * ribs(frame(p)) + 0.0025 * rim(frame(p)), grid=190 if sway else 120,
+                    sway=(lambda p: ((frame(p)[:, 2] / wide / 2 + 0.5).clamp(0, 1), ((frame(p)[:, 1] / long - 0.05) / 0.93).clamp(0, 1))) if sway else None)
+
+    def sinew(self, node, paths, tris, k=0.03, green=0.5, grid=120, density=1.0):
+        """Limbs of twisted fibre: bark ridges with green flesh between them."""
+        f = tubes(paths, k)
+        ridge = lambda p: noise(f(p, True)[1], 62, 2)
+
+        def paint(c):
+            h = ridge(c.p)
+            painted(c, BARK, hexa("2e2214"), IVORY)
+            over(c, step(0.74 - 0.2 * green, 0.60 - 0.2 * green, h + 0.5 * (noise(c.p, 9, 2) - 0.5)), painted, GREEN * 0.85, MOSS * 0.7, hexa("a5d04a"))
+            c.albedo = c.albedo * (0.55 + 0.75 * step(0.25, 0.6, h))[:, None]
+        self.m.part(node, "Main", f, paint, tris, lambda p: 0.011 * (ridge(p) - 0.5), grid, density)
+
+    def husk(self, c):
+        """Dry ivory shell, streaked along its length."""
+        painted(c, IVORY, BARK * 0.8, hexa("f7ecc6"))
+        c.albedo = c.albedo * (0.80 + 0.45 * noise(c.p * T(1, 0.35, 1), 60, 2) - 0.10)[:, None]
+
+    def thorns(self, node, spikes, tris=30):
+        """Curved thorns, each a list of points with radii."""
+        for path in spikes:
+            self.m.part(node, "Main", tubes([spline(path, 3)], 0.004), self.husk, tris)
+
+    def mask(self, node, centre, tilt, size=1.0):
+        """A wedge of a face: a pointed husk with two great slanted eyes and no nose or mouth."""
+        place = lambda p: turned(p, centre, rz=tilt) / size
+
+        def outline(q):  # a long diamond: pointed crown, wide at the eyes, drawn to a sharp chin
+            y = q[:, 1]
+            return torch.minimum(0.012 + 0.66 * (y + 0.165).clamp(min=0), 0.104 - 0.58 * (y - 0.020).clamp(min=0))
+
+        def eye(q):  # slanted almonds, pointed at both ends
+            z, y = q[:, 2].abs() - 0.054, q[:, 1] - 0.002
+            u, v = z * 0.82 + y * 0.57, y * 0.82 - z * 0.57
+            return v.abs() - 0.0275 * (1 - (u / 0.052) ** 2)
+
+        def face(p):
+            q = place(p)
+            shell = ellipsoid(q, (-0.012, 0, 0), (0.128, 0.200, 0.112)) + 0.16 * q[:, 2].abs() - 0.013
+            brow = 0.016 * bump(eye(q) - 0.010, 0.010) * step(-0.02, 0.02, q[:, 1] + 0.3 * q[:, 2].abs())
+            d = smax(smax(shell - brow, q[:, 2].abs() - outline(q), 0.010), 0.010 - q[:, 0], 0.006)
+            return smax(d, -smax(eye(q), 0.045 - q[:, 0], 0.004), 0.004) * size * 0.8
+
+        def paint(c):
+            q = place(c.p)
+            self.husk(c)
+            side = step(0.030, 0.050, q[:, 2].abs() + 0.10 * brush(q, 30)) * step(-0.015, -0.045, q[:, 1])
+            crown = step(0.030, 0.020, q[:, 2].abs() + 0.16 * (q[:, 1] - 0.02)) * step(0.035, 0.060, q[:, 1])
+            over(c, torch.maximum(side * 0.8, crown * 0.9), painted, GREEN)
+            over(c, step(0.012, 0.004, eye(q)) * (q[:, 0] > 0), painted, hexa("1c2410"))
+            c.albedo = c.albedo * (1 - 0.5 * bump(q[:, 2].abs() - 0.016 - 0.12 * (q[:, 1] + 0.05), 0.003) * step(-0.02, -0.05, q[:, 1]))[:, None]
+        self.m.part(node, "Main", lambda p: ellipsoid(place(p), (-0.030, 0.010, 0), (0.115, 0.105, 0.092)) * size,
+                    lambda c: painted(c, MOSS, hexa("141d0c")), 120)
+        self.m.part(node, "Main", face, paint, 420, None, 150, 1.6)
+        self.m.part(node, "Main", lambda p: smax(ellipsoid(place(p), (0, 0, 0), (0.092, 0.150, 0.096)), eye(place(p)) - 0.004, 0.004) * size,
+                    lambda c: (shine(c, LIME), over(c, step(-0.008, -0.016, eye(place(c.p))), shine, hexa("f0ffc0"))), 80, density=1.4)
+
+
 @sculpture
 def elf_thornling(m):
-    m.thrift = 0.80
-    e = Elf(m)
-    e.body()
-    e.leaves()
-    e.belt()
-    e.cloth()
-    e.head()
-    e.hair()
-    e.circlet()
-    e.arm("ArmL", -1, (-0.035, 1.00, -0.235), (0.135, 0.93, -0.21))
-    e.arm("ArmR", 1, (-0.045, 0.985, 0.245), (0.165, 0.955, 0.235))
-    e.glaive("ArmR", (0.36, 1.40, 0.315), (-0.02, 0.40, 0.175))
-    e.legs()
+    """A small crouched hunter grown from the vines: a leaf crest swept back from a mask, and thorn blades for arms."""
+    k = Creature(m)
+    m.node("ArmL", (0.09, 0.93, -0.17))
+    m.node("ArmR", (0.07, 0.93, 0.17))
+    m.node("LegL", (-0.10, 0.62, -0.09))
+    m.node("LegR", (-0.12, 0.62, 0.09))
+
+    # Narrow waist, deep chest, long neck reaching forwards
+    k.sinew("Body", [[(-0.13, 0.60, 0, 0.082), (-0.08, 0.70, 0, 0.066), (0.00, 0.81, 0, 0.088), (0.07, 0.91, 0, 0.108), (0.15, 1.01, 0, 0.060), (0.24, 1.10, 0, 0.050)],
+                     [(0.05, 0.93, 0.05, 0.080), (0.05, 0.945, 0.155, 0.052)], [(0.05, 0.93, -0.05, 0.080), (0.07, 0.945, -0.155, 0.052)],
+                     [(-0.12, 0.61, 0.02, 0.07), (-0.12, 0.60, 0.09, 0.062)], [(-0.12, 0.61, -0.02, 0.07), (-0.11, 0.60, -0.09, 0.062)]], 520, 0.04, 0.75)
+    m.part("Body", "Main", lambda p: ellipsoid(p, (0.158, 0.868, 0), (0.020, 0.030, 0.018)), lambda c: shine(c, LIME), 44)
+    for s in (1, -1):
+        # Husks folded over the chest, the belly and the hips
+        k.frond("Body", (0.165, 1.020, s * 0.080), (0.135, 0.745, s * 0.010), 0.074, IVORY, (1, -0.3, s * 0.5), 80, -0.3, -3.0, 0.010, GREEN)
+        k.frond("Body", (0.095, 0.850, s * 0.085), (0.010, 0.610, s * 0.022), 0.056, GREEN, (0.8, -0.2, s * 0.8), 60, -0.4, -3.0)
+        k.frond("Body", (-0.095, 0.690, s * 0.070), (-0.060, 0.530, s * 0.165), 0.046, IVORY, (0.3, 0.3, s), 60, 0.4, -2.0, 0.009, GREEN)
+        # Shoulder leaves: the two broad ones that carry the team's colour, under a husk
+        k.frond("Body", (0.060, 0.985, s * 0.075), (-0.060, 0.990, s * 0.345), 0.125, CLOTH, (0.15, 1, s * 0.2), 110, -1.0, -2.2, 0.010)
+        k.frond("Body", (0.090, 1.005, s * 0.080), (0.105, 1.015, s * 0.270), 0.058, IVORY, (0.3, 1, s * 0.3), 60, -1.4, -3.0, 0.009, GREEN)
+        k.frond("Body", (0.010, 1.000, s * 0.060), (-0.200, 1.120, s * 0.215), 0.052, GREEN, (0.3, 1, 0), 60, 0.8, -2.0)
+    # A long leaf of the team's colour down the spine
+    k.frond("Body", (0.020, 1.075, 0), (-0.250, 0.700, 0), 0.100, CLOTH, (-0.75, 0.65, 0), 110, -0.35, -2.6, 0.010)
+
+    # Head, held low, with the crest swept back
+    k.mask("Body", (0.300, 1.120, 0), -16, 1.06)
+    k.frond("Body", (0.385, 1.215, 0), (0.165, 1.455, 0), 0.040, IVORY, (0.8, 0.6, 0), 90, -0.9, -4.0, 0.011, GREEN)
+    for s in (1, -1):
+        # The mask runs up into two ivory horns over the eyes
+        k.frond("Body", (0.395, 1.135, s * 0.066), (0.150, 1.470, s * 0.165), 0.036, IVORY, (0.7, 0.4, s * 0.6), 70, -0.9, -5.0, 0.012, GREEN)
+        k.frond("Body", (0.300, 1.210, s * 0.040), (0.000, 1.555, s * 0.110), 0.066, GREEN, (0.6, 0.5, s * 0.6), 110, -0.7, -3.0, 0.010)
+        k.frond("Body", (0.265, 1.175, s * 0.075), (-0.110, 1.385, s * 0.205), 0.062, GREEN, (0.4, 0.6, s * 0.7), 100, -0.7, -3.0, 0.010)
+        k.frond("Body", (0.290, 1.100, s * 0.095), (0.040, 1.180, s * 0.225), 0.036, IVORY, (0.3, 0.5, s), 60, -0.8, -4.0, 0.009, GREEN)
+
+    # Leaves that hang from the hips and swing
+    m.hang("Loose_Leaf_1", (-0.12, 0.64, 0))
+    for root, tip, colour in (((-0.200, 0.640, 0), (-0.330, 0.330, 0), CLOTH), ((-0.150, 0.640, 0.085), (-0.240, 0.400, 0.150), GREEN),
+                              ((-0.150, 0.640, -0.085), (-0.240, 0.400, -0.150), GREEN)):
+        k.frond("Loose_Leaf_1", root, tip, 0.062, colour, (-1, 0.2, root[2] * 5), 90, -0.3, -1.0, sway=True)
+
+    # Right arm: a long thorn blade grown from the forearm, edge forwards
+    k.sinew("ArmR", [[(0.055, 0.945, 0.165, 0.050), (-0.030, 0.880, 0.275, 0.036), (-0.105, 0.815, 0.345, 0.034), (-0.010, 0.725, 0.365, 0.043), (0.115, 0.640, 0.370, 0.030)]], 230, 0.02, 0.35)
+    k.frond("ArmR", (0.050, 0.700, 0.370), (0.700, 0.330, 0.370), 0.060, GREEN, (0, 0, 1), 170, 0, 0, 0.017, hexa("f4ffd2"), True, tip_=0.55)
+    k.thorns("ArmR", [[(0.110, 0.680, 0.370, 0.016), (0.200, 0.715, 0.370, 0.011), (0.255, 0.705, 0.370, 0.002)],
+                      [(0.090, 0.625, 0.370, 0.016), (0.130, 0.545, 0.370, 0.011), (0.195, 0.500, 0.370, 0.002)],
+                      [(-0.100, 0.820, 0.345, 0.024), (-0.190, 0.860, 0.375, 0.014), (-0.275, 0.945, 0.390, 0.002)]])
+    k.frond("ArmR", (0.010, 0.745, 0.392), (-0.235, 0.815, 0.430), 0.040, GREEN, (0.2, 0.5, 1), 60, 0, -3.0)
+
+    # Left arm: claws, and a shorter thorn along the forearm
+    k.sinew("ArmL", [[(0.075, 0.945, -0.165, 0.050), (0.060, 0.870, -0.275, 0.036), (0.045, 0.790, -0.335, 0.034), (0.170, 0.770, -0.345, 0.040), (0.290, 0.765, -0.320, 0.027), (0.330, 0.755, -0.312, 0.030)]], 230, 0.02, 0.35)
+    k.frond("ArmL", (0.250, 0.792, -0.335), (-0.110, 0.965, -0.420), 0.044, GREEN, (0, 0.3, -1), 80, 0, 0, 0.012, hexa("f4ffd2"), True)
+    k.thorns("ArmL", [[(0.335, 0.760 + y, -0.312 + z, 0.014), (0.395, 0.775 + 2 * y, -0.312 + 2.4 * z, 0.011), (0.435, 0.715 + 2 * y, -0.312 + 2.2 * z, 0.002)]
+                      for y, z in ((0.006, 0.020), (0.012, 0.0), (0.006, -0.020), (-0.020, 0.024))])
+
+    # Bent legs, set wide, with clawed roots for feet
+    for name, s, hip, knee, heel, toe in (("LegR", 1, (-0.120, 0.620, 0.090), (0.020, 0.400, 0.235), (-0.235, 0.120, 0.235), (-0.110, 0.022, 0.265)),
+                                          ("LegL", -1, (-0.100, 0.620, -0.090), (0.205, 0.430, -0.190), (0.075, 0.125, -0.215), (0.225, 0.022, -0.235))):
+        mid = [(a + b) / 2 for a, b in zip(hip, knee)]
+        calf = [(a + b) / 2 for a, b in zip(knee, heel)]
+        k.sinew(name, [[(*hip, 0.074), (mid[0] + 0.012, mid[1] + 0.012, mid[2], 0.068), (*knee, 0.043), (calf[0] - 0.012, calf[1], calf[2], 0.047), (*heel, 0.030), (toe[0] - 0.055, 0.040, toe[2], 0.031), (*toe, 0.022)]], 270, 0.025, 0.6)
+        k.frond(name, (knee[0] + 0.030, knee[1] + 0.045, knee[2]), (heel[0] + 0.055, heel[1] + 0.045, heel[2]), 0.052, IVORY, (1, 0.3, 0), 70, -0.5, -4.0, 0.010, BARK)
+        k.frond(name, (mid[0] + 0.030, mid[1] + 0.110, mid[2] + s * 0.050), (knee[0] + 0.005, knee[1] + 0.030, knee[2] + s * 0.052), 0.050, GREEN, (0.5, 0.4, s), 60, -0.3, -3.0)
+        k.thorns(name, [[(toe[0] - 0.020, 0.028, toe[2] + d, 0.022), (toe[0] + 0.055, 0.024, toe[2] + 2.0 * d, 0.015), (toe[0] + 0.125, 0.008, toe[2] + 2.4 * d, 0.003)] for d in (-0.018, 0.018)]
+                 + [[(knee[0] - 0.010, knee[1] + 0.010, knee[2], 0.022), (knee[0] + 0.065, knee[1] + 0.055, knee[2], 0.012), (knee[0] + 0.095, knee[1] + 0.110, knee[2], 0.002)],
+                    [(calf[0] - 0.030, calf[1] + 0.02, calf[2], 0.020), (calf[0] - 0.105, calf[1] + 0.045, calf[2] + s * 0.01, 0.012), (calf[0] - 0.150, calf[1] + 0.100, calf[2] + s * 0.015, 0.002)]])

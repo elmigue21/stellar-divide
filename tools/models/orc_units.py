@@ -6,8 +6,8 @@ from math import cos, pi, sin
 import torch
 
 from .orc_gorefang import HIDE, RED, TEAM, Orc, flesh, meat, muscle, old_bone, rag, trunk
-from .sculpt import (T, along, block, bloody, bump, cylinder, drape, ellipsoid, hanging, hexa, leather, length, metal, mix, noise, over, rust,
-                     sculpture, shine, smax, smin, spline, step, tubes, turned, weathered)
+from .sculpt import (T, along, block, bloody, bone, bump, cloth, cylinder, drape, ellipsoid, hanging, hexa, leather, length, metal, mix, noise, over, rust,
+                     sculpture, shine, skin, smax, smin, spline, step, tubes, turned, weathered)
 
 EMBER = hexa("ff7a1e")
 IRON = hexa("4c4540")
@@ -167,43 +167,214 @@ def hot(c, light=EMBER):
     c.glow = c.glow * (0.55 + 0.6 * noise(c.p, 24 / c.model.reach, 2))[:, None]
 
 
+HIDEGREEN, WARRED, WOODEN = hexa("64801f"), hexa("9c2118"), hexa("7a5030")
+
+
+def greenskin(c):
+    """Thick green hide, yellower on top, dark and cool in the creases. No blood or open wounds."""
+    skin(c, HIDEGREEN, hexa("465c1a"), 190)
+    low = step(0.75, 0.25, c.light)
+    c.albedo = c.albedo * (0.80 + 0.45 * noise(c.p, 15, 3))[:, None]
+    c.albedo = mix(c.albedo, hexa("26340f").expand(len(c.p), 3), (low * 0.75).clamp(0, 1))
+    c.albedo = mix(c.albedo, hexa("9fb23c").expand(len(c.p), 3), step(0.45, 1.0, c.n[:, 1]) * 0.35)
+
+
+class Raider:
+    """Broad, hunched orcs with their heads hung forwards, in plates of scrap painted red and studded with spikes."""
+
+    def __init__(self, m):
+        self.m = m
+
+    def flesh(self, node, shape, tris, grid=120, density=1.0):
+        self.m.part(node, "Main", shape, greenskin, tris, lambda p: 0.004 * noise(p, 14, 2) + 0.0012 * noise(p, 90, 2), grid, density)
+
+    def scrap(self, node, place, half, cut=0.02, taper=(0, 0), colour=IRON, rim=0.014, tris=60, team=False, density=1.0):
+        """A bent plate, painted in the middle and bare along its rim, with a few big rivets."""
+        def bare(q):
+            sizes = torch.stack([q[:, 0].abs() + taper[0] * q[:, 1] - half[0], q[:, 1].abs() - half[1], q[:, 2].abs() + taper[1] * q[:, 1] - half[2]], 1)
+            return step(-rim - 0.004, -rim, sizes.topk(2, 1).values[:, 1] + 0.006 * (noise(q, 45, 2) - 0.5))
+
+        def paint(c):
+            q = place(c.p)
+            weathered(c, TEAM if team else colour, 1.3, "5a5450")
+            over(c, bare(q), weathered, TEAM * 0.45 if team else IRON * 0.9, 1.2)
+        self.m.part(node, "Team" if team else "Main", lambda p: block(place(p), half, cut, taper, 0, 0.008), paint, tris, lambda p: 0.004 * bare(place(p)) + 0.004 * noise(p, 26, 3), 90, density)
+
+    def spike(self, node, root, tip, radius, tris=34, colour="b9b2a4"):
+        mid = [(a + b) / 2 for a, b in zip(root, tip)]
+        self.m.part(node, "Main", tubes([[(*root, radius), (*mid, radius * 0.58), (*tip, 0.002)]]),
+                    lambda c: (weathered(c, hexa(colour), 0.9, "6a625a"), over(c, step(0.045, 0.020, length(c.p - T(*root))) * 0.8, weathered, IRON * 0.7)), tris)
+
+    def pad(self, centre, rx, radii, spikes, team=False, tris=230):
+        """A dome of scrap over the shoulder: painted panels, a rolled steel rim, spikes on top."""
+        place = lambda p: turned(p, centre, rx=rx)
+        way = 1 if centre[2] > 0 else -1
+
+        def shape(p):
+            q = place(p)
+            turn = torch.atan2(q[:, 2], q[:, 0])
+            return smax(ellipsoid(q, (0, 0, 0), radii), -q[:, 1] - 0.030 + 0.012 * torch.sin(turn * 5), 0.012)
+        rim = lambda q: step(0.012, 0.006, q[:, 1] + 0.012 * torch.sin(torch.atan2(q[:, 2], q[:, 0]) * 5) * -1)
+        seams = lambda q: torch.maximum(bump(q[:, 0] - 0.055 + 0.15 * q[:, 2], 0.005), bump(q[:, 0] + 0.060 + 0.1 * q[:, 2], 0.005)) * (1 - rim(q))
+
+        def paint(c):
+            q = place(c.p)
+            weathered(c, TEAM if team else WARRED, 1.3, "6a625a")
+            bare = step(0.60, 0.66, noise(q, 17, 4))
+            over(c, torch.maximum(bare, rim(q)), weathered, TEAM * 0.42 if team else IRON * 1.1, 1.1)
+            c.albedo = c.albedo * (1 - 0.65 * seams(q))[:, None]
+        self.m.part("Body", "Team" if team else "Main", shape, paint, tris, lambda p: 0.010 * rim(place(p)) - 0.004 * seams(place(p)) + 0.004 * noise(p, 22, 3), 120)
+        for x, z, long in spikes:  # they stand on the dome, leaning outwards
+            y = radii[1] * (1 - (x / radii[0]) ** 2 - (z / radii[2]) ** 2) ** 0.5
+            out = T(x / radii[0] ** 2, y / radii[1] ** 2, z / radii[2] ** 2)
+            out = out / length(out)
+            back = turned(torch.eye(3), (0, 0, 0), rx=rx)  # rows: the local axes of the world's
+            root, tip = T(x, y, z) - out * 0.02, T(x, y, z) + out * long
+            self.spike("Body", tuple((back @ root + T(*centre)).tolist()), tuple((back @ tip + T(*centre)).tolist()), 0.030)
+
+    def head(self, centre):
+        """Bald, all brow and jaw, with big tusks and long ears."""
+        up = lambda p: (p - T(*centre)) / 1.12
+        skull = lambda q: ellipsoid(q, (-0.020, 0.030, 0), (0.118, 0.112, 0.098))
+        jaw = tubes([[(0.000, -0.055, 0.074, 0.040), (0.088, -0.088, 0.054, 0.040)], [(0.000, -0.055, -0.074, 0.040), (0.088, -0.088, -0.054, 0.040)], [(0.090, -0.088, 0.050, 0.040), (0.090, -0.088, -0.050, 0.040)],
+                     [(0.075, 0.000, 0.052, 0.036), (0.075, 0.000, -0.052, 0.036)]], 0.02)
+        brow = tubes([[(0.040, 0.066, 0.088, 0.022), (0.098, 0.050, 0.050, 0.027), (0.118, 0.022, 0.010, 0.022), (0.118, 0.022, -0.010, 0.022), (0.098, 0.050, -0.050, 0.027), (0.040, 0.066, -0.088, 0.022)]], 0.01)
+        nose = tubes([[(0.098, 0.020, 0, 0.014), (0.122, -0.008, 0, 0.021)], [(0.112, -0.012, 0.018, 0.014), (0.112, -0.012, -0.018, 0.014)]], 0.012)
+        mouth = lambda q: smax(torch.maximum((q[:, 1] + 0.046 - 1.2 * q[:, 2] ** 2).abs() - 0.019, q[:, 2].abs() - 0.058), 0.070 - q[:, 0], 0.004)
+        whole = lambda q: smin(smin(smin(skull(q), jaw(q), 0.03), brow(q), 0.012), nose(q), 0.010)
+
+        def paint(c):
+            greenskin(c)
+            q = up(c.p)
+            hole = step(0.006, 0.0, mouth(q))
+            socket = bump(length(torch.stack([(q[:, 1] - 0.018) * 1.3, q[:, 2].abs() - 0.044], 1)), 0.020) * (q[:, 0] > 0.05)
+            c.albedo = mix(c.albedo, hexa("141808").expand(len(c.p), 3), socket * 0.85)
+            c.albedo = mix(c.albedo, hexa("30100c").expand(len(c.p), 3), hole)
+        self.m.part("Body", "Main", lambda p: smax(whole(up(p)), -mouth(up(p)), 0.005) * 1.12, paint, 480, lambda p: 0.003 * noise(p, 26, 2) - 0.004 * bump((up(p)[:, 1] - 0.070 - 0.02 * torch.sin(up(p)[:, 2] * 40)).abs() % 0.022 - 0.011, 0.003) * step(0.03, 0.06, up(p)[:, 0]) * step(0.055, 0.065, up(p)[:, 1]), 140, 1.6)
+        eye = lambda p: torch.minimum(ellipsoid(up(p), (0.100, 0.013, 0.046), (0.019, 0.0130, 0.021)), ellipsoid(up(p), (0.100, 0.013, -0.046), (0.019, 0.0130, 0.021))) * 1.12
+        self.m.part("Body", "Main", eye, lambda c: (shine(c, hexa("ffb52e")), over(c, step(0.006, 0.004, (up(c.p)[:, 2].abs() - 0.044).abs()), shine, hexa("5a1200"))), 60, density=1.6)
+        teeth = []
+        for k in range(-3, 4):
+            teeth.append([(0.112 - 0.0035 * k * k, -0.072, k * 0.0150, 0.0085), (0.116 - 0.0035 * k * k, -0.046, k * 0.0150, 0.0050)])
+        for k in (-2, -1, 1, 2):
+            teeth.append([(0.100 - 0.0035 * k * k, -0.022, k * 0.0150, 0.0085), (0.104 - 0.0035 * k * k, -0.044, k * 0.0150, 0.0050)])
+        ivory = lambda c: painted_bone(c)
+        self.m.part("Body", "Main", lambda p, f=tubes(teeth, 0.002): f(up(p)) * 1.12, ivory, 170, density=1.2)
+        tusks = [spline([(0.098, -0.080, s * 0.066, 0.021), (0.134, -0.066, s * 0.084, 0.019), (0.148, -0.030, s * 0.090, 0.012), (0.142, 0.012, s * 0.086, 0.002)]) for s in (1, -1)]
+        self.m.part("Body", "Main", lambda p, f=tubes(tusks, 0.002): f(up(p)) * 1.12, ivory, 130, density=1.3)
+        for s in (1, -1):
+            ear = grown_ear(s)
+            self.m.part("Body", "Main", lambda p, f=ear: f(up(p)) * 1.12, greenskin, 80)
+
+
+def ellipsoid_of(centre, radii):
+    return lambda p: ellipsoid(p, centre, radii)
+
+
+def grown_ear(s):
+    out = tubes([spline([(-0.010, 0.020, s * 0.085, 0.026), (-0.040, 0.050, s * 0.140, 0.026), (-0.085, 0.080, s * 0.200, 0.003)])], 0.01)
+    dip = tubes([spline([(0.018, 0.026, s * 0.100, 0.014), (-0.014, 0.055, s * 0.146, 0.015), (-0.060, 0.080, s * 0.190, 0.003)])], 0.01)
+    return lambda q: smax(out(q), -dip(q), 0.004)
+
+
+def painted_bone(c):
+    bone(c)
+    c.albedo = mix(c.albedo, hexa("efe2bd").expand(len(c.p), 3), step(0.2, 0.8, c.light) * 0.5)
+
+
 @sculpture
 def orc_gretchin_raider(m):
-    """A runt: all ears, nose and stolen knives."""
-    m.scale = 1.05, 1.17, 1.08
-    o = Horde(m)
-    body = tubes([spline([(-0.03, 0.42, 0, 0.105), (-0.05, 0.58, 0, 0.105), (0.0, 0.74, 0, 0.115), (0.07, 0.86, 0, 0.075)]), [(0.0, 0.76, 0.12, 0.070), (0.0, 0.76, -0.12, 0.070)], [(0.045, 0.52, 0, 0.115), (0.03, 0.60, 0, 0.09)]], 0.05)
-    m.part("Body", "Main", body, lambda c: flesh(c, 0.22), 380, muscle)
-    skull = tubes([[(0.10, 0.985, 0, 0.128), (0.165, 0.955, 0, 0.108)], spline([(0.24, 0.975, 0, 0.034), (0.315, 0.955, 0, 0.034), (0.365, 0.915, 0, 0.012)]), [(0.17, 0.885, 0.045, 0.045), (0.17, 0.885, -0.045, 0.045)]], 0.03)
-    eyes = lambda p: step(0.026, 0.021, length(torch.stack([p[:, 1] - 0.995 - 0.3 * (p[:, 2].abs() - 0.052), p[:, 2].abs() - 0.052], 1))) * (p[:, 0] > 0.18)
-    grin = lambda p: bump(p[:, 1] - 0.888 - 0.35 * p[:, 2].abs(), 0.013) * (p[:, 0] > 0.16) * step(0.095, 0.085, p[:, 2].abs())
-    fangs = lambda p: grin(p) * step(0.3, 0.7, torch.sin(p[:, 2] * 330).abs())
-    m.part("Body", "Main", skull, lambda c: (flesh(c, 0.24), over(c, grin(c.p), lambda k: setattr(k, "albedo", hexa("1a0c08").expand(len(k.p), 3))), over(c, fangs(c.p), old_bone(0.35)), over(c, eyes(c.p), shine, RED)), 340, lambda p: 0.7 * muscle(p) - 0.010 * grin(p), 120, density=1.5)
+    """The horde's common fighter: a stooping green brute in red scrap with a cleaver on a long haft."""
+    m.thrift = 0.95
+    k = Raider(m)
+    m.node("ArmL", (0.02, 1.03, -0.29))
+    m.node("ArmR", (0.02, 1.03, 0.29))
+    m.node("LegL", (-0.04, 0.56, -0.12))
+    m.node("LegR", (-0.04, 0.56, 0.12))
+
+    # A slab of a back, the neck thrust forwards
+    frame = tubes([spline([(-0.05, 0.56, 0, 0.140), (-0.045, 0.72, 0, 0.145), (0.00, 0.89, 0, 0.165), (0.08, 1.03, 0, 0.130), (0.20, 1.09, 0, 0.095)]),
+                   [(-0.02, 0.99, 0.06, 0.145), (0.02, 1.03, 0.24, 0.115)], [(-0.02, 0.99, -0.06, 0.145), (0.02, 1.03, -0.24, 0.115)]], 0.04)
+    brawn = [ellipsoid_of((0.140, 0.955, s * 0.098), (0.085, 0.088, 0.112)) for s in (1, -1)] + [
+        ellipsoid_of((0.095, 0.715, 0), (0.135, 0.130, 0.160)), ellipsoid_of((0.115, 0.835, 0.062), (0.080, 0.045, 0.072)), ellipsoid_of((0.115, 0.835, -0.062), (0.080, 0.045, 0.072)),
+        ellipsoid_of((0.000, 0.830, 0.150), (0.100, 0.130, 0.075)), ellipsoid_of((0.000, 0.830, -0.150), (0.100, 0.130, 0.075))]
+
+    def torso(p):
+        d = frame(p)
+        for lump in brawn:
+            d = smin(d, lump(p), 0.012)
+        return d
+    k.flesh("Body", torso, 460, 140)
+    k.head((0.295, 1.135, 0))
+
+    # Red scrap: a great spiked pad on the right, a smaller one in the team's colour on the left, a plate over the back
+    k.pad((0.000, 1.105, 0.330), 16, (0.185, 0.150, 0.170), ((0.075, 0.02, 0.13), (-0.065, 0.045, 0.15), (0.015, 0.110, 0.13), (0.000, -0.060, 0.17)))
+    k.pad((0.010, 1.095, -0.325), -18, (0.160, 0.120, 0.145), ((0.055, -0.03, 0.10), (-0.055, -0.035, 0.12)), True, 190)
+    k.scrap("Body", at(-0.150, 1.080, 0, rz=38), (0.055, 0.135, 0.165), 0.050, (0, 0.15), WARRED, 0.018, 90)
+    for x, y, z, tx, ty in ((-0.150, 1.205, 0.085, -0.230, 1.400), (-0.150, 1.205, -0.085, -0.230, 1.390), (-0.215, 1.080, 0.0, -0.375, 1.200)):
+        k.spike("Body", (x, y, z), (tx, ty, z * 1.3), 0.032)
+
+    # Straps across the chest, a wide belt, a buckle and hip plates
+    m.part("Body", "Main", tubes([spline([(0.075, 1.080, 0.200, 0.022), (0.185, 0.960, 0.080, 0.022), (0.205, 0.820, -0.055, 0.022), (0.130, 0.700, -0.160, 0.022)])]), lambda c: leather(c, HIDE), 90)
+    k.scrap("Body", at(0.205, 0.895, 0.015, rx=-48), (0.018, 0.034, 0.034), 0.010, colour=IRON * 1.2, tris=36)
+    hips = lambda p: ellipsoid(p, (0.005, 0.620, 0), (0.205, 0.260, 0.205))
+    m.part("Body", "Main", lambda p: smax(hips(p), (p[:, 1] - 0.610).abs() - 0.050, 0.012), lambda c: leather(c, HIDE * 0.75), 150, lambda p: 0.005 * noise(p, 40, 2) + 0.004 * bump((p[:, 1] - 0.610).abs() - 0.040, 0.004))
+    k.scrap("Body", at(0.208, 0.610, 0), (0.018, 0.052, 0.058), 0.016, colour=IRON * 1.3, tris=50)
     for s in (1, -1):
-        ear = at(0.08, 0.985, s * 0.105, rx=s * 68, ry=0)
-        flap = lambda q: smax(ellipsoid(q, (0, 0.13, 0), (0.030, 0.185, 0.072)), -ellipsoid(q, (0.045, 0.12, 0), (0.035, 0.140, 0.048)), 0.01)
-        m.part("Body", "Main", lambda p, f=ear: flap(f(p)), lambda c: flesh(c, 0.26), 130, muscle)
-    hood = lambda p: smax(ellipsoid(p, (0.09, 0.995, 0), (0.148, 0.150, 0.142)), torch.maximum(1.045 - p[:, 1] - 0.4 * (0.05 - p[:, 0]), p[:, 0] - 0.185), 0.01)
-    m.part("Body", "Team", hood, lambda c: rag(c, 0.24), 160, lambda p: 0.006 * noise(p, 30, 2))
-    for name, cloth, gore in (("Loose_Loincloth_1", drape(0.52, 0.20, (0.13, 0.16), (-0.13, -0.17), 0.10, 8, 0.014, lambda u: 0.06 * torch.sin(u * 13).abs(), True, 5, 8), 0.30),
-                              ("Loose_Cape_1", drape(0.86, 0.22, (0.15, 0.24), (-0.09, -0.24), 0.10, 9, 0.022, lambda u: 0.09 * torch.sin(u * 11).abs(), cols=10), 0.28)):
-        m.hang(name, cloth.pivot)
-        m.part(name, "Team", cloth.shape, lambda c, gore=gore: rag(c, gore), 0, sway=cloth.sway, sheet=cloth.sheet)
-    m.part("Body", "Main", lambda p: smax(body(p) - 0.022, (p[:, 1] - 0.50).abs() - 0.030, 0.008), lambda c: leather(c, HIDE), 100, lambda p: 0.006 * noise(p, 40, 2))
-    o.skull((0.150, 0.500, 0.09), -30, 0, 0.75)
-    o.plate("Body", at(0.0, 0.850, -0.175, rx=24), (0.105, 0.035, 0.080), 0.02, (0.4, 0.4), True, tris=60)
-    for node, s, elbow, hand in (("ArmL", -1, (0.02, 0.60, -0.28), (0.20, 0.60, -0.26)), ("ArmR", 1, (-0.02, 0.62, 0.29), (0.17, 0.72, 0.27))):
-        m.node(node, (0, 0.76, s * 0.16))
-        m.part(node, "Main", tubes([[(0, 0.76, s * 0.16, 0.066), (*elbow, 0.050), (*hand, 0.045)], [(*hand, 0.056), (hand[0] + 0.03, hand[1], hand[2], 0.054)]], 0.02), lambda c: flesh(c, 0.30), 170, muscle)
-        blade = along((hand[0] + 0.36, hand[1] + 0.16, hand[2] - 0.03 * s), (hand[0], hand[1] - 0.02, hand[2]), (0, 1, 0))
-        edge = lambda q: torch.stack([q[:, 0] - 0.045 - 0.012 * torch.sin(q[:, 1] * 70), -q[:, 0] - 0.030, -q[:, 1] - 0.13, q[:, 1] - 0.20 + 1.3 * (q[:, 0] + 0.02).abs()], 1).amax(1)
-        m.part(node, "Main", lambda p, f=blade: smax(edge(f(p)), f(p)[:, 2].abs() - 0.013 + 0.10 * (f(p)[:, 0]).clamp(min=0), 0.003) * 0.85, lambda c, f=blade: (rust(c), over(c, step(0.012, 0.026, f(c.p)[:, 0]), metal, hexa("a7a39a"), 0.8, 1.0), bloody(c, 0.35 + 0.35 * step(0, 0.15, f(c.p)[:, 1]))), 90, density=1.2)
+        k.scrap("Body", at(0.020, 0.500, s * 0.262, rx=-s * 16), (0.115, 0.110, 0.024), 0.030, (-0.15, 0), WARRED if s > 0 else IRON, tris=60)
+        k.scrap("Body", at(-0.215, 0.520, s * 0.085, rz=-14), (0.024, 0.095, 0.078), 0.024, colour=IRON * 0.9, tris=44)
+
+    # Ragged cloth in the team's colour, before and behind
+    for name, sheet in (("Loose_Loincloth_1", drape(0.575, 0.235, (0.085, 0.105), (-0.205, -0.245), 0.05, 6, 0.012, lambda u: 0.07 * torch.sin(u * 8 + 1).abs(), True, 8, 7)),
+                        ("Loose_Cape_1", drape(1.040, 0.330, (0.150, 0.235), (-0.205, -0.360), 0.10, 9, 0.024, lambda u: 0.12 * torch.sin(u * 7).abs() + 0.03 * torch.sin(u * 23), rows=8, cols=12))):
+        m.hang(name, sheet.pivot)
+        m.part(name, "Team", sheet.shape, lambda c: (cloth(c, TEAM, 1.0), setattr(c, "albedo", c.albedo * (1 - 0.45 * bump(noise(c.p * T(1, 0.3, 1), 24) - 0.5, 0.03))[:, None])), 0, sway=sheet.sway, sheet=sheet.sheet)
+
+    # Arms like hams, banded bracers, fists
+    for node, s, elbow, hand in (("ArmL", -1, (-0.010, 0.800, -0.420), (0.190, 0.700, -0.335)), ("ArmR", 1, (-0.050, 0.790, 0.430), (0.165, 0.690, 0.375))):
+        k.flesh(node, tubes([[(0.02, 1.03, s * 0.290, 0.105), (0.030, 0.915, s * 0.372, 0.106), (*elbow, 0.066)], [(-0.045, 0.930, s * 0.375, 0.082), (*elbow, 0.070)], [(*elbow, 0.078), (*hand, 0.060)]], 0.012), 210)
+        fore = along(elbow, hand)
+        band = lambda q: step(0.046, 0.050, q[:, 1].abs())
+        m.part(node, "Main", lambda p, f=fore: smax(length(f(p)[:, [0, 2]]) - 0.096 - 0.18 * f(p)[:, 1], f(p)[:, 1].abs() - 0.074, 0.010) * 0.92,
+               lambda c, f=fore: (weathered(c, IRON * 0.9, 1.3), over(c, band(f(c.p)), weathered, IRON * 1.35, 1.0)), 120, lambda p, f=fore: 0.006 * band(f(p)) + 0.004 * noise(p, 28, 3))
+        root = T(*elbow) * 0.75 + T(*hand) * 0.25
+        k.spike(node, tuple((root + T(-0.045, -0.04, s * 0.055)).tolist()), tuple((root + T(-0.115, -0.085, s * 0.150)).tolist()), 0.026)
+        fingers = [[(hand[0] + 0.015, hand[1], hand[2] - 0.022, 0.052), (hand[0] + 0.015, hand[1], hand[2] + 0.022, 0.052)]] + [
+            [(hand[0] + 0.040, hand[1] + 0.040, hand[2] + z, 0.023), (hand[0] + 0.080, hand[1] + 0.012, hand[2] + z, 0.023), (hand[0] + 0.062, hand[1] - 0.034, hand[2] + z, 0.021)] for z in (-0.050, -0.017, 0.017, 0.050)]
+        k.flesh(node, tubes(fingers, 0.007), 170)
+
+    # The cleaver: a notched slab on a wooden haft, flat to the sides, its edge down and forwards
+    a, b = (-0.115, 0.560, 0.375), (0.560, 0.955, 0.375)
+    haft = along(b, a, (0.5, -0.85, 0))  # x towards the edge, y towards the head
+    m.part("ArmR", "Main", lambda p: cylinder(haft(p), (0, 0, 0), (0, 1, 0), 0.027, 0.390, 0.008), lambda c: (leather(c, WOODEN), over(c, step(0.0, 0.3, torch.sin(haft(c.p)[:, 1] * 75)) * (haft(c.p)[:, 1].abs() < 0.17), leather, HIDE * 0.8)), 90,
+           lambda p: 0.005 * torch.sin(haft(p)[:, 1] * 150))
+    head = lambda p: (haft(p) - T(0.090, 0.345, 0)) / 1.22
+
+    def outline(q):
+        y = q[:, 1] + 0.175
+        teeth = 0.030 * ((y % 0.070) / 0.070)
+        flat = torch.stack([q[:, 0] - 0.140 - 0.20 * q[:, 1] - teeth + 0.015, -q[:, 0] - 0.110, q[:, 1].abs() - 0.170, (q[:, 1] - q[:, 0] - 0.235) * 0.7], 1).amax(1)
+        return smax(flat, 0.022 - length(q[:, :2] - T(-0.055, 0.110)), 0.003)
+    slab = lambda q: smax(outline(q) * 0.85, q[:, 2].abs() - 0.021 + 0.16 * (q[:, 0] - 0.050).clamp(min=0), 0.003) * 0.9
+
+    def steel(c):
+        q = head(c.p)
+        weathered(c, IRON * 1.35, 1.4, "5a4a40")
+        over(c, step(0.048, 0.056, q[:, 0]), metal, hexa("c9c6bf"), 0.8, 0.9)
+        over(c, step(0.60, 0.66, noise(c.p, 15, 4)) * step(0.075, 0.055, q[:, 0]), weathered, WARRED * 0.9, 1.2)
+    m.part("ArmR", "Main", lambda p: slab(head(p)) * 1.22, steel, 260, lambda p: 0.004 * noise(p, 24, 3) * step(0.06, 0.04, head(p)[:, 0]), 170)
+    for y in (0.190, 0.395):
+        k.scrap("ArmR", lambda p, y=y: haft(p) - T(0.004, y - 0.03, 0), (0.044, 0.018, 0.038), 0.012, colour=IRON * 0.8, rim=0, tris=36)
+
+    # Short bowed legs in hide and iron
     for name, s in (("LegL", -1), ("LegR", 1)):
-        z = s * 0.125
-        m.node(name, (-0.02, 0.44, s * 0.08))
-        m.part(name, "Main", lambda p, f=tubes([[(-0.02, 0.44, s * 0.08, 0.080), (0.06, 0.27, z, 0.058), (-0.04, 0.10, z, 0.048), (-0.02, 0.05, z, 0.045)], [(-0.03, 0.035, z, 0.042), (0.10, 0.030, z, 0.048)]], 0.03): smax(f(p), -p[:, 1], 0.006), lambda c: flesh(c, 0.28), 170, muscle)
-        o.spikes(name, [((0.12, 0.030, z + 0.032 * k), (0.185, 0.008, z + 0.045 * k), 0.018) for k in (-1, 0, 1)], 60)
-        o.plate(name, at(0.085, 0.27, z, rz=8), (0.022, 0.055, 0.052), 0.014, tris=40)
+        x, z = 0.055 * s, s * 0.235
+        m.part(name, "Main", tubes([[(-0.04, 0.55, s * 0.12, 0.118), (0.090 + x, 0.340, z, 0.086), (-0.030 + x, 0.130, z, 0.072)]], 0.02), lambda c: leather(c, hexa("3a302b")), 150, lambda p: 0.006 * noise(p * T(1, 2.5, 1), 20, 2))
+        k.scrap(name, at(0.160 + x, 0.350, z, rz=-8), (0.034, 0.080, 0.080), 0.030, (0, 0.12), WARRED, 0.014, 70)
+        k.spike(name, (0.180 + x, 0.365, z), (0.275 + x, 0.410, z), 0.022, 30)
+        k.scrap(name, at(0.050 + x, 0.180, z, rz=-14), (0.052, 0.090, 0.086), 0.030, (0, -0.05), IRON * 0.95, 0.012, 70)
+        foot = lambda p, x=x, z=z: smax(ellipsoid(p, (0.060 + x, 0.020, z), (0.180, 0.105, 0.105)), -p[:, 1], 0.008)
+        m.part(name, "Main", foot, lambda c, x=x: (leather(c, HIDE * 0.55), over(c, step(0.180 + x, 0.186 + x, c.p[:, 0]), weathered, IRON, 1.3)), 150, lambda p, x=x: 0.006 * step(0.180 + x, 0.186 + x, p[:, 0]))
 
 
 @sculpture

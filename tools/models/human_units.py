@@ -250,37 +250,6 @@ class Kit(Suit):
 
 
 @sculpture
-def human_worker(m):
-    """A squat loader with a claw, a cutting torch and a hazard-striped cage."""
-    m.scale = 0.80, 0.76, 0.80
-    k = Kit(m)
-    a = k.armour
-    k.legs(1.15, 1.15, shin=GOLD, thigh=FRAME, knee=TEAM, foot=STEEL)
-    k.torso(bulk=1.05, chest=GOLD, intakes=FRAME)
-    a("Body", FRAME, at(0.05, 1.23, 0), (0.075, 0.055, 0.075), 0.026, tris=60)
-    k.visor("Body", (0.115, 1.235, 0), (0.017, 0.022, 0.055))
-    a("Body", TEAM, at(0.00, 1.335, 0), (0.165, 0.024, 0.175), 0.022, tris=70, stripes=lambda q: step(0.018, 0.014, (q[:, 0] - 0.125).abs()))
-    cage = [[(s * 0.13, 1.33, z * 0.155, 0.014), (s * 0.13 - 0.02, 1.10, z * 0.165, 0.014)] for s in (1, -1) for z in (1, -1)]
-    m.part("Body", "Main", tubes(cage), lambda c: weathered(c, GOLD), 110)
-    for s in (1, -1):
-        a("Body", TEAM, at(0, 1.08, s * 0.29, rx=-s * 10), (0.10, 0.062, 0.070), 0.03, tris=70, stripes=lambda q: step(0.016, 0.013, (q[:, 1] + 0.035).abs()))
-        m.part("Body", "Main", lambda p, s=s: cylinder(p, (0.13, 1.385, s * 0.11), (1, 0, 0), 0.032, 0.028, 0.006), lambda c: (weathered(c, STEEL), over(c, (c.n[:, 0] > 0.5) * 1.0, shine, hexa("fff2b8"))), 60)
-    a("Body", TEAM, at(-0.225, 1.05, 0), (0.095, 0.145, 0.150), 0.040, tris=80)
-    a("Body", STEEL, at(-0.30, 1.24, 0.09), (0.030, 0.090, 0.030), 0.014, tris=40)
-    # Claw
-    k.arm("Body", -1, (0.0, 0.86, -0.38), (0.20, 0.76, -0.37), 1.15, fore=GOLD)
-    for turn in (90, 210, 330):
-        a("Body", STEEL, lambda p, t=turn: turned(turned(p, (0.265, 0.735, -0.365), rx=t, rz=-20), (0.055, 0.052, 0), rz=-28), (0.085, 0.017, 0.024), 0.012, tris=40, size=0.2)
-    # Torch
-    m.node("ArmR", (0, 1.08, 0.32))
-    k.arm("ArmR", 1, (0.0, 0.86, 0.38), (0.19, 0.78, 0.39), 1.05, fore=GOLD)
-    k.light = FLAME
-    k.nozzle("ArmR", (0.38, 0.72, 0.39), (0.95, -0.28, 0), 0.026, 90)
-    a("ArmR", FRAME, along((0.36, 0.725, 0.39), (0.22, 0.77, 0.39)), (0.030, 0.085, 0.030), 0.014, tris=40)
-    a("ArmR", TEAM, at(0.17, 0.90, 0.39, rz=-20), (0.080, 0.030, 0.045), 0.02, tris=50)
-
-
-@sculpture
 def human_breacher(m):
     """Door-breaker: a wall of a shield and a piston hammer."""
     k = Kit(m)
