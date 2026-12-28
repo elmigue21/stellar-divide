@@ -162,35 +162,72 @@ class Elf:
                lambda c: embroidered(c, edge_of(c.p, 1.235, low, (0.105, wide), lobes)), 0, sway=cloak.sway, sheet=cloak.sheet)
 
     def head(self, skin=SKIN, eyes=GLOW, war_paint="2f7a46"):
-        # Head, a quarter larger than life
-        features = tubes([[(0.088, 1.463, 0, 0.007), (0.103, 1.432, 0, 0.010)],
-                          [(0.082, 1.476, 0.030, 0.010), (0.088, 1.470, 0, 0.008), (0.082, 1.476, -0.030, 0.010)]], 0.012)
+        # Head, a quarter larger than life: high cheekbones, a slim chin, slanted almond eyes under real lids
+        bones = tubes([[(0.080, 1.476, 0, 0.0055), (0.0935, 1.446, 0, 0.0058), (0.1010, 1.428, 0, 0.0068)],
+                       [(0.0915, 1.4245, 0.0062, 0.0042), (0.0915, 1.4245, -0.0062, 0.0042)]], 0.006)
+        lips = tubes([[(0.0760, 1.4065, s * 0.0160, 0.0014), (0.0838, 1.4082, s * 0.0050, 0.0032), (0.0842, 1.4072, 0, 0.0029)] for s in (1, -1)]
+                     + [[(0.0775, 1.4050, s * 0.0135, 0.0014), (0.0835, 1.4010, s * 0.0040, 0.0037), (0.0838, 1.4008, 0, 0.0038)] for s in (1, -1)], 0.002)
+
+        def eye(p):
+            """Across the eye, up from its middle, and how far outside its opening."""
+            w = p[:, 2].abs() - 0.0285
+            h = p[:, 1] - 1.4585 - 0.20 * w
+            arc = 1 - (w / 0.0180) ** 2
+            return w, h, torch.maximum(h - 0.0099 * arc, -h - 0.0064 * arc)
 
         def head(p):
-            skull = ellipsoid(p, (0.012, 1.465, 0), (0.078, 0.092, 0.062))
-            jaw = ellipsoid(p, (0.040, 1.412, 0), (0.046, 0.052, 0.036))
-            return smin(smin(skull, jaw, 0.04), features(p), 0.014)
-
-        def from_eye(p, squash):
-            return length(torch.stack([(p[:, 1] - 1.458 - 0.25 * (p[:, 2].abs() - 0.028)) * squash, p[:, 2].abs() - 0.028], 1)) + (p[:, 0] < 0.05)
+            q = torch.stack([p[:, 0], p[:, 1], p[:, 2].abs()], 1)
+            shape = smin(ellipsoid(p, (0.004, 1.476, 0), (0.080, 0.086, 0.064)), ellipsoid(p, (0.034, 1.430, 0), (0.049, 0.060, 0.044)), 0.035)
+            shape = smin(shape, ellipsoid(p, (0.066, 1.380, 0), (0.016, 0.014, 0.013)), 0.030)
+            shape = smin(shape, ellipsoid(q, (0.052, 1.437, 0.038), (0.022, 0.013, 0.013)), 0.022)
+            shape = smax(shape, -ellipsoid(q, (0.096, 1.459, 0.0285), (0.020, 0.013, 0.020)), 0.012)
+            shape = smin(smin(shape, bones(p), 0.010), lips(p), 0.0035)
+            ball = length(q - T(0.0650, 1.4585, 0.0285)) - 0.0188
+            lids = smax(ball - 0.0022, -eye(p)[2] - 0.0002, 0.0012)
+            return torch.minimum(smin(shape, lids, 0.005), ball)
 
         def face_paint(c):
             c.q = near(c.p)
-            painted(c, skin, hexa("c98468"), hexa("ffe6cd"), 0.55)
+            painted(c, skin, hexa("d08e70"), hexa("ffe9d4"), 0.55)
             c.light = c.light.clamp(min=0.8)  # the hair would shade it too much
-            front, wide = c.q[:, 0], c.q[:, 2].abs()
-            cheeks = bump(length(torch.stack([c.q[:, 1] - 1.432, wide - 0.036], 1)), 0.016) * (front > 0.03)
-            c.albedo = mix(c.albedo, BLUSH.expand(len(c.p), 3), cheeks * 0.6)
-            c.albedo = mix(c.albedo, hexa("a34f45").expand(len(c.p), 3), bump(c.q[:, 1] - 1.405, 0.006) * step(0.018, 0.010, wide) * (front > 0.06))
-            c.albedo = mix(c.albedo, hexa(war_paint).expand(len(c.p), 3), bump(c.q[:, 1] - 1.438 + 0.5 * (wide - 0.03), 0.004) * step(0.02, 0.026, wide) * (front > 0.03))
-            c.albedo = mix(c.albedo, hexa("5a2f2a").expand(len(c.p), 3), step(0.0205, 0.0175, from_eye(c.q, 1.35)))
-            over(c, step(0.0165, 0.0140, from_eye(c.q, 1.45)), shine, T(1, 1, 1), 0.8)
-            over(c, step(0.0110, 0.0090, from_eye(c.q, 1.1)), shine, eyes)
-            c.albedo = mix(c.albedo, hexa("a87428").expand(len(c.p), 3), bump(c.q[:, 1] - 1.487 - 0.5 * (wide - 0.028), 0.0038) * step(0.010, 0.014, wide) * step(0.052, 0.046, wide) * (front > 0.05))
-        self.m.part("Body", "Main", big(head), face_paint, 260, lambda p: -0.004 * bump(near(p)[:, 1] - 1.405, 0.004) * (near(p)[:, 0] > 0.06), density=1.8)
+            front, wide, high = c.q[:, 0], c.q[:, 2].abs(), c.q[:, 1]
+            w, h, outside = eye(c.q)
+            facing = step(0.045, 0.055, front)
+
+            def tint(colour, amount):
+                c.albedo = mix(c.albedo, colour.expand(len(c.p), 3), (amount * facing).clamp(0, 1))
+            tint(BLUSH, 0.42 * bump(length(torch.stack([(high - 1.430) * 1.3, wide - 0.040], 1)), 0.017))
+            tint(BLUSH, 0.35 * bump(length(torch.stack([high - 1.427, wide], 1)), 0.009) * (front > 0.095))
+            tint(hexa("b4685a"), 0.45 * step(0.010, 0.0, outside) * (h > 0))  # shadow on the lids
+            # Two slim strokes of war paint on each cheek
+            for k in (0, 1):
+                along_, off = (1.444 - 0.007 * k - high) / (0.026 - 0.006 * k), wide - 0.0400 - 0.0065 * k + 0.25 * (high - 1.44)
+                tint(hexa(war_paint), 0.85 * step(0.0, -0.0008, off.abs() - 0.0022 * (3.14 * along_.clamp(0, 1)).sin()))
+            mouth = 1.4046 + 8 * wide ** 2 - 0.0008 * bump(wide, 0.004)
+            tint(hexa("b9524e"), 0.80 * step(0.0014, 0.0002, lips(c.q)))
+            tint(hexa("6e2c2a"), 0.9 * step(0.0011, 0.0004, (high - mouth).abs()) * step(0.0165, 0.0135, wide))
+            # Brows: thin, arched and tapering outwards
+            arch = 1.4810 + 0.24 * (wide - 0.012) - 14 * (wide - 0.032).clamp(min=0) ** 2
+            tint(hexa("7a4c20"), 0.95 * step(0.0, -0.0010, (high - arch).abs() - 0.0027 * step(0.054, 0.022, wide) * step(0.0105, 0.0190, wide) - 0.0003) * step(0.0115, 0.0135, wide) * step(0.053, 0.050, wide))
+            # Eyes: white, a ringed iris, a pupil and a glint, with a dark line of lashes above
+            inside = step(0.0002, -0.0006, outside) * facing
+            iris = length(torch.stack([w + 0.0008, h - 0.0012], 1))
+            over(c, inside, shine, T(0.93, 0.93, 0.90) * 0.95, 0.0)
+            c.albedo = c.albedo * (1 - 0.35 * inside * step(0.002, 0.0075, h))[:, None]
+            over(c, inside * step(0.0090, 0.0084, iris), shine, eyes * 0.28, 0.0)
+            over(c, inside * step(0.0078, 0.0064, iris), shine, eyes * 0.85, 0.35)
+            over(c, inside * step(0.0037, 0.0031, iris), shine, hexa("10201a"), 0.0)
+            glint = length(torch.stack([c.q[:, 2] - c.q[:, 2].sign() * 0.0285 - 0.0026, h - 0.0042], 1))
+            over(c, inside * step(0.0020, 0.0014, glint), shine, T(1, 1, 1), 0.6)
+            lash = step(0.0, -0.0006, (outside - 0.0006).abs() - 0.0011 - 0.045 * (w + 0.004).clamp(0, 0.020)) * step(-0.0008, 0.0008, h)
+            tint(hexa("3a1f1c"), lash * step(0.0205, 0.0190, w))
+            tint(hexa("8a5348"), 0.6 * step(0.0009, 0.0003, (outside - 0.0004).abs()) * (h <= 0))
+        self.m.part("Body", "Main", big(head), face_paint, 420, density=2.6, grid=150)
         for s in (1, -1):
-            ear = tubes([spline([(0.008, 1.445, s * 0.056, 0.014), (-0.035, 1.480, s * 0.110, 0.019), (-0.110, 1.540, s * 0.185, 0.002)])])
-            self.m.part("Body", "Main", big(ear), lambda c: painted(c, skin, BLUSH, hexa("ffe6cd")), 60, density=1.2)
+            ear = tubes([spline([(0.008, 1.445, s * 0.056, 0.013), (-0.030, 1.478, s * 0.105, 0.018), (-0.110, 1.545, s * 0.180, 0.002)])])
+            bowl = tubes([spline([(0.022, 1.454, s * 0.070, 0.004), (-0.012, 1.482, s * 0.107, 0.0095), (-0.070, 1.522, s * 0.150, 0.001)])])
+            self.m.part("Body", "Main", big(lambda p, f=ear, g=bowl: smax(f(p), -g(p), 0.006)),
+                        lambda c, g=bowl: (painted(c, skin, BLUSH, hexa("ffe6cd")), over(c, step(0.004, 0.0, g(near(c.p))) * 0.7, painted, BLUSH * 0.85)), 170, density=1.2, grid=150)
 
     def hair(self, colour=HAIR, tris=620):
         # Long hair
@@ -218,7 +255,7 @@ class Elf:
                        spline([(0.055, 1.508, s * 0.056, 0.008), (0.050, 1.565, s * 0.078, 0.007), (0.015, 1.600, s * 0.098, 0.007), (0.0, 1.630, s * 0.100, 0.002)]),
                        [(0.044, 1.578, s * 0.082, 0.006), (0.075, 1.625, s * 0.090, 0.002)], [(0.0, 1.512, s * 0.072, 0.007), (-0.055, 1.60, s * 0.115, 0.002)]]
         self.m.part("Body", "Main", big(tubes(sprigs, 0.006)), gilded, 260, grid=130)
-        self.m.part("Body", "Main", big(lambda p: ellipsoid(p, (0.100, 1.502, 0), (0.010, 0.021, 0.014))), lambda c: shine(c, GLOW), 40)
+        self.m.part("Body", "Main", big(lambda p: ellipsoid(p, (0.097, 1.504, 0), (0.008, 0.014, 0.0095))), lambda c: shine(c, GLOW), 40)
 
     def arm(self, node, s, elbow, hand, sleeve="fff4d6", colours=(IVY, SILVER), pivot=True):
         # Arms: cloth sleeves, leaf vambraces, slim gloves
@@ -290,7 +327,7 @@ class Elf:
 
 @sculpture
 def elf_thornling(m):
-    m.thrift = 0.86
+    m.thrift = 0.80
     e = Elf(m)
     e.body()
     e.leaves()
