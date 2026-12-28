@@ -17,7 +17,7 @@ After getting new models, open it in the editor once (or run `godot --headless -
 - **Host a match** opens a lobby. Friends enter your IP address and press **Join**.
 - Over the internet, forward UDP port 7777 on the host's router, or put everyone on a virtual network such as ZeroTier.
 - **Add computer** in the lobby gives you computer opponents or allies; the host picks their race and team.
-- Playing without other people, **Esc**, then **Place an attack dummy**, gives you something to attack that never falls. The same menu switches on unlimited minerals, instant building and instant training.
+- Playing without other people, **Esc**, then **Place an attack dummy**, gives you something to attack that never falls. **Start sandbox** in the lobby begins with unlimited minerals, instant building and instant training; the same menu switches each on or off.
 - A computer takes over for a player who disconnects.
 - Starting alone gives you a match with no opponent that never ends, handy for trying things out.
 

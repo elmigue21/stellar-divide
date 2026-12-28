@@ -6,6 +6,8 @@ const RACE_NAMES := {&"human": "Humans", &"elf": "Elves", &"dwarf": "Dwarves", &
 var _rows := GridContainer.new()
 var _scroll := ScrollContainer.new()
 var _start := Button.new()
+## Only there when nobody else has joined.
+var _sandbox := Button.new()
 var _add := Button.new()
 
 
@@ -43,7 +45,10 @@ func _ready() -> void:
 	_start.text = "Start match"
 	_start.pressed.connect(Session.start_match)
 	_start.visible = Session.is_host()
-	for button: Button in [leave, _add, _start]:
+	_sandbox.text = "Start sandbox"
+	_sandbox.tooltip_text = "Unlimited minerals, instant building and instant training"
+	_sandbox.pressed.connect(Session.start_match.bind(true))
+	for button: Button in [leave, _add, _sandbox, _start]:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		buttons.add_child(button)
 	Session.lobby_changed.connect(_show_players)
@@ -62,6 +67,7 @@ func _show_players(players: Array) -> void:
 		child.queue_free()
 	for heading: String in ["", "Player", "Race", "Team", ""]:
 		_rows.add_child(Style.note(heading))
+	_sandbox.visible = Session.is_host() and players.all(func(p: Dictionary) -> bool: return p.id < 0 or p.id == Session.HOST)
 	_scroll.custom_minimum_size.y = minf(30.0 + 56.0 * players.size(), 310.0)
 	for p: Dictionary in players:
 		var is_me: bool = p.id == multiplayer.get_unique_id()

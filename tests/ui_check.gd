@@ -91,7 +91,10 @@ func _play() -> void:
 
 ## Alone in a match: puts up an attack dummy, attacks it, then times a big fight.
 func _practise() -> void:
-	await _press("Start match")
+	await _press("Add computer")
+	await _frames(5)
+	await _shot("d_lobby")
+	await _press("Start sandbox")
 	await _until(func() -> bool: return _scene() == "match" and not Session.state.own.is_empty(), "match opened")
 	var game := get_tree().current_scene
 	var sim: Sim = Session._host.sim
@@ -100,10 +103,17 @@ func _practise() -> void:
 	game.rig.zoom(-5)
 	await _frames(5)
 	await _key(KEY_ESCAPE)
-	await _press("Unlimited minerals: off")
-	await _press("Instant building: off")
+	await _until(func() -> bool: return Session.state.own.get("helps", []).size() == 3, "the sandbox starts with every shortcut on")
+	check(sim.sides[1].helps.is_empty(), "the computer gets none")
+	await _press("Instant training: on")
+	await _until(func() -> bool: return Session.state.own.get("helps", []).size() == 2, "one can be switched off")
 	await _press("Instant training: off")
-	await _until(func() -> bool: return sim.sides[0].helps.size() == 3 and Session.state.own.get("helps", []).size() == 3, "shortcuts are on")
+	await _until(func() -> bool: return Session.state.own.get("helps", []).size() == 3, "and on again")
+	var hall := sim.structures.filter(func(e: Entity) -> bool: return e.side == 0)[0] as Entity
+	var hands := sim.units.filter(func(e: Entity) -> bool: return e.side == 0).size()
+	Session.send_order({type = &"train", target = hall.id, def = &"human_worker"})
+	await _until(func() -> bool: return sim.units.filter(func(e: Entity) -> bool: return e.side == 0).size() == hands + 1, "a worker comes at once")
+	check(hall.queue.is_empty() and sim.sides[0].minerals > 90000.0, "without waiting or running out")
 	await _frames(3)
 	await _shot("d0_menu")
 	await _press("Place an attack dummy")

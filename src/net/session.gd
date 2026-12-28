@@ -119,7 +119,8 @@ func set_choice(race: StringName, team: int) -> void:
 		_choice.rpc_id(HOST, race, team)
 
 
-func start_match() -> void:
+## A sandbox is a match for one person that begins with every shortcut from Practice switched on.
+func start_match(sandbox := false) -> void:
 	if not is_host() or _host != null:
 		return
 	var sides: Array[Side] = []
@@ -140,6 +141,9 @@ func start_match() -> void:
 			_start(details)
 		else:
 			_start.rpc_id(p.id, details)
+	if sandbox:
+		for what in Practice.HELPS:
+			_host.submit(_sides[HOST], {type = &"help", what = what, on = true})
 
 
 func send_order(order: Dictionary) -> void:
