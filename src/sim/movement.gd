@@ -70,7 +70,7 @@ static func set_path(e: Entity, points: PackedVector2Array) -> void:
 static func _walk(sim: Sim, e: Entity) -> void:
 	var last := e.path.size() - 1
 	var point := e.path[e.path_index]
-	var stride := e.speed * Sim.DT
+	var stride := e.move_speed() * Sim.DT
 	# Cut corners as soon as the next point is in plain view.
 	while e.path_index < last and (e.pos.distance_to(point) <= stride
 			or (e.pos.distance_to(point) < 3.0 and sim.nav.line_clear(e.pos, e.path[e.path_index + 1]))):

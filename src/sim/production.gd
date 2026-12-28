@@ -1,0 +1,98 @@
+class_name Production
+extends RefCounted
+## Training units and researching upgrades.
+
+const QUEUE_LIMIT := 5
+const ARMY_CAP := 60
+const WORKER_CAP := 12
+
+
+static func step(sim: Sim) -> void:
+	for building in sim.structures.duplicate():
+		if building.queue.is_empty():
+			continue
+		var job: Dictionary = building.queue[0]
+		job.left = maxf(0.0, job.left - Sim.DT)
+		if job.left > 0.0001:
+			continue
+		if job.upgrade:
+			sim.sides[building.side].upgrades[job.def] = true
+		elif not _deliver(sim, building, job.def):
+			continue
+		building.queue.pop_front()
+
+
+## Puts a finished unit beside its building. Returns false if there is no room.
+static func _deliver(sim: Sim, building: Entity, def_id: StringName) -> bool:
+	var toward := building.rally if building.rally != Vector2.INF else building.pos + Vector2(0, 5)
+	var size := int(building.def.size)
+	var corner := NavGrid.corner(building.pos, size)
+	var best := Vector2.INF
+	for y in range(-1, size + 1):
+		for x in range(-1, size + 1):
+			var spot := Vector2(corner + Vector2i(x, y)) + Vector2(0.5, 0.5)
+			if sim.nav.is_walkable(spot) and (best == Vector2.INF
+					or spot.distance_squared_to(toward) < best.distance_squared_to(toward)):
+				best = spot
+	if best == Vector2.INF:
+		return false
+	var unit := sim.spawn(def_id, building.side, best)
+	if building.rally != Vector2.INF:
+		unit.order = {type = &"move", pos = building.rally}
+		Movement.send(unit, building.rally)
+	return true
+
+
+static func can_train(sim: Sim, building: Entity, def_id: StringName) -> String:
+	var side := sim.sides[building.side]
+	var def := sim.defs.unit(def_id)
+	if def.is_empty() or StringName(def.from) != building.def_id:
+		return "That can't be trained here."
+	if not building.finished:
+		return "That building isn't finished."
+	var missing := sim.missing_need(side.id, def.needs)
+	if missing != "":
+		return missing
+	if building.queue.size() >= QUEUE_LIMIT:
+		return "The queue is full."
+	var is_worker: bool = def.pop == 0
+	if is_worker and side.count_units(sim, true) >= WORKER_CAP:
+		return "You have the most workers allowed."
+	if not is_worker and side.population(sim) >= ARMY_CAP:
+		return "Your army is at its limit."
+	if side.minerals < def.cost:
+		return "Not enough minerals."
+	return ""
+
+
+static func can_research(sim: Sim, building: Entity, upgrade_id: StringName) -> String:
+	var side := sim.sides[building.side]
+	var def := sim.defs.upgrade(upgrade_id)
+	if def.is_empty() or def.race != String(side.race) or building.def.get("role") != "upgrade":
+		return "That can't be researched here."
+	if not building.finished:
+		return "That building isn't finished."
+	if side.upgrades.has(upgrade_id):
+		return "You already have that."
+	for need: String in def.needs:
+		if not side.upgrades.has(StringName(need)):
+			return "Needs %s first." % sim.defs.upgrade(need).name
+	if not building.queue.is_empty():
+		return "Already researching."
+	for e in sim.structures:
+		if e.side == side.id and e.queue.any(func(job: Dictionary) -> bool: return job.def == upgrade_id):
+			return "Already researching."
+	if side.minerals < def.cost:
+		return "Not enough minerals."
+	return ""
+
+
+static func enqueue(sim: Sim, building: Entity, def_id: StringName, def: Dictionary, is_upgrade: bool) -> void:
+	sim.sides[building.side].minerals -= def.cost
+	building.queue.append({def = def_id, left = float(def.time), upgrade = is_upgrade})
+
+
+static func cancel(sim: Sim, building: Entity, index: int) -> void:
+	var job: Dictionary = building.queue.pop_at(index)
+	var def := sim.defs.upgrade(job.def) if job.upgrade else sim.defs.unit(job.def)
+	sim.sides[building.side].minerals += def.cost

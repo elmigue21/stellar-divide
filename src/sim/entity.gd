@@ -26,6 +26,17 @@ var shield := 0.0
 var max_shield := 0.0
 var finished := true
 var progress := 1.0
+## Raises itself without workers, as an emergency town hall does.
+var self_building := false
+## What a deposit has left, and which deposit a resource building sits on.
+var stock := 0.0
+var deposit_id := -1
+
+## Units and upgrades on order: {def, left, upgrade}.
+var queue: Array[Dictionary] = []
+var rally := Vector2.INF
+## Near a friendly rally flag, as last checked.
+var flagged := false
 
 ## What the player asked for. Empty when idle.
 var order: Dictionary = {}
@@ -36,6 +47,10 @@ var path_index := 0
 var needs_path := false
 var repaths := 0
 var check_pos := Vector2.ZERO
+
+
+func move_speed() -> float:
+	return speed * (1.15 if flagged else 1.0)
 
 
 func is_structure() -> bool:

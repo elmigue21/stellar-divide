@@ -11,6 +11,24 @@ var upgrades: Dictionary[StringName, bool] = {}
 var alive := true
 
 
+## Army units standing or in training.
+func population(sim: Sim) -> int:
+	return count_units(sim, false)
+
+
+func count_units(sim: Sim, workers: bool) -> int:
+	var total := 0
+	for e in sim.units:
+		if e.side == id and (e.def.pop == 0) == workers:
+			total += 1
+	for e in sim.structures:
+		if e.side == id:
+			for job in e.queue:
+				if not job.upgrade and (sim.defs.unit(job.def).pop == 0) == workers:
+					total += 1
+	return total
+
+
 static func make(id_: int, team_: int, race_: StringName, name_: String) -> Side:
 	var side := Side.new()
 	side.id = id_

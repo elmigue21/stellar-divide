@@ -14,6 +14,20 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 			return _move(sim, side_id, order)
 		&"stop":
 			return _stop(sim, side_id, order)
+		&"build":
+			return _build(sim, side_id, order)
+		&"join":
+			return _join(sim, side_id, order)
+		&"cancel":
+			return _cancel(sim, side_id, order)
+		&"train":
+			return _train(sim, side_id, order)
+		&"research":
+			return _research(sim, side_id, order)
+		&"rally":
+			return _rally(sim, side_id, order)
+		&"flag":
+			return _flag(sim, side_id, order)
 	return "Unknown order."
 
 
@@ -37,6 +51,122 @@ static func _stop(sim: Sim, side_id: int, order: Dictionary) -> String:
 	for e in group:
 		e.go_idle()
 	return ""
+
+
+static func _build(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var def_id := _def_id(order)
+	if not _has_pos(sim, order):
+		return "That is not on the map."
+	var crew := _workers(sim, side_id, order)
+	var emergency: bool = sim.defs.building(def_id).get("role") == "town_hall" and not sim.has_town_hall(side_id)
+	if crew.is_empty() and not emergency:
+		return "A worker has to build that."
+	var refused := Construction.can_place(sim, side_id, def_id, order.pos)
+	if refused != "":
+		return refused
+	var site := Construction.place(sim, side_id, def_id, order.pos)
+	site.self_building = emergency
+	_assign(crew, site)
+	return ""
+
+
+static func _join(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var site := _target(sim, order)
+	if site == null or site.side != side_id or site.kind != Entity.Kind.BUILDING or site.finished:
+		return "There is nothing to build there."
+	var crew := _workers(sim, side_id, order)
+	if crew.is_empty():
+		return "A worker has to build that."
+	_assign(crew, site)
+	return ""
+
+
+static func _assign(crew: Array[Entity], site: Entity) -> void:
+	for e in crew:
+		e.go_idle()
+		e.order = {type = &"build", target = site.id}
+
+
+## Cancels a construction site, one entry in a queue, or a flag.
+static func _cancel(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var target := _target(sim, order)
+	if target == null or target.side != side_id or not target.is_structure():
+		return "There is nothing to cancel."
+	if target.kind == Entity.Kind.FLAG:
+		sim.remove(target.id)
+		return ""
+	if not target.finished:
+		sim.sides[side_id].minerals += target.def.cost * Construction.CANCEL_REFUND
+		sim.remove(target.id)
+		return ""
+	var index: Variant = order.get("index", target.queue.size() - 1)
+	if not index is int or index < 0 or index >= target.queue.size():
+		return "There is nothing to cancel."
+	Production.cancel(sim, target, index)
+	return ""
+
+
+static func _train(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var building := _target(sim, order)
+	if building == null or building.side != side_id or building.kind != Entity.Kind.BUILDING:
+		return "That can't be trained here."
+	var refused := Production.can_train(sim, building, _def_id(order))
+	if refused == "":
+		Production.enqueue(sim, building, _def_id(order), sim.defs.unit(_def_id(order)), false)
+	return refused
+
+
+static func _research(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var building := _target(sim, order)
+	if building == null or building.side != side_id or building.kind != Entity.Kind.BUILDING:
+		return "That can't be researched here."
+	var refused := Production.can_research(sim, building, _def_id(order))
+	if refused == "":
+		Production.enqueue(sim, building, _def_id(order), sim.defs.upgrade(_def_id(order)), true)
+	return refused
+
+
+static func _rally(sim: Sim, side_id: int, order: Dictionary) -> String:
+	if not _has_pos(sim, order):
+		return "That is not on the map."
+	var buildings := _owned(sim, side_id, order).filter(func(e: Entity) -> bool: return e.kind == Entity.Kind.BUILDING)
+	if buildings.is_empty():
+		return "Nothing there can do that."
+	for e in buildings:
+		e.rally = order.pos
+	return ""
+
+
+static func _flag(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var side := sim.sides[side_id]
+	var def := sim.defs.special(&"human_rally_flag")
+	if side.race != &"human":
+		return "Only humans use rally flags."
+	if not _has_pos(sim, order) or not sim.nav.is_walkable(order.pos):
+		return "A flag can't stand there."
+	if not sim.is_visible(side_id, order.pos):
+		return "You can't see that spot."
+	if sim.flags.filter(func(e: Entity) -> bool: return e.side == side_id).size() >= def.limit:
+		return "You have the most flags allowed."
+	if side.minerals < def.cost:
+		return "Not enough minerals."
+	side.minerals -= def.cost
+	sim.spawn_flag(side_id, order.pos)
+	return ""
+
+
+static func _target(sim: Sim, order: Dictionary) -> Entity:
+	var id: Variant = order.get("target")
+	return sim.entities.get(id) if id is int else null
+
+
+static func _def_id(order: Dictionary) -> StringName:
+	var id: Variant = order.get("def")
+	return StringName(id) if id is StringName or id is String else &""
+
+
+static func _workers(sim: Sim, side_id: int, order: Dictionary) -> Array[Entity]:
+	return _units(sim, side_id, order).filter(func(e: Entity) -> bool: return e.def["class"] == "worker")
 
 
 ## The living units in the order that belong to this side. Anything else is dropped.

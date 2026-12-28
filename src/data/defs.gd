@@ -6,6 +6,8 @@ extends RefCounted
 var units: Dictionary = {}
 var buildings: Dictionary = {}
 var upgrades: Dictionary = {}
+## Racial specialties that stand on the map, such as rally flags.
+var specials: Dictionary = {}
 
 
 static func load_all() -> Defs:
@@ -13,6 +15,7 @@ static func load_all() -> Defs:
 	d.units = _read("res://data/units.json")
 	d.buildings = _read("res://data/buildings.json")
 	d.upgrades = _read("res://data/upgrades.json")
+	d.specials = _read("res://data/specials.json")
 	return d
 
 
@@ -26,6 +29,10 @@ func building(id: StringName) -> Dictionary:
 
 func upgrade(id: StringName) -> Dictionary:
 	return upgrades.get(id, {})
+
+
+func special(id: StringName) -> Dictionary:
+	return specials.get(id, {})
 
 
 ## Ids in file order. `kind` is unit, building or upgrade.

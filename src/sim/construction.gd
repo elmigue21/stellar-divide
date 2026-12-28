@@ -1,0 +1,128 @@
+class_name Construction
+extends RefCounted
+## Income, placing buildings, and raising them.
+
+const BASE_INCOME := 1.0
+const REFINERY_INCOME := 5.0
+const CONQUER_BONUS := 0.1
+const CONQUER_LIMIT := 0.5
+const MOST_WORKERS := 5
+const START_HEALTH := 0.1
+const WORK_REACH := 1.2
+const CANCEL_REFUND := 0.75
+
+
+static func step(sim: Sim) -> void:
+	_pay_income(sim)
+	var crews: Dictionary[int, int] = {}
+	for e in sim.units:
+		if e.order.get("type") == &"build":
+			_tend(sim, e, crews)
+	for site in sim.structures.duplicate():
+		if site.kind == Entity.Kind.BUILDING and not site.finished:
+			_raise(sim, site, maxi(crews.get(site.id, 0), 1 if site.self_building else 0))
+
+
+static func _pay_income(sim: Sim) -> void:
+	var working: Array[int] = []
+	var mined: Array[float] = []
+	working.resize(sim.sides.size())
+	mined.resize(sim.sides.size())
+	for e in sim.structures:
+		if e.kind != Entity.Kind.BUILDING or not e.finished or e.def.role != "resource":
+			continue
+		var deposit: Entity = sim.entities.get(e.deposit_id)
+		if deposit == null or deposit.stock <= 0.0:
+			continue
+		var amount := minf(REFINERY_INCOME * Sim.DT, deposit.stock)
+		deposit.stock -= amount
+		if deposit.stock < 0.0001:
+			deposit.stock = 0.0
+		working[e.side] += 1
+		mined[e.side] += amount
+	for side in sim.sides:
+		if side.alive:
+			var bonus := clampf(CONQUER_BONUS * (working[side.id] - 1), 0.0, CONQUER_LIMIT)
+			side.minerals += BASE_INCOME * Sim.DT + mined[side.id] * (1.0 + bonus)
+
+
+## Counts a worker towards its site if it is close enough, else keeps it walking there.
+static func _tend(sim: Sim, worker: Entity, crews: Dictionary[int, int]) -> void:
+	var site: Entity = sim.entities.get(worker.order.target)
+	if site == null or site.finished:
+		worker.go_idle()
+	elif worker.gap_to(site) <= WORK_REACH:
+		worker.halt()
+		worker.facing = (site.pos - worker.pos).angle()
+		crews[site.id] = crews.get(site.id, 0) + 1
+	elif worker.path.is_empty():
+		Movement.send(worker, site.pos)
+
+
+static func _raise(sim: Sim, site: Entity, crew: int) -> void:
+	if crew == 0:
+		return
+	var rate := 1.0 + 0.5 * (mini(crew, MOST_WORKERS) - 1)
+	var gain := minf(rate * Sim.DT / site.def.time, 1.0 - site.progress)
+	site.progress += gain
+	site.hp = minf(site.hp + gain * (1.0 - START_HEALTH) * site.max_hp, site.max_hp)
+	if site.progress >= 0.99999:
+		site.progress = 1.0
+		site.finished = true
+
+
+## Why this can't be built here, or "" if it can.
+static func can_place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) -> String:
+	var side := sim.sides[side_id]
+	var def := sim.defs.building(def_id)
+	if def.is_empty() or def.race != String(side.race):
+		return "Unknown building."
+	var missing := sim.missing_need(side_id, def.needs)
+	if missing != "":
+		return missing
+	if side.minerals < def.cost:
+		return "Not enough minerals."
+	var footprint := int(def.size)
+	var spot := snap(sim, def, pos)
+	var corner := NavGrid.corner(spot, footprint)
+	if not Rect2i(0, 0, sim.map.size, sim.map.size).encloses(Rect2i(corner, Vector2i.ONE * footprint)):
+		return "That is not on the map."
+	if not sim.is_visible(side_id, spot):
+		return "You can't see that spot."
+	var deposit := deposit_at(sim, spot, footprint)
+	if def.role == "resource":
+		if deposit == null:
+			return "That has to go on a mineral deposit."
+		if not sim.nav.is_free(corner, footprint):
+			return "That deposit is taken."
+	elif deposit != null or not sim.nav.is_free(corner, footprint):
+		return "Something is in the way."
+	return ""
+
+
+## Lines a position up with the grid, or with the deposit for a resource building.
+static func snap(sim: Sim, def: Dictionary, pos: Vector2) -> Vector2:
+	if def.role == "resource":
+		for e in sim.near(pos, 0.5):
+			if e.kind == Entity.Kind.DEPOSIT:
+				return e.pos
+	return NavGrid.snapped_center(pos, int(def.size))
+
+
+static func deposit_at(sim: Sim, pos: Vector2, footprint: int) -> Entity:
+	var area := Rect2(pos - Vector2.ONE * footprint / 2.0, Vector2.ONE * footprint)
+	for e in sim.near(pos, 4.0):
+		if e.kind == Entity.Kind.DEPOSIT and area.intersects(Rect2(e.pos - Vector2.ONE * 1.5, Vector2.ONE * 3)):
+			return e
+	return null
+
+
+static func place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) -> Entity:
+	var def := sim.defs.building(def_id)
+	sim.sides[side_id].minerals -= def.cost
+	var site := sim.spawn(def_id, side_id, snap(sim, def, pos), false)
+	site.hp = site.max_hp * START_HEALTH
+	for e in sim.units:
+		if not sim.nav.is_walkable(e.pos):
+			e.pos = sim.nav.nearest_free(e.pos)
+	return site
