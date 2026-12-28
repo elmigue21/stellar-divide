@@ -1,0 +1,126 @@
+extends SceneTree
+## Plays real matches between separate Godot processes on this PC.
+## The process started without a role hosts; it launches the others and checks how they ended.
+
+const LIMIT_SECONDS := 55.0
+
+var session: Node
+var role := "host"
+var failures := 0
+
+
+func _initialize() -> void:
+	if not OS.get_cmdline_user_args().is_empty():
+		role = OS.get_cmdline_user_args()[0]
+	session = root.get_node_or_null("Session")
+	if session == null:
+		session = load("res://src/net/session.gd").new()
+		session.name = "Session"
+		root.add_child(session)
+	create_timer(LIMIT_SECONDS).timeout.connect(func() -> void:
+		print("FAIL %s: ran out of time" % role)
+		quit(1))
+	_play.call_deferred()
+
+
+func _play() -> void:
+	match role:
+		"host": await _host()
+		"second_host":
+			check(session.host("B") == "Could not host: port 7777 is already in use.", "says the port is taken")
+		"no_answer":
+			session.port = 7799
+			var began := Time.get_ticks_msec()
+			check(session.join("127.0.0.1", "C") == "", "starts trying")
+			check(await session.failed == "Could not reach that address.", "says nobody answered")
+			check(Time.get_ticks_msec() - began < 10000, "within 10 s")
+		"old_version":
+			session.version = "0.0.0"
+			session.join("127.0.0.1", "D")
+			check((await session.failed).begins_with("Version mismatch: host has "), "says the version differs")
+		"late":
+			session.join("127.0.0.1", "E")
+			check(await session.failed == "That match has already started.", "says it is too late")
+		"player": await _player()
+		"quitter":
+			session.join("127.0.0.1", "Quitter")
+			await session.match_started
+			await create_timer(1.0).timeout
+			OS.kill(OS.get_process_id())
+		"orphan":
+			session.join("127.0.0.1", "Orphan")
+			await session.match_started
+			check(await session.session_ended == "The host left, so the match has ended.", "says the host left")
+	print("%s: %d failed" % [role, failures])
+	quit(1 if failures > 0 else 0)
+
+
+func _host() -> void:
+	check(session.host("Host") == "", "hosts")
+	var early := [_launch("second_host"), _launch("no_answer"), _launch("old_version")]
+	var player := _launch("player")
+	await _until(func() -> bool: return session.players.size() == 2)
+	check(session.players[1].name == "Guest", "guest is in the lobby")
+	session.start_match()
+	var late := _launch("late")
+	await _train_worker()
+	await session.state.ended
+	check(session.state.winner_team == 0, "host sees itself win")
+	for pid: int in early + [player, late]:
+		await _expect_success(pid)
+	session.host("Host")
+	var quitter := _launch("quitter")
+	await _until(func() -> bool: return session.players.size() == 2)
+	session.start_match()
+	await session.state.ended
+	check(session.state.defeated.has(1), "a player who crashes is out")
+	await _until(func() -> bool: return not OS.is_process_running(quitter))
+	session.host("Host")
+	var orphan := _launch("orphan")
+	await _until(func() -> bool: return session.players.size() == 2)
+	session.start_match()
+	await create_timer(1.0).timeout
+	session.leave()
+	await _expect_success(orphan)
+
+
+func _player() -> void:
+	session.join("127.0.0.1", "Guest")
+	await session.match_started
+	check(session.my_side() == 1, "is the second side")
+	await _train_worker()
+	check(session.state.entities.values().all(func(e: ClientState.Seen) -> bool: return e.side != 0),
+			"never told about the host's units")
+	session.send_order({type = &"surrender"})
+	await session.state.ended
+	check(session.state.winner_team == 0, "agrees the host won")
+
+
+func _train_worker() -> void:
+	var state: ClientState = session.state
+	await _until(func() -> bool: return state.own.get("workers", 0) == 4 and not state.own.buildings.is_empty())
+	session.send_order({type = &"train", target = state.own.buildings.keys()[0], def = &"human_worker"})
+	await _until(func() -> bool: return state.entities.values().filter(func(e: ClientState.Seen) -> bool:
+		return e.def_id == &"human_worker" and e.side == session.my_side()).size() == 5)
+	check(state.own.minerals < 300, "paid for the worker")
+
+
+func _launch(new_role: String) -> int:
+	return OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+			"-s", "tests/net_check.gd", "--", new_role])
+
+
+func _expect_success(pid: int) -> void:
+	await _until(func() -> bool: return not OS.is_process_running(pid))
+	check(OS.get_process_exit_code(pid) == 0, "helper process %d succeeded" % pid)
+
+
+func _until(condition: Callable) -> void:
+	while not condition.call():
+		await process_frame
+
+
+func check(passed: bool, what: String) -> void:
+	print("%s %s: %s" % ["ok  " if passed else "FAIL", role, what])
+	if not passed:
+		failures += 1

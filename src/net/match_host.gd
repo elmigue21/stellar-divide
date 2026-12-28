@@ -1,0 +1,136 @@
+class_name MatchHost
+extends RefCounted
+## Runs the simulation in real time and tells each player what they are allowed to know.
+
+## Channels: positions (bytes), event, own and fog (dictionaries).
+signal outgoing(side_id: int, channel: StringName, payload: Variant)
+
+const MOST_STEPS := 5
+const POSITION_STEPS := 2
+const OWN_STEPS := 4
+const FOG_STEPS := 8
+
+var sim: Sim
+var _behind := 0.0
+## For each side: what it can see now, and where the buildings it remembers stand.
+var _seen: Array[Dictionary] = []
+var _remembered: Array[Dictionary] = []
+var _told_defeated: Dictionary[int, bool] = {}
+var _told_end := false
+
+
+func _init(sim_: Sim) -> void:
+	sim = sim_
+	for side in sim.sides:
+		_seen.append({})
+		_remembered.append({})
+
+
+func advance(delta: float) -> void:
+	_behind = minf(_behind + delta, MOST_STEPS * Sim.DT)
+	while _behind >= Sim.DT - 0.00001:
+		_behind -= Sim.DT
+		sim.step()
+		_report()
+
+
+func submit(side_id: int, order: Dictionary) -> String:
+	var refused := sim.issue(side_id, order)
+	if refused != "":
+		outgoing.emit(side_id, &"event", {type = &"rejected", reason = refused})
+	return refused
+
+
+func _report() -> void:
+	if _told_end:
+		return
+	if sim.tick % POSITION_STEPS == 0 or sim.winner_team != -1:
+		_send_positions()
+	for side in sim.sides:
+		if (sim.tick + side.id) % OWN_STEPS == 0:
+			outgoing.emit(side.id, &"own", _own(side))
+		if (sim.tick + side.id) % FOG_STEPS == 0:
+			outgoing.emit(side.id, &"fog", _fog(side))
+	for side in sim.sides:
+		if not side.alive and not _told_defeated.has(side.id):
+			_told_defeated[side.id] = true
+			_tell_all({type = &"defeated", side = side.id})
+	if sim.winner_team != -1:
+		_told_end = true
+		_tell_all({type = &"ended", team = sim.winner_team})
+
+
+func _tell_all(event: Dictionary) -> void:
+	for side in sim.sides:
+		outgoing.emit(side.id, &"event", event)
+
+
+func _send_positions() -> void:
+	var packed: Dictionary[int, PackedByteArray] = {}
+	for side in sim.sides:
+		var list: Array[PackedByteArray] = []
+		var now := {}
+		for e: Entity in sim.entities.values():
+			if not sim.can_see(side.id, e):
+				continue
+			now[e.id] = e.kind == Entity.Kind.BUILDING
+			if not _seen[side.id].has(e.id):
+				_remembered[side.id].erase(e.id)
+				outgoing.emit(side.id, &"event", {type = &"show", id = e.id, def = e.def_id, side = e.side,
+						pos = e.pos, finished = e.finished})
+			if e.kind == Entity.Kind.DEPOSIT:
+				continue
+			if not packed.has(e.id):
+				packed[e.id] = Snapshot.pack(e, sim.map.size)
+			list.append(packed[e.id])
+		_report_lost(side.id, now)
+		_seen[side.id] = now
+		for packet in Snapshot.bundle(sim.tick, list):
+			outgoing.emit(side.id, &"positions", packet)
+	for list: Array[Entity] in [sim.units, sim.structures]:
+		for e in list:
+			e.fired = false
+
+
+## Tells a side about things that have left its sight, died in view, or turned out to be gone.
+func _report_lost(side_id: int, now: Dictionary) -> void:
+	for id: int in _seen[side_id]:
+		if now.has(id):
+			continue
+		var type := &"hide"
+		if not sim.entities.has(id):
+			type = &"died"
+		elif _seen[side_id][id]:
+			type = &"remember"
+			_remembered[side_id][id] = sim.entities[id].pos
+		outgoing.emit(side_id, &"event", {type = type, id = id})
+	for id: int in _remembered[side_id].keys():
+		if not sim.entities.has(id) and sim.is_visible(side_id, _remembered[side_id][id]):
+			_remembered[side_id].erase(id)
+			outgoing.emit(side_id, &"event", {type = &"hide", id = id})
+
+
+func _own(side: Side) -> Dictionary:
+	var buildings := {}
+	for e in sim.structures:
+		if e.side == side.id and e.kind == Entity.Kind.BUILDING:
+			buildings[e.id] = {queue = e.queue.duplicate(true), rally = e.rally, progress = e.progress}
+	return {
+		minerals = side.minerals,
+		army = side.population(sim),
+		workers = side.count_units(sim, true),
+		upgrades = side.upgrades.keys(),
+		buildings = buildings,
+		no_hall = not sim.has_town_hall(side.id),
+	}
+
+
+func _fog(side: Side) -> Dictionary:
+	if sim.sees_all(side.id):
+		return {all = true}
+	var visible := sim.vision.visible[side.team]
+	return {
+		size = visible.size(),
+		visible = visible.compress(FileAccess.COMPRESSION_DEFLATE),
+		explored = sim.vision.explored[side.team].compress(FileAccess.COMPRESSION_DEFLATE),
+	}

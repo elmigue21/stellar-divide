@@ -1,0 +1,264 @@
+extends Node
+## The connection: hosting, joining, the lobby, and carrying orders and state during a match.
+## Autoloaded as `Session`. The host's own screen uses the same paths as everyone else's.
+
+signal lobby_changed(players: Array)
+signal match_started(info: Dictionary)
+signal failed(message: String)
+signal session_ended(message: String)
+
+const HOST := 1
+const JOIN_SECONDS := 8.0
+const RACES: Array[StringName] = [&"human"]
+
+var port := 7777
+var version: String = ProjectSettings.get_setting("application/config/version")
+
+## Each is {id, name, race, team}. A player's place in this list becomes their side.
+var players: Array = []
+var info: Dictionary = {}
+var state: ClientState
+
+var _host: MatchHost
+var _name := ""
+var _joining := 0.0
+var _sides: Dictionary[int, int] = {}
+
+
+func _ready() -> void:
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.connection_failed.connect(func() -> void: _fail("Could not reach that address."))
+	multiplayer.server_disconnected.connect(_on_host_gone)
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+
+
+func _process(delta: float) -> void:
+	if _joining > 0.0:
+		_joining -= delta
+		if _joining <= 0.0:
+			_fail("Could not reach that address.")
+	if state != null:
+		state.now += delta
+	if _host != null:
+		_host.advance(delta)
+
+
+func is_host() -> bool:
+	return not players.is_empty() and multiplayer.is_server()
+
+
+func my_side() -> int:
+	return info.get("you", -1)
+
+
+## Opens a lobby. Returns what went wrong, or "".
+func host(player_name: String) -> String:
+	leave()
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_server(port, 4095) != OK:
+		return "Could not host: port %d is already in use." % port
+	multiplayer.multiplayer_peer = peer
+	players = [_player(HOST, player_name)]
+	lobby_changed.emit(players)
+	return ""
+
+
+## Starts joining. Returns what went wrong, or "". Later trouble arrives through `failed`.
+func join(ip: String, player_name: String) -> String:
+	leave()
+	var peer := ENetMultiplayerPeer.new()
+	if ip.strip_edges() == "" or peer.create_client(ip.strip_edges(), port) != OK:
+		return "Could not reach that address."
+	multiplayer.multiplayer_peer = peer
+	_name = player_name
+	_joining = JOIN_SECONDS
+	return ""
+
+
+func leave() -> void:
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	players = []
+	info = {}
+	state = null
+	_host = null
+	_joining = 0.0
+	_sides = {}
+
+
+func set_choice(race: StringName, team: int) -> void:
+	if multiplayer.is_server():
+		_set_choice(HOST, race, team)
+	else:
+		_choice.rpc_id(HOST, race, team)
+
+
+func start_match() -> void:
+	if not is_host() or _host != null:
+		return
+	var sides: Array[Side] = []
+	var shared: Array = []
+	for i in players.size():
+		var p: Dictionary = players[i]
+		_sides[p.id] = i
+		sides.append(Side.make(i, p.team, p.race, p.name))
+		shared.append({name = p.name, race = p.race, team = p.team})
+	var map_seed := randi()
+	_host = MatchHost.new(Sim.new(Defs.load_all(), MapGen.generate(map_seed, sides.size()), sides))
+	_host.outgoing.connect(_deliver)
+	for p: Dictionary in players:
+		var details := {map_seed = map_seed, sides = shared, you = _sides[p.id]}
+		if p.id == HOST:
+			_start(details)
+		else:
+			_start.rpc_id(p.id, details)
+
+
+func send_order(order: Dictionary) -> void:
+	if _host != null:
+		_host.submit(my_side(), order)
+	elif state != null:
+		_order.rpc_id(HOST, order)
+
+
+func _deliver(side_id: int, channel: StringName, payload: Variant) -> void:
+	var peer: Variant = _sides.find_key(side_id)
+	if peer == null:
+		return
+	if peer == HOST:
+		state.apply(channel, payload)
+	elif channel == &"positions":
+		_positions.rpc_id(peer, payload)
+	else:
+		_message.rpc_id(peer, channel, payload)
+
+
+# --- Sent by players to the host. The sender is always taken from the connection. ---
+
+@rpc("any_peer", "call_remote", "reliable")
+func _hello(their_version: String, player_name: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or players.any(func(p: Dictionary) -> bool: return p.id == id):
+		return
+	if their_version != version:
+		_refuse.rpc_id(id, "Version mismatch: host has %s, you have %s." % [version, their_version.left(16)])
+	elif _host != null:
+		_refuse.rpc_id(id, "That match has already started.")
+	else:
+		players.append(_player(id, player_name))
+		_share_lobby()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _choice(race: StringName, team: int) -> void:
+	if multiplayer.is_server():
+		_set_choice(multiplayer.get_remote_sender_id(), race, team)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _order(order: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if _host != null and _sides.has(id):
+		_host.submit(_sides[id], order)
+
+
+# --- Sent by the host to players. ---
+
+@rpc("authority", "call_remote", "reliable")
+func _refuse(message: String) -> void:
+	_fail(message)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _lobby(list: Array) -> void:
+	_joining = 0.0
+	players = list
+	lobby_changed.emit(players)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _start(details: Dictionary) -> void:
+	info = details
+	state = ClientState.new(MapGen.generate(info.map_seed, info.sides.size()).size)
+	match_started.emit(info)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _message(channel: StringName, payload: Dictionary) -> void:
+	if state != null:
+		state.apply(channel, payload)
+
+
+@rpc("authority", "call_remote", "unreliable", 1)
+func _positions(bytes: PackedByteArray) -> void:
+	if state != null:
+		state.apply(&"positions", bytes)
+
+
+# --- Housekeeping ---
+
+func _player(id: int, player_name: String) -> Dictionary:
+	var used: Array = players.map(func(p: Dictionary) -> int: return p.team)
+	var team := 0
+	while used.has(team):
+		team += 1
+	var clean := player_name.strip_edges().left(24)
+	return {id = id, name = clean if clean != "" else "Player", race = RACES[0], team = team}
+
+
+func _set_choice(id: int, race: StringName, team: int) -> void:
+	if _host != null or not RACES.has(race) or team < 0 or team >= maxi(players.size(), 2):
+		return
+	for p: Dictionary in players:
+		if p.id == id:
+			p.race = race
+			p.team = team
+	_share_lobby()
+
+
+func _share_lobby() -> void:
+	for p: Dictionary in players:
+		if p.id != HOST:
+			_lobby.rpc_id(p.id, players)
+	lobby_changed.emit(players)
+
+
+func _on_connected() -> void:
+	_hello.rpc_id(HOST, version, _name)
+
+
+func _on_peer_connected(id: int) -> void:
+	# Notice a crashed or unplugged player in seconds, not half a minute.
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer != null and peer.get_peer(id) != null:
+		peer.get_peer(id).set_timeout(0, 3000, 8000)
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if _host != null:
+		if _sides.has(id):
+			var side := _sides[id]
+			_sides.erase(id)
+			# Until the computer opponent exists, leaving counts as surrendering.
+			_host.submit(side, {type = &"surrender"})
+		return
+	players = players.filter(func(p: Dictionary) -> bool: return p.id != id)
+	_share_lobby()
+
+
+func _on_host_gone() -> void:
+	if _joining > 0.0:
+		_fail("Could not reach that address.")
+		return
+	var message := "The host left, so the match has ended." if state != null else "The host closed the lobby."
+	leave()
+	session_ended.emit(message)
+
+
+func _fail(message: String) -> void:
+	leave()
+	failed.emit(message)
