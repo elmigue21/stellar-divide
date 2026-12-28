@@ -1,0 +1,139 @@
+class_name SoundBook
+extends RefCounted
+## Which sound belongs to what, read from data/sounds.json. Sounds of one kind share their loudness,
+## importance and limits; an entry can differ from its kind.
+
+## Hits of one attack come no faster than this, in seconds.
+const HIT_GAP := 0.09
+const FILES := "res://assets/sounds/%s/%s%s.%s"
+
+var kinds: Dictionary = {}
+var sounds: Dictionary = {}
+var units: Dictionary = {}
+var buildings: Dictionary = {}
+var refusals: Dictionary = {}
+var _defs: Defs
+var _entries: Dictionary[StringName, Dictionary] = {}
+
+
+func _init(defs: Defs) -> void:
+	_defs = defs
+	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sounds.json"))
+	kinds = all.kinds
+	refusals = all.refusals
+	for id: String in all.sounds:
+		sounds[StringName(id)] = all.sounds[id]
+	for id: String in all.units:
+		units[StringName(id)] = all.units[id]
+	for id: String in all.buildings:
+		buildings[StringName(id)] = all.buildings[id]
+
+
+## Everything about a sound, its kind's settings included.
+func entry(id: StringName) -> Dictionary:
+	if not _entries.has(id):
+		var own: Dictionary = sounds[id]
+		_entries[id] = kinds[own.kind].merged(own, true)
+	return _entries[id]
+
+
+## The files that hold a sound. Common ones have several versions.
+func files(id: StringName) -> Array[String]:
+	var e := entry(id)
+	var list: Array[String] = []
+	for i in int(e.takes):
+		list.append(FILES % [e.group, id, "" if e.takes == 1 else "_%d" % (i + 1), e.get("ext", "wav")])
+	return list
+
+
+## What a unit says when it is picked (select) or sent (move, attack). Empty until its recordings are there.
+func answer(def_id: StringName, mood: StringName) -> StringName:
+	var def := _defs.unit(def_id)
+	if def.is_empty():
+		return &""
+	if def.race == "alien":
+		return &"alien_select"
+	var line := StringName("%s_%s" % [def_id, mood])
+	return line if sounds.has(line) else &""
+
+
+## What leaves a weapon: its shot, or the wave or quake that a giant's blow sends out. Empty for plain fighters.
+func attack(def_id: StringName) -> StringName:
+	var shot: String = _defs.weapon(def_id).get("shot", "")
+	if shot == "":
+		return &""
+	return StringName(_about(def_id).get("attack", def_id) + ("_" + shot if shot in ["wave", "quake"] else ""))
+
+
+## A fighter's weapon on its way. Each of its moves sounds different.
+func swing(def_id: StringName, move: String) -> StringName:
+	return StringName(_about(def_id).get("attack", "%s_%s" % [def_id, move]))
+
+
+## What is heard where an attack lands: how depends on the weapon, and the rest on what the victim is made of.
+func landing(def_id: StringName, victim: StringName, shielded: bool) -> Array[StringName]:
+	var weapon := _defs.weapon(def_id)
+	var shot: String = weapon.get("shot", "")
+	var heard: Array[StringName] = []
+	if shot in ["rocket", "quake"] or weapon.has("burst"):
+		heard.append(StringName("burst_%s" % {"rocket": "fire", "quake": "rock"}.get(shot, weapon.get("burst", ""))))
+	elif shot in ["beam", "rail", "bolt", "flak", "wave"]:
+		heard.append(StringName("burst_%s" % shot))
+	if victim == &"":
+		return heard
+	if victim == Practice.DUMMY:
+		heard.append(&"hit_dummy")
+	elif shielded:
+		heard.append(&"hit_shield")
+	elif shot in ["vine", "flames"]:
+		heard.append(StringName("hit_%s" % shot))
+	elif heard.is_empty():
+		var how: String = {"bullet": "bullet", "pellets": "pellets", "musket": "ball", "thorns": "thorn"}.get(
+				shot, "blunt" if _about(def_id).get("blunt", false) else "sharp")
+		heard.append(StringName("hit_%s_%s" % [how, _about(victim).get("body", "wood")]))
+	return heard
+
+
+## When the rounds of one attack land, in seconds after the first. Not every bullet of a stream is heard.
+func landing_times(def_id: StringName) -> Array[float]:
+	var weapon := _defs.weapon(def_id)
+	var moments: Array[float] = [0.0]
+	if weapon.get("shot") != "flames":
+		for i in range(1, int(weapon.get("rounds", 1))):
+			if i * weapon.gap - moments[-1] >= HIT_GAP:
+				moments.append(i * weapon.gap)
+	return moments
+
+
+func death(def_id: StringName) -> StringName:
+	var def := _defs.unit(def_id)
+	if not def.is_empty():
+		return StringName("%s_%s_death" % [def.race, "light" if def["class"] == "worker" else def["class"]])
+	if not _defs.building(def_id).is_empty():
+		return StringName("%s_collapse" % _defs.building(def_id).race)
+	if _defs.special(def_id).is_empty():
+		return &""
+	return &"hit_dummy" if def_id == Practice.DUMMY else &"hit_blunt_wood"
+
+
+## Footsteps, for things heavy enough to be heard walking.
+func step(def_id: StringName) -> StringName:
+	return _weighty(def_id, "%s_%s_step")
+
+
+func windup(def_id: StringName) -> StringName:
+	var id := StringName("%s_windup" % _defs.unit(def_id).get("race", ""))
+	return id if _weighty(def_id, "%s_%s_step") != &"" and sounds.has(id) else &""
+
+
+func refusal(reason: String) -> StringName:
+	return StringName(refusals.get(reason, "ui_refused"))
+
+
+func _weighty(def_id: StringName, pattern: String) -> StringName:
+	var def := _defs.unit(def_id)
+	return StringName(pattern % [def.race, def["class"]]) if def.get("class", "") in ["heavy", "mech"] else &""
+
+
+func _about(def_id: StringName) -> Dictionary:
+	return units.get(def_id, buildings.get(def_id, {}))

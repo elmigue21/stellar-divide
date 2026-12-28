@@ -1,0 +1,462 @@
+{
+	"human_worker": {
+		"voice": {"sex": "woman", "age": "30s", "pitch": "middle", "pace": "brisk", "mood": "cheerful engineer who talks over her tools"},
+		"lines": {
+			"select": ["Toolbelt's on.", "What needs fixing?", "Engineer here."],
+			"move": ["Heading over.", "Mind the cables.", "On the job."],
+			"attack": ["You want me to fight?", "Wrench it is!", "This voids the warranty."]
+		}
+	},
+	"human_vanguard": {
+		"voice": {"sex": "man", "age": "20s", "pitch": "middle", "pace": "brisk", "mood": "eager front-line trooper, keen and proud"},
+		"lines": {
+			"select": ["Vanguard, first in.", "Blade's humming.", "Point me forward."],
+			"move": ["Taking the lead.", "Boots moving.", "Keep up, everyone."],
+			"attack": ["Cut them down!", "Closing in!", "First strike is mine!"]
+		}
+	},
+	"human_breacher": {
+		"voice": {"sex": "woman", "age": "40s", "pitch": "low", "pace": "clipped", "mood": "dry veteran who has kicked in every door"},
+		"lines": {
+			"select": ["Breacher on deck.", "Which door?", "Shells are in."],
+			"move": ["Stacking up.", "Moving to entry.", "Going in quiet."],
+			"attack": ["Knock, knock.", "Clear the room!", "Door's open!"]
+		}
+	},
+	"human_juggernaut": {
+		"voice": {"sex": "man", "age": "40s", "pitch": "very low", "pace": "slow", "mood": "gentle giant in a powered frame"},
+		"lines": {
+			"select": ["Juggernaut, powered up.", "Pressure's good.", "Big hands ready."],
+			"move": ["Making a path.", "Coming through.", "One step at a time."],
+			"attack": ["Brace yourselves.", "Bring the hammer!", "I'll flatten them."]
+		}
+	},
+	"human_rifleman": {
+		"voice": {"sex": "man", "age": "20s", "pitch": "middle", "pace": "brisk", "mood": "steady young soldier who does it by the book"},
+		"lines": {
+			"select": ["Rifleman reporting.", "Rifle's clean.", "Eyes open."],
+			"move": ["Copy, moving up.", "Changing position.", "On my way."],
+			"attack": ["Weapons free!", "Target marked.", "Short bursts!"]
+		}
+	},
+	"human_marksman": {
+		"voice": {"sex": "woman", "age": "30s", "pitch": "low", "pace": "slow", "mood": "calm and quiet, almost a whisper"},
+		"lines": {
+			"select": ["I see everything.", "Scope's clear.", "Breathing slow."],
+			"move": ["Finding a better view.", "Moving softly.", "Staying low."],
+			"attack": ["One beam, one target.", "They won't hear it.", "Lining it up."]
+		}
+	},
+	"human_suppressor": {
+		"voice": {"sex": "man", "age": "30s", "pitch": "middle", "pace": "quick", "mood": "loud gunner who loves his job"},
+		"lines": {
+			"select": ["Belt's loaded!", "Barrel's warm.", "Who needs covering?"],
+			"move": ["Hauling the big one.", "Setting up over there.", "Make some room!"],
+			"attack": ["Heads down, all of you!", "Let it rain!", "Hold that trigger!"]
+		}
+	},
+	"human_aegis": {
+		"voice": {"sex": "woman", "age": "40s", "pitch": "middle", "pace": "firm", "mood": "protective guardian, calm under fire"},
+		"lines": {
+			"select": ["Shield is up.", "Stand behind me.", "Aegis, holding."],
+			"move": ["Advancing the wall.", "Stay close to me.", "Moving the line."],
+			"attack": ["Shield first, then spear!", "They break on us!", "Push them back!"]
+		}
+	},
+	"human_demolisher": {
+		"voice": {"sex": "man", "age": "50s", "pitch": "low", "pace": "unhurried", "mood": "grinning old explosives expert"},
+		"lines": {
+			"select": ["Rockets racked.", "Something need removing?", "Fuse is short."],
+			"move": ["Carrying the loud stuff.", "Careful, it's live.", "Relocating."],
+			"attack": ["Fire in the hole!", "That wall has to go.", "Rocket away!"]
+		}
+	},
+	"human_incinerator": {
+		"voice": {"sex": "woman", "age": "20s", "pitch": "high", "pace": "quick", "mood": "a little too fond of fire"},
+		"lines": {
+			"select": ["Pilot light's on!", "Feeling warm?", "Tanks are full."],
+			"move": ["Bringing the heat.", "Hot feet!", "Don't smoke near me."],
+			"attack": ["Burn it all!", "Light them up!", "Crispy side coming!"]
+		}
+	},
+	"human_atlas": {
+		"voice": {"sex": "man", "age": "50s", "pitch": "very low", "pace": "slow", "mood": "war machine pilot with the weight of a mountain"},
+		"lines": {
+			"select": ["Atlas online.", "Both cannons charged.", "Systems steady."],
+			"move": ["Reactor to walking speed.", "Heavy steps ahead.", "Course set."],
+			"attack": ["Cannons, full charge.", "Erase that position.", "Firing solution found."]
+		}
+	},
+	"human_paladin": {
+		"voice": {"sex": "woman", "age": "30s", "pitch": "low", "pace": "stately", "mood": "noble knight in a towering machine"},
+		"lines": {
+			"select": ["Paladin stands ready.", "My blade is bright.", "By light and steel."],
+			"move": ["I walk with purpose.", "To their side.", "The road is ours."],
+			"attack": ["Face the light!", "Judged and found wanting.", "One clean stroke!"]
+		}
+	},
+	"elf_worker": {
+		"voice": {"sex": "woman", "age": "20s", "pitch": "high", "pace": "lilting", "mood": "kind gardener who speaks to seedlings"},
+		"lines": {
+			"select": ["The soil is awake.", "What shall we grow?", "Little roots, listen."],
+			"move": ["Lightly, lightly.", "Where the moss leads.", "I'll tend to it."],
+			"attack": ["Thorns, if I must.", "Leave my garden!", "Even petals can sting."]
+		}
+	},
+	"elf_thornling": {
+		"voice": {"sex": "child-like", "age": "ageless", "pitch": "high", "pace": "quick", "mood": "mischievous and prickly"},
+		"lines": {
+			"select": ["Prickle, prickle!", "Sharp and small!", "Who's there?"],
+			"move": ["Scurry, scurry!", "Through the brambles!", "Catch me first!"],
+			"attack": ["Poke them!", "Ankles first!", "All the thorns!"]
+		}
+	},
+	"elf_sylvan_stalker": {
+		"voice": {"sex": "woman", "age": "30s", "pitch": "low", "pace": "hushed", "mood": "patient huntress"},
+		"lines": {
+			"select": ["The leaves hide me.", "I was here already.", "Silent as dew."],
+			"move": ["No twig will snap.", "Between the shadows.", "I follow the wind."],
+			"attack": ["The hunt begins.", "They never look up.", "One swift cut."]
+		}
+	},
+	"elf_briar_guardian": {
+		"voice": {"sex": "man", "age": "40s", "pitch": "low", "pace": "measured", "mood": "stern warden of the grove"},
+		"lines": {
+			"select": ["The grove is guarded.", "None shall trample.", "Briar and bark."],
+			"move": ["My roots loosen.", "I will stand there.", "The hedge moves."],
+			"attack": ["You trespass!", "Feel the bramble!", "Out of our forest!"]
+		}
+	},
+	"elf_sporeling": {
+		"voice": {"sex": "child-like", "age": "ageless", "pitch": "high", "pace": "bouncy", "mood": "giggling mushroom"},
+		"lines": {
+			"select": ["Puff!", "So many spores!", "Squishy and ready!"],
+			"move": ["Bounce, bounce!", "Wobbling along!", "Follow the damp!"],
+			"attack": ["Breathe deep!", "Sneeze on them!", "Spores away!"]
+		}
+	},
+	"elf_vineweaver": {
+		"voice": {"sex": "woman", "age": "50s", "pitch": "middle", "pace": "slow", "mood": "wise and slightly menacing"},
+		"lines": {
+			"select": ["My vines are restless.", "I hold every thread.", "Speak, and I'll weave."],
+			"move": ["The vines pull me on.", "Winding closer.", "A new thread."],
+			"attack": ["Bind them tight.", "Snap and strangle!", "The whip remembers."]
+		}
+	},
+	"elf_bloomcaster": {
+		"voice": {"sex": "woman", "age": "20s", "pitch": "high", "pace": "singing", "mood": "joyful mage of flowers"},
+		"lines": {
+			"select": ["In full bloom!", "Every petal waits.", "Spring is with us."],
+			"move": ["Dancing onward.", "I'll scatter seeds.", "With the breeze."],
+			"attack": ["Blossom and burst!", "A flower for you!", "Bright and terrible!"]
+		}
+	},
+	"elf_rootbound": {
+		"voice": {"sex": "man", "age": "60s", "pitch": "very low", "pace": "slow", "mood": "drowsy being just pulled from the ground"},
+		"lines": {
+			"select": ["Mmm. I'm awake.", "Deep roots here.", "The earth holds me."],
+			"move": ["Pulling free.", "Slowly, surely.", "I drag the hill along."],
+			"attack": ["Down into the dirt.", "Heavy as earth!", "Bury them."]
+		}
+	},
+	"elf_ironbark": {
+		"voice": {"sex": "man", "age": "50s", "pitch": "low", "pace": "blunt", "mood": "tough old tree with no patience"},
+		"lines": {
+			"select": ["Bark like iron.", "Axes break on me.", "Still standing."],
+			"move": ["Move, saplings.", "Rooting elsewhere.", "Fine, I'll walk."],
+			"attack": ["Try and chop me!", "Splinter them!", "Knock on this wood!"]
+		}
+	},
+	"elf_carnivora": {
+		"voice": {"sex": "woman", "age": "ageless", "pitch": "low", "pace": "purring", "mood": "hungry plant with good manners"},
+		"lines": {
+			"select": ["Is it supper?", "I'm all petals. And teeth.", "Come closer, dear."],
+			"move": ["I smell something sweet.", "Slithering over.", "Lead me to lunch."],
+			"attack": ["Swallow them whole!", "Just a nibble!", "Dinner is served!"]
+		}
+	},
+	"elf_treant_colossus": {
+		"voice": {"sex": "man", "age": "ancient", "pitch": "very low", "pace": "very slow", "mood": "forest older than any war"},
+		"lines": {
+			"select": ["I remember the first rain.", "A forest listens.", "The old wood wakes."],
+			"move": ["The hills shall shift.", "My shadow goes first.", "Make way, little ones."],
+			"attack": ["Autumn has come.", "Fall, as leaves fall.", "The forest is angry."]
+		}
+	},
+	"elf_spore_titan": {
+		"voice": {"sex": "man", "age": "ageless", "pitch": "very low", "pace": "thick", "mood": "jolly mountain of fungus"},
+		"lines": {
+			"select": ["Full to the brim.", "The great cap rises.", "Rumble, rumble."],
+			"move": ["Rolling onward.", "Mind the puddles.", "I leave gardens behind."],
+			"attack": ["Take a deep breath!", "Three big puffs!", "Rot is patient."]
+		}
+	},
+	"dwarf_worker": {
+		"voice": {"sex": "man", "age": "40s", "pitch": "middle", "pace": "brisk", "mood": "grumbling craftsman proud of his work"},
+		"lines": {
+			"select": ["Hammer's in hand.", "Measured it twice.", "What are we forging?"],
+			"move": ["Aye, I'm walking.", "Mind my toolbox.", "Off to the stone."],
+			"attack": ["I'll dent their helmets!", "Heads are nails too.", "Get off my scaffold!"]
+		}
+	},
+	"dwarf_ironguard": {
+		"voice": {"sex": "man", "age": "30s", "pitch": "low", "pace": "firm", "mood": "disciplined shield of the hall"},
+		"lines": {
+			"select": ["Iron stands.", "The hall is watching.", "Polished and ready."],
+			"move": ["March in step!", "Shield side forward.", "To the post."],
+			"attack": ["Hold and hack!", "For hearth and hall!", "Not one step back!"]
+		}
+	},
+	"dwarf_rune_berserker": {
+		"voice": {"sex": "woman", "age": "30s", "pitch": "middle", "pace": "wild", "mood": "laughing fury covered in runes"},
+		"lines": {
+			"select": ["My runes are burning!", "Let me loose!", "I can't sit still!"],
+			"move": ["Run, run, run!", "Out of my way!", "Faster, you lot!"],
+			"attack": ["Rage and rune!", "Come here, you!", "I'll take ten!"]
+		}
+	},
+	"dwarf_mountainbreaker": {
+		"voice": {"sex": "man", "age": "50s", "pitch": "very low", "pace": "slow", "mood": "miner who hits rocks and enemies alike"},
+		"lines": {
+			"select": ["Every rock has a crack.", "Steam is up.", "The mountain blinked first."],
+			"move": ["Tunnelling over.", "Heavy hammer, short legs.", "Digging in there."],
+			"attack": ["Crack them open!", "One good swing!", "Smash them to gravel!"]
+		}
+	},
+	"dwarf_thunderer": {
+		"voice": {"sex": "man", "age": "40s", "pitch": "low", "pace": "hearty", "mood": "cheerful powder-lover, a bit deaf"},
+		"lines": {
+			"select": ["What? Oh, ready!", "Powder's dry.", "Loud and proud."],
+			"move": ["Shouldering arms.", "Marching, was it?", "Keep the match lit."],
+			"attack": ["Make some thunder!", "Aim for the shiny one!", "Cover your ears!"]
+		}
+	},
+	"dwarf_longshot": {
+		"voice": {"sex": "woman", "age": "40s", "pitch": "middle", "pace": "dry", "mood": "exact, bored by easy shots"},
+		"lines": {
+			"select": ["Distance? Doubled it.", "Rail is charged.", "Too close, really."],
+			"move": ["I'd like more range.", "Uphill, naturally.", "Taking the high rock."],
+			"attack": ["Through three of them.", "Already hit.", "Hold still, please."]
+		}
+	},
+	"dwarf_bombardier": {
+		"voice": {"sex": "woman", "age": "30s", "pitch": "high", "pace": "quick", "mood": "giddy inventor of bad ideas"},
+		"lines": {
+			"select": ["I made a bigger one!", "It only smokes a little.", "Who wants a bang?"],
+			"move": ["Don't jostle me!", "Rolling barrels!", "Tick, tick, trot."],
+			"attack": ["Catch this!", "Up, over, boom!", "Short fuse, long throw!"]
+		}
+	},
+	"dwarf_bulwark": {
+		"voice": {"sex": "man", "age": "50s", "pitch": "very low", "pace": "slow", "mood": "a wall that learned to talk"},
+		"lines": {
+			"select": ["I am the wall.", "Go around me? No.", "Solid."],
+			"move": ["The wall is moving.", "Shifting my weight.", "Stone by stone."],
+			"attack": ["Lean on them.", "Shield to the teeth!", "Nothing gets past."]
+		}
+	},
+	"dwarf_siegebreaker": {
+		"voice": {"sex": "man", "age": "40s", "pitch": "low", "pace": "booming", "mood": "cannon master with a big voice"},
+		"lines": {
+			"select": ["Cannon's hungry!", "Which wall offends you?", "Packed to the brim!"],
+			"move": ["Roll her forward!", "Careful with the wheels!", "New spot, same cannon!"],
+			"attack": ["Give them the big one!", "Down with their gates!", "Stand clear, firing!"]
+		}
+	},
+	"dwarf_runewarden": {
+		"voice": {"sex": "woman", "age": "60s", "pitch": "middle", "pace": "solemn", "mood": "keeper of the oldest runes"},
+		"lines": {
+			"select": ["The runes are speaking.", "Old words, strong words.", "I keep the oath."],
+			"move": ["The path is written.", "So it is carved.", "I carry the light below."],
+			"attack": ["By rune and ruin!", "Your name is struck out!", "The oath demands it!"]
+		}
+	},
+	"dwarf_behemoth": {
+		"voice": {"sex": "man", "age": "60s", "pitch": "very low", "pace": "slow", "mood": "commander inside a rolling fortress"},
+		"lines": {
+			"select": ["Boilers at full.", "Behemoth, crew aboard.", "She's warm and angry."],
+			"move": ["All ahead, slow!", "Mind the shaking ground.", "Turning the great wheel."],
+			"attack": ["Both barrels!", "Flatten that hill!", "Let the mountain roar!"]
+		}
+	},
+	"dwarf_iron_golem": {
+		"voice": {"sex": "man", "age": "ageless", "pitch": "very low", "pace": "slow", "mood": "made thing with few words"},
+		"lines": {
+			"select": ["Golem. Awake.", "Core is lit.", "Master forged me."],
+			"move": ["Walking.", "Stone will move.", "I go."],
+			"attack": ["Crush.", "Ground will break.", "Smash as ordered."]
+		}
+	},
+	"dwarf_stonebreaker_cannon_mobile": {
+		"voice": {"sex": "man", "age": "50s", "pitch": "low", "pace": "gruff", "mood": "gunner whose tower has legs now"},
+		"lines": {
+			"select": ["Cannon's got legs!", "Tower crew here.", "Still a cannon!"],
+			"move": ["Left foot, then right!", "Don't look down!", "Walk her slowly!"],
+			"attack": ["Boulders away!", "Break them like rock!", "Load another stone!"]
+		}
+	},
+	"dwarf_stormhammer_battery_mobile": {
+		"voice": {"sex": "woman", "age": "40s", "pitch": "middle", "pace": "crackling", "mood": "storm-catcher with her hair on end"},
+		"lines": {
+			"select": ["Storm's in the bottle.", "Mind the sparks.", "Charged and walking."],
+			"move": ["Carrying the clouds.", "Keep off the copper!", "Follow the thunder."],
+			"attack": ["Strike the sky!", "Feel that tingle?", "Lightning, on my mark!"]
+		}
+	},
+	"orc_gretchin_raider": {
+		"voice": {"sex": "child-like", "age": "20s", "pitch": "high", "pace": "very quick", "mood": "cowardly sneaky little thief"},
+		"lines": {
+			"select": ["Wasn't me, boss!", "Got a knife, me!", "Yeah, what?"],
+			"move": ["Quick, quick, quick!", "I'm goin', I'm goin'!", "Finders keepers!"],
+			"attack": ["Stab the big one!", "From behind, yeah?", "Gimme that!"]
+		}
+	},
+	"orc_gorefang": {
+		"voice": {"sex": "man", "age": "30s", "pitch": "low", "pace": "snarling", "mood": "brutal fighter who loves blood"},
+		"lines": {
+			"select": ["I smell meat.", "Teeth are sharp.", "Who bleeds first?"],
+			"move": ["Runnin' hot!", "Follow the blood.", "Outta my way."],
+			"attack": ["Rip 'em open!", "Red everywhere!", "Bite and tear!"]
+		}
+	},
+	"orc_warbrute": {
+		"voice": {"sex": "man", "age": "40s", "pitch": "very low", "pace": "slow", "mood": "huge and not very bright"},
+		"lines": {
+			"select": ["Me big. Me here.", "Huh? What?", "Club want hit."],
+			"move": ["Me go there.", "Walk. Then hit.", "Legs go now."],
+			"attack": ["Hit it hard!", "Squash little man!", "Big smash!"]
+		}
+	},
+	"orc_scrapshot": {
+		"voice": {"sex": "man", "age": "30s", "pitch": "middle", "pace": "quick", "mood": "tinkerer with a gun full of nails"},
+		"lines": {
+			"select": ["Full of nails!", "Might blow up. Might not.", "Fixed it with a rock!"],
+			"move": ["Rattlin' along!", "Bits fallin' off!", "Movin' me junk!"],
+			"attack": ["Eat rust!", "Nails in yer face!", "Shoot 'em full o' scrap!"]
+		}
+	},
+	"orc_boomshoota": {
+		"voice": {"sex": "man", "age": "20s", "pitch": "high", "pace": "manic", "mood": "laughing bomb-thrower"},
+		"lines": {
+			"select": ["Boom? Boom!", "Got a hot one!", "Fuse goes fizz!"],
+			"move": ["Runnin' with bombs!", "Don't trip, don't trip!", "Hot, hot, hot!"],
+			"attack": ["Big boom comin'!", "Bye bye, legs!", "Blow it up twice!"]
+		}
+	},
+	"orc_deadeye": {
+		"voice": {"sex": "woman", "age": "40s", "pitch": "low", "pace": "drawling", "mood": "cold bounty hunter with one good eye"},
+		"lines": {
+			"select": ["One eye's plenty.", "Name a head.", "Gun's older than you."],
+			"move": ["Movin' for a shot.", "Slow and mean.", "Pick me a hill."],
+			"attack": ["Right between the ears.", "Paid by the skull.", "Hold still, pretty."]
+		}
+	},
+	"orc_crusher": {
+		"voice": {"sex": "man", "age": "40s", "pitch": "very low", "pace": "revving", "mood": "half orc and half engine"},
+		"lines": {
+			"select": ["Engine's angry!", "Gears want bones.", "Crusher's runnin'!"],
+			"move": ["Full steam, no brakes!", "Roll over 'em!", "Pedal's stuck!"],
+			"attack": ["Grind 'em flat!", "Into the gears!", "Crunch time!"]
+		}
+	},
+	"orc_bombardier": {
+		"voice": {"sex": "woman", "age": "30s", "pitch": "middle", "pace": "shouting", "mood": "rocket-mad and deaf from it"},
+		"lines": {
+			"select": ["Which way's up?", "Rockets! Lots of 'em!", "Stand back! Further!"],
+			"move": ["Draggin' the tubes!", "Point me at stuff!", "Careful, it wobbles!"],
+			"attack": ["Fly, you ugly thing!", "It'll hit somethin'!", "Light the fat one!"]
+		}
+	},
+	"orc_dreadnought": {
+		"voice": {"sex": "man", "age": "50s", "pitch": "low", "pace": "barking", "mood": "gunner boss who never stops shooting"},
+		"lines": {
+			"select": ["More bullets! More!", "Guns is greased.", "Boss gunner here!"],
+			"move": ["Walk an' reload!", "Drag them guns!", "Keep it chuggin'!"],
+			"attack": ["Shoot till it's quiet!", "Fill 'em with lead!", "Don't stop shootin'!"]
+		}
+	},
+	"orc_stomper": {
+		"voice": {"sex": "man", "age": "30s", "pitch": "very low", "pace": "bellowing", "mood": "pilot of a stolen walking wreck"},
+		"lines": {
+			"select": ["Stomper's awake!", "Kick it, it works!", "Big feet, bad mood!"],
+			"move": ["Stomp, stomp, stomp!", "Shake the ground!", "Everybody jump!"],
+			"attack": ["Step on 'em!", "Under the boot!", "Make 'em flat!"]
+		}
+	},
+	"orc_dreadmaw": {
+		"voice": {"sex": "woman", "age": "40s", "pitch": "low", "pace": "roaring", "mood": "rider of a giant steel lizard"},
+		"lines": {
+			"select": ["Dreadmaw's hungry!", "She bites, y'know.", "Four guns, one lizard!"],
+			"move": ["Run, girl, run!", "Claws on the ground!", "Hold on tight!"],
+			"attack": ["Open wide, girl!", "All guns, all teeth!", "Chew 'em up!"]
+		}
+	},
+	"human_announcer": {
+		"voice": {"sex": "woman", "age": "40s", "pitch": "middle", "pace": "crisp", "mood": "composed command officer"},
+		"lines": {
+			"under_attack": ["Our units are under attack."],
+			"base_attack": ["Our base is under attack."],
+			"low_minerals": ["Not enough minerals."],
+			"limit_reached": ["We're at our limit."],
+			"idle_worker": ["A worker is idle."],
+			"built": ["Building complete."],
+			"trained": ["Unit ready."],
+			"researched": ["Research complete."],
+			"ui_spot_bad": ["We can't build there."],
+			"side_out": ["A commander has fallen."],
+			"victory": ["Victory is ours."],
+			"defeat": ["We have been defeated."]
+		}
+	},
+	"elf_announcer": {
+		"voice": {"sex": "woman", "age": "ageless", "pitch": "middle", "pace": "serene", "mood": "voice of the forest"},
+		"lines": {
+			"under_attack": ["Our kin are under attack."],
+			"base_attack": ["They burn our home!"],
+			"low_minerals": ["We need more minerals."],
+			"limit_reached": ["The grove is full."],
+			"idle_worker": ["A gardener is resting."],
+			"built": ["It has taken root."],
+			"trained": ["A new life joins us."],
+			"researched": ["The wisdom has ripened."],
+			"ui_spot_bad": ["Nothing will grow there."],
+			"side_out": ["Another crown withers."],
+			"victory": ["The forest is victorious."],
+			"defeat": ["The last leaf falls."]
+		}
+	},
+	"dwarf_announcer": {
+		"voice": {"sex": "man", "age": "60s", "pitch": "low", "pace": "gruff", "mood": "hall-master with a warm growl"},
+		"lines": {
+			"under_attack": ["Our folk are under attack!"],
+			"base_attack": ["The hall is under attack!"],
+			"low_minerals": ["We're short on minerals."],
+			"limit_reached": ["The hall is full."],
+			"idle_worker": ["Idle hands in the hall!"],
+			"built": ["Built, and built well."],
+			"trained": ["Fresh from the forge."],
+			"researched": ["The runes are learned."],
+			"ui_spot_bad": ["That ground won't hold."],
+			"side_out": ["Another hall goes dark."],
+			"victory": ["Victory! Fill the mugs!"],
+			"defeat": ["The forge has gone cold."]
+		}
+	},
+	"orc_announcer": {
+		"voice": {"sex": "man", "age": "50s", "pitch": "low", "pace": "shouting", "mood": "warboss who is never pleased"},
+		"lines": {
+			"under_attack": ["Boys is gettin' hit!"],
+			"base_attack": ["They're smashin' our camp!"],
+			"low_minerals": ["Need more minerals!"],
+			"limit_reached": ["Too many boys already!"],
+			"idle_worker": ["Somebody's bein' lazy!"],
+			"built": ["It landed! Mostly!"],
+			"trained": ["Fresh one for ya!"],
+			"researched": ["We got smarter!"],
+			"ui_spot_bad": ["Can't drop it there!"],
+			"side_out": ["One boss is dead!"],
+			"victory": ["We won! Course we did!"],
+			"defeat": ["We lost. Yer fault."]
+		}
+	}
+}

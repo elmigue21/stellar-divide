@@ -51,6 +51,9 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 | `sh tests/matches.sh` | Computers play every pairing of races until one wins |
 | `python tools/ui_art.py` | Repaints the interface art and ground textures (needs numpy and Pillow) |
 | `python tools/console_art.py [race]` | Repaints the console at the bottom of the HUD (needs numpy, scipy and Pillow) |
+| `python tools/sounds/make.py [name ...]` | Makes the sounds again, all of them or those whose names begin so (needs numpy, scipy and ffmpeg) |
+| `python tools/sounds/check.py` | Measures the sounds: loudness, clipping, clicks, joins, and versions that are too alike |
+| `python tools/sounds/preview.py` | Puts every sound on one page to listen to and judge, `tools/out/sounds.html` |
 | `"$GODOT" --headless --path . -s tests/bench.gd` | Speed with 480 units |
 
 ## Layout
@@ -60,4 +63,7 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 - `src/net/`: connection, and what each player is told
 - `src/ui/`: everything on screen
 - `data/weapons.json`: how each unit attacks, drawn by `src/ui/shots.gd`
+- `data/sounds.json`: every sound, how loud and important it is, and what the units and buildings are made of
+- `data/voices.json`: what every unit and announcer says, and how each voice sounds; recordings are still to come
+- `src/ui/sound.gd`: plays every sound; `src/ui/match_sound.gd` decides what is heard in a match
 - `docs/animation-standard.md`: the rules every animation follows

@@ -43,8 +43,21 @@ func _ready() -> void:
 	_status.text = notice
 	notice = ""
 	box.add_child(_status)
+	_add_volumes()
 	Session.failed.connect(_on_failed)
 	Session.lobby_changed.connect(_on_lobby)
+
+
+func _add_volumes() -> void:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 340
+	panel.set_anchors_preset(PRESET_BOTTOM_RIGHT)
+	panel.grow_horizontal = GROW_DIRECTION_BEGIN
+	panel.grow_vertical = GROW_DIRECTION_BEGIN
+	panel.offset_right = -16.0
+	panel.offset_bottom = -16.0
+	panel.add_child(VolumeSliders.new())
+	add_child(panel)
 
 
 func _on_host() -> void:

@@ -6,6 +6,8 @@ extends CanvasLayer
 signal wants_spot(mode: StringName, def_id: StringName)
 signal order(order: Dictionary)
 signal leave
+## The page of buildings opened or closed.
+signal page_turned(open: bool)
 
 const MESSAGE_SECONDS := 4.0
 const COLUMNS := 5
@@ -591,6 +593,7 @@ func _make_menu(screen: Control) -> void:
 		box.add_child(help)
 	_state.own_changed.connect(_show_helps)
 	_show_helps()
+	box.add_child(VolumeSliders.new())
 	var give_up := Button.new()
 	give_up.text = "Surrender"
 	give_up.pressed.connect(func() -> void:
@@ -604,6 +607,7 @@ func open_build() -> void:
 	if _what_to_offer().has([&"open_build"]):
 		_building = true
 		_refresh()
+		page_turned.emit(true)
 
 
 ## Returns false if it wasn't open.
@@ -611,6 +615,8 @@ func close_build() -> bool:
 	var was := _building
 	_building = false
 	_refresh()
+	if was:
+		page_turned.emit(false)
 	return was
 
 
