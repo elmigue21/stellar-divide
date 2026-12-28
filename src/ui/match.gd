@@ -132,8 +132,8 @@ func _on_key(event: InputEventKey) -> void:
 		KEY_ESCAPE:
 			if _mode != &"":
 				_end_mode()
-			else:
-				hud.close_build()
+			elif hud.menu_open() or not hud.close_build():
+				hud.toggle_menu()
 		KEY_F1:
 			hud.next_idle()
 		KEY_B:

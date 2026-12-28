@@ -538,7 +538,7 @@ func _make_tip(screen: Control) -> void:
 func _make_top(screen: Control) -> void:
 	var open := Button.new()
 	open.focus_mode = Control.FOCUS_NONE
-	open.text = "Menu (F10)"
+	open.text = "Menu (Esc)"
 	open.add_theme_font_size_override("font_size", 14)
 	open.pressed.connect(toggle_menu)
 	open.position = Vector2(4, 3)

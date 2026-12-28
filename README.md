@@ -33,9 +33,8 @@ After getting new models, open it in the editor once (or run `godot --headless -
 | Ctrl + number, number | Save a group, bring it back |
 | Arrow keys, screen edge, minimap | Move the camera |
 | Click a unit icon in the group | Pick just that one (Ctrl: all of its kind, Shift: drop it) |
-| F10 | Menu, with surrender |
 | Mouse wheel | Zoom |
-| Esc | Cancel placing, or leave the page of buildings |
+| Esc | Cancel placing or leave the page of buildings; otherwise open or close the menu, with surrender (F10 always does) |
 
 ## Tests
 
