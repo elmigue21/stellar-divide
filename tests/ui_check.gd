@@ -13,9 +13,9 @@ const HEARD := {
 			&"human_trained", &"rally_flag", &"ui_rally", &"ui_menu_open", &"ui_menu_close", &"ui_page_open", &"ui_page_back",
 			&"hit_bullet_metal", &"human_light_death", &"victory"],
 	&"elf": [&"elf_build", &"elf_built", &"elf_trained", &"lifebloom", &"ui_spot_good"],
-	&"dwarf": [&"dwarf_build", &"dwarf_built", &"dwarf_trained", &"detach", &"anchor", &"dwarf_mech_step"],
+	&"dwarf": [&"dwarf_build", &"dwarf_built", &"dwarf_trained", &"detach", &"anchor", &"dwarf_tower_step", &"dwarf_tower_engine", &"dwarf_steam"],
 	&"orc": [&"orc_build", &"orc_building_land", &"orc_built", &"orc_trained", &"orc_pod_fall", &"orc_pod_land", &"paratroop"],
-	&"dummy": [&"human_marksman", &"human_incinerator", &"human_atlas", &"elf_vineweaver", &"dwarf_longshot", &"burst_beam", &"burst_plasma", &"hit_dummy"],
+	&"dummy": [&"human_marksman", &"human_incinerator", &"human_atlas", &"elf_vineweaver", &"dwarf_longshot", &"burst_beam", &"burst_plasma", &"hit_dummy", &"human_atlas_engine", &"human_paladin_engine"],
 	&"menus": [&"ui_join", &"dig", &"deliver"],
 }
 

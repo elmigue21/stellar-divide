@@ -138,6 +138,19 @@ func step(def_id: StringName) -> StringName:
 	return own if sounds.has(own) else StringName("%s_%s_step" % [def.race, def["class"]])
 
 
+## What runs inside a mech while it walks.
+func engine(def_id: StringName) -> StringName:
+	var def := _defs.unit(def_id)
+	if def.get("class", "") != "mech":
+		return &""
+	return &"dwarf_tower_engine" if def.has("tower") else StringName("%s_engine" % def_id)
+
+
+## What an engine lets out with every step, if anything.
+func puff(def_id: StringName) -> StringName:
+	return StringName(sounds.get(engine(def_id), {}).get("puff", ""))
+
+
 ## Heavy things can be heard drawing back for a blow.
 func windup(def_id: StringName) -> StringName:
 	var def := _defs.unit(def_id)
