@@ -12,7 +12,7 @@ const FOG_STEPS := 8
 
 var sim: Sim
 var _behind := 0.0
-## For each side: what it can see now, and where the buildings it remembers stand.
+## For each side: what it can see now and which `arrivals` it was told of, and where the buildings it remembers stand.
 var _seen: Array[Dictionary] = []
 var _remembered: Array[Dictionary] = []
 var _told_defeated: Dictionary[int, bool] = {}
@@ -73,11 +73,12 @@ func _send_positions() -> void:
 		for e: Entity in sim.entities.values():
 			if not sim.can_see(side.id, e):
 				continue
-			now[e.id] = e.kind == Entity.Kind.BUILDING
-			if not _seen[side.id].has(e.id):
+			now[e.id] = e.arrivals
+			if _seen[side.id].get(e.id, -1) != e.arrivals:
 				_remembered[side.id].erase(e.id)
 				outgoing.emit(side.id, &"event", {type = &"show", id = e.id, def = e.def_id, side = e.side,
-						pos = e.pos, finished = e.finished})
+						pos = e.pos, finished = e.finished, airborne = e.airborne,
+						fresh = e.arrivals > 0 or sim.tick - e.born <= POSITION_STEPS * 2})
 			if e.kind == Entity.Kind.DEPOSIT:
 				continue
 			if not packed.has(e.id):
@@ -100,7 +101,7 @@ func _report_lost(side_id: int, now: Dictionary) -> void:
 		var type := &"hide"
 		if not sim.entities.has(id):
 			type = &"died"
-		elif _seen[side_id][id]:
+		elif sim.entities[id].kind == Entity.Kind.BUILDING:
 			type = &"remember"
 			_remembered[side_id][id] = sim.entities[id].pos
 		outgoing.emit(side_id, &"event", {type = type, id = id})
@@ -121,6 +122,7 @@ func _own(side: Side) -> Dictionary:
 		workers = side.count_units(sim, true),
 		upgrades = side.upgrades.keys(),
 		buildings = buildings,
+		drop_wait = side.drop_wait,
 		no_hall = not sim.has_town_hall(side.id),
 	}
 

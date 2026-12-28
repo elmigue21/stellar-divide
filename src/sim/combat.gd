@@ -43,6 +43,8 @@ static func _fight(sim: Sim, e: Entity) -> void:
 	if type == &"move" or type == &"build" or (not on_command and e.def.get("class") == "worker"):
 		return
 	var target: Entity = sim.entities.get(e.target_id)
+	if target != null and not can_hit(e, target):
+		target = null  # It has landed, taken off or changed shape.
 	var reach: float = e.def.range
 	var notice := reach if e.is_structure() or e.anchored else maxf(reach + 3.0, 8.0)
 	var scanning := (sim.tick + e.id) % SCAN_STEPS == 0
@@ -117,7 +119,7 @@ static func _closest(sim: Sim, e: Entity, distance: float, limit: float) -> Enti
 
 
 static func can_hit(e: Entity, other: Entity) -> bool:
-	if other.side < 0 or other.team == e.team:
+	if other.side < 0 or other.team == e.team or other.kind == Entity.Kind.DROP:
 		return false
 	return e.def.targets == "both" or (e.def.targets == "air") == other.airborne
 
@@ -173,11 +175,12 @@ static func pause_between_attacks(e: Entity) -> float:
 
 
 ## Takes health away. `by_side` gets any reward for a kill.
-static func hurt(sim: Sim, victim: Entity, amount: float, _by_side := -1) -> void:
+static func hurt(sim: Sim, victim: Entity, amount: float, by_side := -1) -> void:
 	victim.since_hit = 0.0
 	var absorbed := minf(victim.shield, amount)
 	victim.shield -= absorbed
 	victim.hp -= amount - absorbed
 	if victim.hp <= 0.0:
 		Network.absorb(sim, victim)
+		Drops.pillage(sim, victim, by_side)
 		sim.remove(victim.id)

@@ -41,6 +41,8 @@ func _init(defs_: Defs, map_: MapData, sides_: Array[Side]) -> void:
 		spawn_deposit(pos)
 	for i in sides.size():
 		spawn(defs.building_for(sides[i].race, "town_hall"), i, map.starts[i])
+		if defs.unit(StringName("%s_worker" % sides[i].race)).is_empty():
+			continue
 		for w in 4:
 			var spot := map.starts[i] + Vector2(-1.5 + w, 3.5)
 			spawn(StringName("%s_worker" % sides[i].race), i, nav.nearest_free(spot))
@@ -55,6 +57,7 @@ func step() -> void:
 	for e in units:
 		if (tick + e.id) % 5 == 0:
 			e.flagged = flag_bonus(e)
+	Drops.step(self)
 	Fortress.step(self)
 	Combat.step(self)
 	Movement.step(self)
@@ -85,6 +88,7 @@ func spawn(def_id: StringName, side_id: int, pos: Vector2, finished := true) -> 
 func transform(e: Entity, def_id: StringName, pos: Vector2) -> void:
 	_take_off_map(e)
 	e.pos = pos
+	e.arrivals += 1
 	e.queue.clear()
 	e.rally = Vector2.INF
 	e.go_idle()
@@ -99,6 +103,7 @@ func _new_entity(side_id: int, pos: Vector2) -> Entity:
 	e.side = side_id
 	e.team = sides[side_id].team if side_id >= 0 else -1
 	e.pos = pos
+	e.born = tick
 	return e
 
 
@@ -131,6 +136,22 @@ func spawn_deposit(pos: Vector2) -> Entity:
 	e.kind = Entity.Kind.DEPOSIT
 	e.radius = 1.5
 	e.stock = 3000.0
+	_add(e)
+	return e
+
+
+## An orc building on its way down. It becomes a building when it lands.
+func spawn_drop(def_id: StringName, side_id: int, pos: Vector2) -> Entity:
+	var e := _new_entity(side_id, pos)
+	e.def_id = def_id
+	e.def = defs.building(def_id)
+	e.kind = Entity.Kind.DROP
+	e.radius = e.def.size / 2.0
+	e.sight = 0.0
+	e.max_hp = e.def.hp
+	e.hp = 0.0
+	e.finished = false
+	e.progress = 0.0
 	_add(e)
 	return e
 

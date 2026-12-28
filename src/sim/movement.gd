@@ -124,7 +124,7 @@ static func _separate(sim: Sim, e: Entity) -> void:
 		return
 	var push := Vector2.ZERO
 	for other in sim.units_near(e.pos, e.radius):
-		if other == e:
+		if other == e or other.airborne:
 			continue
 		var away := e.pos - other.pos
 		var overlap := e.radius + other.radius - away.length()

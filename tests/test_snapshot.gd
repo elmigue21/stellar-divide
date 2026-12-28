@@ -188,3 +188,32 @@ func test_stall_does_not_snowball(t: T) -> void:
 	var host := MatchHost.new(sim)
 	host.advance(10.0)
 	t.eq(sim.tick, 5, "at most 5 steps at once")
+
+
+func test_new_shape_is_shown_again(t: T) -> void:
+	var wire := Wire.new(World.make(2, [], [&"dwarf", &"orc"]))
+	var tower := wire.sim.spawn(&"dwarf_stonebreaker_cannon", 0, Vector2(24, 24))
+	var raider := wire.sim.spawn(&"orc_gretchin_raider", 1, wire.sim.map.starts[1] + Vector2(5, 5))
+	wire.run(0.5)
+	wire.host.submit(0, {type = &"detach", units = [tower.id]})
+	wire.run(3.3)
+	t.eq(wire.clients[0].entities[tower.id].def_id, &"dwarf_stonebreaker_cannon_mobile", "the client sees a walker")
+	wire.host.submit(1, {type = &"paratroop", units = [raider.id], pos = wire.sim.map.starts[1] + Vector2(-8, 5)})
+	wire.run(0.2)
+	var seen := wire.clients[1].entities[raider.id]
+	t.ok(seen.airborne, "falling is shown")
+	t.ok(wire.clients[1].position_at(raider.id, wire.clients[1].now).distance_to(raider.pos) < 0.1,
+			"no slide across the map")
+
+
+func test_each_race_reports_its_state(t: T) -> void:
+	var wire := Wire.new(World.make(2, [], [&"dwarf", &"orc"]))
+	var golem := wire.sim.spawn(&"dwarf_iron_golem", 0, Vector2(24, 24))
+	wire.host.submit(0, {type = &"anchor", units = [golem.id]})
+	wire.run(0.5)
+	t.ok(wire.clients[0].entities[golem.id].changing, "digging in")
+	wire.run(3.0)
+	t.ok(wire.clients[0].entities[golem.id].anchored, "dug in")
+	wire.sim.sides[1].drop_wait = 30.0
+	wire.run(0.5)
+	t.near(wire.clients[1].own.drop_wait, 29.5, 0.3, "wait for the next drop")

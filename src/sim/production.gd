@@ -37,6 +37,8 @@ static func _deliver(sim: Sim, building: Entity, def_id: StringName) -> bool:
 	if best == Vector2.INF:
 		return false
 	var unit := sim.spawn(def_id, building.side, best)
+	if unit.def.race == "orc":
+		Drops.launch(unit)
 	if building.rally != Vector2.INF:
 		unit.order = {type = &"move", pos = building.rally}
 		Movement.send(unit, building.rally)

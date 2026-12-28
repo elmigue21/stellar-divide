@@ -27,6 +27,12 @@ class Seen:
 	var facing := 0.0
 	var finished := true
 	var remembered := false
+	## Just made or just arrived, rather than coming into view.
+	var fresh := false
+	var connected := true
+	var anchored := false
+	var airborne := false
+	var changing := false
 	var tick := -1
 	## Recent [time, position] pairs, oldest first.
 	var samples: Array[Array] = []
@@ -78,6 +84,10 @@ func _apply_positions(bytes: PackedByteArray) -> void:
 		e.shield = entry.shield
 		e.facing = entry.facing
 		e.finished = entry.finished
+		e.connected = entry.connected
+		e.anchored = entry.anchored
+		e.airborne = entry.airborne
+		e.changing = entry.changing
 		e.samples.append([now, entry.pos])
 		if e.samples.size() > MOST_SAMPLES:
 			e.samples.pop_front()
@@ -94,6 +104,8 @@ func _apply_event(event: Dictionary) -> void:
 			e.side = event.side
 			e.pos = event.pos
 			e.finished = event.finished
+			e.fresh = event.get("fresh", false)
+			e.airborne = event.get("airborne", false)
 			e.samples = [[now, event.pos]]
 			entities[e.id] = e
 			shown.emit(e.id)

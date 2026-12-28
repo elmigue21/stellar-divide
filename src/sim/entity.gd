@@ -2,7 +2,7 @@ class_name Entity
 extends RefCounted
 ## Anything that stands on the map.
 
-enum Kind { UNIT, BUILDING, SPECIAL, DEPOSIT }
+enum Kind { UNIT, BUILDING, SPECIAL, DEPOSIT, DROP }
 
 const RADIUS := { "worker": 0.4, "light": 0.4, "heavy": 0.6, "mech": 1.0 }
 
@@ -36,6 +36,10 @@ var deposit_id := -1
 var queue: Array[Dictionary] = []
 var rally := Vector2.INF
 var airborne := false
+var landing_left := 0.0
+## When it was made, and how often it has jumped somewhere or changed shape.
+var born := 0
+var arrivals := 0
 var poison_left := 0.0
 var poison_side := -1
 var root_left := 0.0
@@ -69,7 +73,7 @@ var check_pos := Vector2.ZERO
 
 ## Whether it can move and fight at the moment.
 func can_act() -> bool:
-	return change_left <= 0.0
+	return change_left <= 0.0 and not airborne
 
 
 func move_speed() -> float:

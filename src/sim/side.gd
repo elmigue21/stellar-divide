@@ -9,6 +9,8 @@ var name := ""
 var minerals := 300.0
 var upgrades: Dictionary[StringName, bool] = {}
 var alive := true
+## Seconds until the next Death from Above.
+var drop_wait := 0.0
 ## Seconds since it last had a finished town hall, and whether that has exposed it.
 var without_hall := 0.0
 var revealed := false

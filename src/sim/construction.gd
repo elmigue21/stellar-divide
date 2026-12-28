@@ -108,6 +108,12 @@ static func can_place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) 
 			return "That deposit is taken."
 	elif deposit != null or not sim.nav.is_free(corner, footprint):
 		return "Something is in the way."
+	if side.race == &"orc":
+		if Drops.aimed_at(sim, side_id, Rect2(corner, Vector2i.ONE * footprint)):
+			return "Something is already falling there."
+		var emergency: bool = def.role == "town_hall" and not sim.has_town_hall(side_id)
+		if not emergency and not Drops.in_reach(sim, side_id, spot):
+			return "That is too far from your orcs."
 	return ""
 
 
@@ -131,6 +137,8 @@ static func deposit_at(sim: Sim, pos: Vector2, footprint: int) -> Entity:
 static func place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) -> Entity:
 	var def := sim.defs.building(def_id)
 	sim.sides[side_id].minerals -= def.cost
+	if def.race == "orc":
+		return sim.spawn_drop(def_id, side_id, snap(sim, def, pos))
 	var site := sim.spawn(def_id, side_id, snap(sim, def, pos), false)
 	site.hp = site.max_hp * START_HEALTH
 	clear_ground(sim)

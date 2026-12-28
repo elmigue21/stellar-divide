@@ -37,6 +37,10 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 			return _plant(sim, side_id, order, &"elf_lifebloom")
 		&"detach":
 			return Fortress.detach(sim, side_id, _owned(sim, side_id, order))
+		&"paratroop":
+			if not _has_pos(sim, order):
+				return "That is not on the map."
+			return Drops.paratroop(sim, side_id, _units(sim, side_id, order), order.pos)
 		&"anchor":
 			return Fortress.anchor(sim, _owned(sim, side_id, order))
 	return "Unknown order."
@@ -88,7 +92,7 @@ static func _build(sim: Sim, side_id: int, order: Dictionary) -> String:
 		return "That is not on the map."
 	var crew := _workers(sim, side_id, order)
 	var emergency: bool = sim.defs.building(def_id).get("role") == "town_hall" and not sim.has_town_hall(side_id)
-	if crew.is_empty() and not emergency:
+	if crew.is_empty() and not emergency and sim.sides[side_id].race != &"orc":
 		return "A worker has to build that."
 	var refused := Construction.can_place(sim, side_id, def_id, order.pos)
 	if refused != "":
@@ -123,6 +127,8 @@ static func _cancel(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var target := _target(sim, order)
 	if target == null or target.side != side_id or not target.is_structure():
 		return "There is nothing to cancel."
+	if target.kind == Entity.Kind.DROP:
+		return "It is already on its way down."
 	if target.kind == Entity.Kind.SPECIAL:
 		sim.remove(target.id)
 		return ""
