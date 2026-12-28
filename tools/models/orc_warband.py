@@ -7,7 +7,7 @@ import torch
 
 from .orc_gorefang import HIDE, TEAM
 from .orc_units import EMBER, IRON, at, hot
-from .sculpt import (Placed, T, along, block, bone, bump, cloth, cylinder, drape, ellipsoid, hair, hexa, leather, length, metal, mix, noise, over, sculpture, shine, skin, smax,
+from .sculpt import (Placed, T, along, block, bone, bump, cloth, cylinder, drape, ellipsoid, eye, hair, hexa, leather, length, metal, mix, noise, over, sculpture, shine, skin, smax,
                      smin, spline, step, tubes, turned, weathered)
 
 HIDEGREEN, WARRED, WOODEN = hexa("64801f"), hexa("9c2118"), hexa("7a5030")
@@ -309,7 +309,7 @@ class Brawler(Raider):
     def iron(self, c, colour, rim, amount=1.4):
         """Painted scrap: chips down to brown iron, soot in the hollows and bright bare metal along the rim."""
         weathered(c, colour, amount, "3a2c26")
-        chips = step(0.60, 0.65, noise(c.p, 15, 4))
+        chips = step(0.65, 0.70, noise(c.p, 15, 4))
         over(c, chips, weathered, RUSTY, 1.2)
         c.albedo = c.albedo * (0.62 + 0.55 * noise(c.p, 9, 3))[:, None]
         over(c, rim, weathered, BARE, 1.0, "5a4638")
@@ -383,7 +383,7 @@ class Brawler(Raider):
         brow = tubes([[(0.020, 0.062, 0.098, 0.022), (0.082, 0.056, 0.066, 0.027), (0.114, 0.030, 0.016, 0.026), (0.114, 0.030, -0.016, 0.026), (0.082, 0.056, -0.066, 0.027), (0.020, 0.062, -0.098, 0.022)]], 0.008)
         nose = tubes([[(0.112, 0.012, 0, 0.015), (0.126, -0.018, 0, 0.018)], [(0.120, -0.022, 0.024, 0.014), (0.120, -0.022, -0.024, 0.014)]], 0.008)
         mouth = lambda q: smax(torch.maximum((q[:, 1] + 0.056 + 3.2 * q[:, 2] ** 2).abs() - 0.0085, q[:, 2].abs() - 0.074), 0.060 - q[:, 0], 0.003)
-        sockets = lambda q: torch.minimum(ellipsoid(q, (0.112, 0.010, 0.046), (0.030, 0.013, 0.024)), ellipsoid(q, (0.112, 0.010, -0.046), (0.030, 0.013, 0.024)))
+        sockets = lambda q: torch.minimum(ellipsoid(q, (0.114, 0.008, 0.045), (0.036, 0.022, 0.029)), ellipsoid(q, (0.114, 0.008, -0.045), (0.036, 0.022, 0.029)))
 
         def whole(q):
             d = smin(smin(smin(smin(skull(q), jaw(q), 0.018), cheeks(q), 0.010), brow(q), 0.007), nose(q), 0.006)
@@ -397,9 +397,10 @@ class Brawler(Raider):
             dark = torch.maximum(torch.maximum(step(0.008, 0.0, mouth(q)), step(0.010, 0.0, sockets(q))), 0.7 * lines(q))
             c.albedo = mix(c.albedo, hexa("120f07").expand(len(c.p), 3), dark * 0.92)
         self.m.part("Body", "Main", lambda p: whole(up(p)) * size, paint, 520, lambda p: 0.003 * noise(p, 26, 2) - 0.005 * lines(up(p)), 150, 1.8)
-        eye = tubes([[(0.100, 0.007, s * 0.040, 0.0095), (0.095, 0.011, s * 0.054, 0.0080)] for s in (1, -1)])
-        self.m.part("Body", "Main", lambda p: eye(up(p)) * size, lambda c: (shine(c, hexa("ffa42a")), setattr(c, "glow", c.glow * 0.6)), 50, density=1.6)
-        teeth = [spline([(0.108, -0.086, s * 0.052, 0.0190), (0.128, -0.050, s * 0.058, 0.0160), (0.132, 0.002, s * 0.060, 0.002)]) for s in (1, -1)] + [
+        shaded = lambda c: (olive(c), setattr(c, "albedo", c.albedo * 0.62))
+        for s in (1, -1):
+            eye(self.m, (T(*centre) + T(0.088, 0.008, s * 0.045) * size).tolist(), 0.0225 * size, (1, -0.10, s * 0.12), hexa("ffae24"), shaded, s, above=0.30, below=0.46, white="a98d4e")
+        teeth = [spline([(0.108, -0.086, s * 0.052, 0.0190), (0.127, -0.060, s * 0.057, 0.0165), (0.131, -0.024, s * 0.059, 0.002)]) for s in (1, -1)] + [
             [(0.118 - 6 * z * z, -0.072, z, 0.0085), (0.122 - 6 * z * z, -0.046, z, 0.003)] for z in (-0.030, -0.011, 0.011, 0.030)]
         self.m.part("Body", "Main", lambda p, f=tubes(teeth, 0.002): f(up(p)) * size, painted_bone, 170, density=1.4)
         for s in (1, -1):
@@ -688,7 +689,7 @@ def orc_crusher(m):
 @sculpture
 def orc_bombardier(m):
     """The Warboar: a small orc with a rocket tube riding a huge armoured boar, its mouth wide open."""
-    m.thrift = 0.80
+    m.thrift = 0.98
     m.scale = 1.55, 1.55, 1.50
     m.reach = 1.35
     k = Brawler(m)
@@ -708,10 +709,12 @@ def orc_bombardier(m):
         k.horn("Body", (x, y, z), (tx, ty, tz), r, 34)
 
     # The head: a snout and a jaw flung apart, red inside
+    # Made long and level, then set short, broad and low
+    skull = Placed(m, lambda p: (p - T(0.300, -0.070, 0)) / T(0.80, 1.0, 1.22) + T(0.300, 0, 0), 0.86)
     top = tubes([spline([(0.340, 0.715, 0, 0.195), (0.520, 0.750, 0, 0.170), (0.700, 0.725, 0, 0.118), (0.830, 0.700, 0, 0.088)]), [(0.470, 0.640, 0.095, 0.095), (0.760, 0.655, 0.055, 0.060)], [(0.470, 0.640, -0.095, 0.095), (0.760, 0.655, -0.055, 0.060)]], 0.02)
     low = tubes([[(0.340, 0.430, 0, 0.165), (0.560, 0.285, 0, 0.120)], [(0.520, 0.285, 0.070, 0.080), (0.760, 0.250, 0.040, 0.065)], [(0.520, 0.285, -0.070, 0.080), (0.760, 0.250, -0.040, 0.065)]], 0.02)
     throat = tubes([[(0.420, 0.500, 0, 0.070), (0.620, 0.480, 0, 0.125), (0.980, 0.465, 0, 0.190)]])
-    socket = lambda p: torch.minimum(ellipsoid(p, (0.610, 0.800, 0.132), (0.050, 0.036, 0.040)), ellipsoid(p, (0.610, 0.800, -0.132), (0.050, 0.036, 0.040)))
+    socket = lambda p: torch.minimum(ellipsoid(p, (0.625, 0.795, 0.138), (0.058, 0.046, 0.050)), ellipsoid(p, (0.625, 0.795, -0.138), (0.058, 0.046, 0.050)))
     nostril = lambda p: torch.minimum(ellipsoid(p, (0.912, 0.712, 0.032), (0.024, 0.024, 0.017)), ellipsoid(p, (0.912, 0.712, -0.032), (0.024, 0.024, 0.017)))
 
     def face(c):
@@ -719,19 +722,21 @@ def orc_bombardier(m):
         over(c, step(0.80, 0.84, c.p[:, 0]) * (c.p[:, 1] > 0.55), leather, hexa("6a4038"))
         c.albedo = mix(c.albedo, hexa("140a06").expand(len(c.p), 3), torch.maximum(step(0.012, 0.0, socket(c.p)), step(0.006, 0.0, nostril(c.p))))
         over(c, step(0.016, 0.004, throat(c.p)), leather, hexa("7a1a14"))
-    m.part("Body", "Main", lambda p: smax(smax(smax(smin(top(p), low(p), 0.05), -throat(p), 0.008), -socket(p), 0.006), -nostril(p), 0.003), face, 640, lambda p: tufts(p) * 0.5 * step(0.60, 0.45, p[:, 0]) + 0.004 * noise(p, 40, 2), 150, 1.3)
+    skull.part("Body", "Main", lambda p: smax(smax(smax(smin(top(p), low(p), 0.05), -throat(p), 0.008), -socket(p), 0.006), -nostril(p), 0.003), face, 640, lambda p: tufts(p) * 0.5 * step(0.60, 0.45, p[:, 0]) + 0.004 * noise(p, 40, 2), 150, 1.3)
     # A plate of bone and iron over brow and snout, stained red
     scowl = tubes([[(0.520, 0.862, s * 0.140, 0.026), (0.610, 0.835, s * 0.138, 0.030), (0.705, 0.785, s * 0.092, 0.024)] for s in (1, -1)], 0.004)
     mask_edge = lambda p: torch.maximum(0.745 - p[:, 1] - 0.10 * (p[:, 0] - 0.45) + 0.012 * torch.sin(p[:, 0] * 45), torch.maximum(0.330 - p[:, 0], p[:, 0] - 0.860))
-    m.part("Body", "Main", lambda p: smin(smax(smax(top(p) - 0.017, mask_edge(p), 0.004), 0.016 - socket(p), 0.005), scowl(p), 0.012),
-           lambda c: (k.iron(c, hexa("5e4a3e"), torch.maximum(step(-0.020, -0.014, mask_edge(c.p)), step(0.034, 0.028, socket(c.p)))), over(c, step(0.62, 0.70, noise(c.p, 11, 3)) * step(0.05, 0.02, c.p[:, 2].abs() - 0.05), weathered, WARRED, 1.2)),
+    skull.part("Body", "Main", lambda p: smin(smax(smax(top(p) - 0.017, mask_edge(p), 0.004), 0.016 - socket(p), 0.005), scowl(p), 0.012),
+           lambda c: (k.iron(c, hexa("5e4a3e"), step(-0.020, -0.014, mask_edge(c.p))), over(c, step(0.52, 0.60, noise(c.p, 11, 3)) * step(0.08, 0.05, c.p[:, 2].abs()), weathered, WARRED, 1.2), over(c, step(0.046, 0.030, socket(c.p)), leather, hexa("1a100b"))),
            330, lambda p: 0.006 * noise(p, 18, 3) - 0.006 * bump(p[:, 2] + 0.01 * torch.sin(p[:, 0] * 30), 0.005), 140, 1.2)
-    m.part("Body", "Main", tubes([[(0.598, 0.788, s * 0.128, 0.015), (0.628, 0.780, s * 0.122, 0.014)] for s in (1, -1)]), lambda c: (shine(c, hexa("ffc01e")), over(c, step(0.008, 0.006, length(torch.stack([c.p[:, 0] - 0.622, c.p[:, 1] - 0.784], 1))), shine, hexa("2a0c00"))), 50, density=1.4)
-    m.part("Body", "Main", tubes([spline([(0.480, 0.390, 0, 0.055), (0.640, 0.372, 0, 0.050), (0.800, 0.395, 0, 0.034)])]), lambda c: leather(c, hexa("b8484a")), 70, lambda p: -0.008 * bump(p[:, 2], 0.008))
+    dark = lambda c: leather(c, hexa("2c1d14"))
+    for s in (1, -1):
+        eye(skull, (0.597, 0.786, s * 0.108), 0.043, (0.76, -0.06, s * 0.65), hexa("ffc814"), dark, s, True, 0.55, 0.26, 0.42)
+    skull.part("Body", "Main", tubes([spline([(0.480, 0.390, 0, 0.055), (0.640, 0.372, 0, 0.050), (0.800, 0.395, 0, 0.034)])]), lambda c: leather(c, hexa("b8484a")), 70, lambda p: -0.008 * bump(p[:, 2], 0.008))
     for s in (1, -1):
         out = tubes([spline([(0.380, 0.830, s * 0.140, 0.060), (0.330, 0.930, s * 0.220, 0.058), (0.270, 1.060, s * 0.290, 0.003)])])
         dip = tubes([spline([(0.425, 0.850, s * 0.165, 0.038), (0.375, 0.940, s * 0.238, 0.040), (0.310, 1.030, s * 0.290, 0.003)])])
-        m.part("Body", "Main", lambda p, f=out, g=dip: smax(f(p), -g(p), 0.005), lambda c, g=dip: (leather(c, hexa("5a4234")), over(c, step(0.012, 0.002, g(c.p)), leather, hexa("b07a5c"))), 70)
+        skull.part("Body", "Main", lambda p, f=out, g=dip: smax(f(p), -g(p), 0.005), lambda c, g=dip: (leather(c, hexa("5a4234")), over(c, step(0.012, 0.002, g(c.p)), leather, hexa("b07a5c"))), 70)
     fangs = []
     for s in (1, -1):
         for x, z, long, r in ((0.600, 0.098, 0.060, 0.017), (0.665, 0.088, 0.105, 0.024), (0.725, 0.076, 0.055, 0.016), (0.780, 0.064, 0.055, 0.016), (0.840, 0.046, 0.090, 0.022)):
@@ -740,16 +745,16 @@ def orc_bombardier(m):
             fangs.append([(x, 0.315, s * z, r), (x + 0.010, 0.350 + long, s * z, 0.002)])
     for z in (-0.022, 0.022):
         fangs += [[(0.880, 0.625, z, 0.014), (0.884, 0.565, z, 0.003)], [(0.815, 0.290, z, 0.014), (0.822, 0.352, z, 0.003)]]
-    m.part("Body", "Main", tubes(fangs, 0.002), painted_bone, 330, density=1.2)
+    skull.part("Body", "Main", tubes(fangs, 0.002), painted_bone, 330, density=1.2)
     tusks = [spline([(0.580, 0.330, s * 0.110, 0.050), (0.640, 0.330, s * 0.225, 0.054), (0.700, 0.470, s * 0.275, 0.042), (0.720, 0.640, s * 0.250, 0.002)]) for s in (1, -1)] + [
         spline([(0.780, 0.270, s * 0.060, 0.032), (0.860, 0.300, s * 0.110, 0.030), (0.910, 0.440, s * 0.120, 0.002)]) for s in (1, -1)]
-    m.part("Body", "Main", tubes(tusks, 0.002), painted_bone, 260, lambda p: 0.003 * noise(p * T(1, 0.4, 1), 60, 2), 140, 1.2)
+    skull.part("Body", "Main", tubes(tusks, 0.002), painted_bone, 260, lambda p: 0.003 * noise(p * T(1, 0.4, 1), 60, 2), 140, 1.2)
 
     # Legs: olive hams, iron cuffs, clawed feet
     for name, s, paths, x in (("ArmL", -1, None, 0.190), ("ArmR", 1, None, 0.190), ("LegL", -1, 1, -0.400), ("LegR", 1, 1, -0.400)):
         z = s * 0.265
-        leg = tubes([[(-0.390, 0.530, s * 0.200, 0.185), (-0.300, 0.300, z, 0.112)], [(-0.300, 0.295, z, 0.100), (-0.440, 0.150, z, 0.070), (-0.410, 0.055, z, 0.072)]] if paths else
-                    [[(0.150, 0.520, s * 0.205, 0.160), (0.120, 0.290, z, 0.104)], [(0.120, 0.285, z, 0.092), (0.195, 0.060, z, 0.076)]], 0.015)
+        leg = tubes([[(-0.390, 0.530, s * 0.200, 0.180), (-0.300, 0.300, z, 0.100)], [(-0.300, 0.500, s * 0.235, 0.130), (-0.255, 0.330, z, 0.085)], [(-0.300, 0.295, z, 0.100), (-0.440, 0.150, z, 0.064), (-0.410, 0.055, z, 0.070)]] if paths else
+                    [[(0.150, 0.530, s * 0.205, 0.150), (0.105, 0.310, z, 0.092)], [(0.085, 0.420, z + s * 0.030, 0.095), (0.080, 0.300, z, 0.070)], [(0.110, 0.290, z, 0.086), (0.195, 0.060, z, 0.070)], [(0.150, 0.230, z, 0.074), (0.190, 0.120, z, 0.060)]], 0.006)
         k.flesh(name, lambda p, f=leg: smax(f(p), -p[:, 1], 0.006), 200)
         m.part(name, "Main", lambda p, f=leg: smax(f(p) - 0.018, (p[:, 1] - 0.120).abs() - 0.034, 0.006), lambda c: k.iron(c, RUSTY * 1.2, step(0.022, 0.026, (c.p[:, 1] - 0.120).abs())), 60)
         for d in (-0.052, 0.0, 0.052):
