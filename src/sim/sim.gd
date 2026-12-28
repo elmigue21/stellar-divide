@@ -49,6 +49,9 @@ func _init(defs_: Defs, map_: MapData, sides_: Array[Side]) -> void:
 			var spot := map.starts[i] + Vector2(-1.5 + w, 3.5)
 			spawn(StringName("%s_worker" % sides[i].race), i, nav.nearest_free(spot))
 	Aliens.populate(self)
+	for e in units:
+		if e.side >= 0:
+			Mining.send(self, e, Mining.nearest_deposit(self, e.side, e.pos))
 	_index_units()
 
 
@@ -58,6 +61,7 @@ func step() -> void:
 	tick += 1
 	_index_units()
 	for e in units:
+		e.working = false
 		if (tick + e.id) % 5 == 0:
 			e.flagged = flag_bonus(e)
 	Drops.step(self)
@@ -65,6 +69,7 @@ func step() -> void:
 	Combat.step(self)
 	Aliens.step(self)
 	Movement.step(self)
+	Mining.step(self)
 	Construction.step(self)
 	Production.step(self)
 	Network.step(self)

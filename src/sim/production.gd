@@ -39,6 +39,12 @@ static func _deliver(sim: Sim, building: Entity, def_id: StringName) -> bool:
 	var unit := sim.spawn(def_id, building.side, best)
 	if unit.def.race == "orc":
 		Drops.launch(unit)
+	if unit.def["class"] == "worker":
+		var from := building.rally if building.rally != Vector2.INF else building.pos
+		var deposit := Mining.nearest_deposit(sim, building.side, from, 2.0 if building.rally != Vector2.INF else Mining.SEARCH)
+		if deposit != null:
+			Mining.send(sim, unit, deposit)
+			return true
 	if building.rally != Vector2.INF:
 		unit.order = {type = &"move", pos = building.rally}
 		Movement.send(unit, building.rally)

@@ -24,7 +24,7 @@ func test_right_click(t: T) -> void:
 			"enemy: attack")
 	t.eq(s.order_for_click(-1, HERE), {type = &"move", units = [1, 2], pos = HERE}, "ground: move")
 	t.eq(s.order_for_click(7, HERE).type, &"move", "ally: move")
-	t.eq(s.order_for_click(8, HERE).type, &"move", "deposit: move")
+	t.eq(s.order_for_click(8, HERE).type, &"gather", "deposit with a worker: mine it")
 	t.eq(s.order_for_click(4, HERE), {type = &"join", units = [1, 2], target = 4}, "own site with a worker: help build")
 	s.pick([1])
 	t.eq(s.order_for_click(4, HERE).type, &"move", "own site without workers: move")

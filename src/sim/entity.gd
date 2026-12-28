@@ -31,6 +31,12 @@ var self_building := false
 ## What a deposit has left, and which deposit a resource building sits on.
 var stock := 0.0
 var deposit_id := -1
+## Minerals a worker has on it, how long until the next load is dug, and the deposit it goes back to.
+var carrying := 0.0
+var dig_left := 0.0
+var mines_id := -1
+## Digging or building this very step.
+var working := false
 
 ## Units and upgrades on order: {def, left, upgrade}.
 var queue: Array[Dictionary] = []

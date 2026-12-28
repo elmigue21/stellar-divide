@@ -3,6 +3,8 @@ extends RefCounted
 ## Income, placing buildings, and raising them.
 
 const BASE_INCOME := 1.0
+## Orcs have no workers to mine, so scrap reaches them by itself.
+const ORC_SALVAGE := 3.0
 const REFINERY_INCOME := 5.0
 const DEVOUR_SPEED := 1.5
 const CONQUER_BONUS := 0.1
@@ -47,20 +49,22 @@ static func _pay_income(sim: Sim) -> void:
 			var bonus := 0.0
 			if side.race == &"human":
 				bonus = clampf(CONQUER_BONUS * (working[side.id] - 1), 0.0, CONQUER_LIMIT)
-			side.minerals += BASE_INCOME * Sim.DT + mined[side.id] * (1.0 + bonus)
+			var base := BASE_INCOME + (ORC_SALVAGE if side.race == &"orc" else 0.0)
+			side.minerals += base * Sim.DT + mined[side.id] * (1.0 + bonus)
 
 
 ## Counts a worker towards its site if it is close enough, else keeps it walking there.
 static func _tend(sim: Sim, worker: Entity, crews: Dictionary[int, int]) -> void:
 	var site: Entity = sim.entities.get(worker.order.target)
 	if site == null or site.finished:
-		worker.go_idle()
+		Mining.resume(sim, worker)
 	elif worker.gap_to(site) <= WORK_REACH and worker.def.race == "elf":
 		# Planted. The vine does the rest.
 		site.self_building = true
-		worker.go_idle()
+		Mining.resume(sim, worker)
 	elif worker.gap_to(site) <= WORK_REACH:
 		worker.halt()
+		worker.working = true
 		worker.facing = (site.pos - worker.pos).angle()
 		crews[site.id] = crews.get(site.id, 0) + 1
 	elif worker.path.is_empty():

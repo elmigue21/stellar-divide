@@ -21,6 +21,8 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 			return _stop(sim, side_id, order)
 		&"build":
 			return _build(sim, side_id, order)
+		&"gather":
+			return _gather(sim, side_id, order)
 		&"join":
 			return _join(sim, side_id, order)
 		&"cancel":
@@ -57,6 +59,7 @@ static func _move(sim: Sim, side_id: int, order: Dictionary) -> String:
 		return "That is not on the map."
 	for e in group:
 		e.go_idle()
+		e.mines_id = -1
 		e.order = {type = StringName(order.type), pos = order.pos}
 	Movement.send_group(sim, group, order.pos)
 	return ""
@@ -86,6 +89,7 @@ static func _stop(sim: Sim, side_id: int, order: Dictionary) -> String:
 		return "Nothing there can do that."
 	for e in group:
 		e.go_idle()
+		e.mines_id = -1
 	return ""
 
 
@@ -103,6 +107,20 @@ static func _build(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var site := Construction.place(sim, side_id, def_id, order.pos)
 	site.self_building = emergency
 	_assign(crew, site)
+	return ""
+
+
+static func _gather(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var deposit := _target(sim, order)
+	if deposit == null or deposit.kind != Entity.Kind.DEPOSIT:
+		return "There is nothing to mine there."
+	var crew := _workers(sim, side_id, order)
+	if crew.is_empty():
+		return "Only workers can mine."
+	if not Mining.can_mine(sim, side_id, deposit):
+		return "That deposit is taken or empty."
+	for e in crew:
+		Mining.send(sim, e, deposit)
 	return ""
 
 

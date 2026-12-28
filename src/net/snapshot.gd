@@ -12,6 +12,8 @@ const CONNECTED := 4
 const ANCHORED := 8
 const AIRBORNE := 16
 const CHANGING := 32
+const CARRYING := 64
+const WORKING := 128
 
 
 static func encode(tick: int, entities: Array[Entity], map_size: int) -> Array[PackedByteArray]:
@@ -32,7 +34,8 @@ static func pack(e: Entity, map_size: int) -> PackedByteArray:
 	bytes[9] = ceili(e.shield / e.max_shield * 255.0) if e.max_shield > 0.0 else 0
 	bytes[10] = roundi(fposmod(e.facing, TAU) / TAU * 255.0)
 	bytes[11] = (FINISHED if e.finished else 0) | (FIRED if e.fired else 0) | (CONNECTED if e.connected else 0) \
-			| (ANCHORED if e.anchored else 0) | (AIRBORNE if e.airborne else 0) | (CHANGING if e.change_left > 0.0 else 0)
+			| (ANCHORED if e.anchored else 0) | (AIRBORNE if e.airborne else 0) | (CHANGING if e.change_left > 0.0 else 0) \
+			| (CARRYING if e.carrying > 0.0 else 0) | (WORKING if e.working else 0)
 	return bytes
 
 
@@ -65,5 +68,7 @@ static func decode(bytes: PackedByteArray, map_size: int) -> Dictionary:
 			anchored = bytes[at + 11] & ANCHORED != 0,
 			airborne = bytes[at + 11] & AIRBORNE != 0,
 			changing = bytes[at + 11] & CHANGING != 0,
+			carrying = bytes[at + 11] & CARRYING != 0,
+			working = bytes[at + 11] & WORKING != 0,
 		})
 	return {tick = bytes.decode_u32(0), entries = entries}

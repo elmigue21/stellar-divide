@@ -7,7 +7,7 @@ const THINK_STEPS := 20
 const BUILD_ORDER := [["resource", 1, 0], ["melee", 1, 0], ["ranged", 1, 2], ["ground_tower", 1, 4],
 		["resource", 2, 8], ["upgrade", 1, 10], ["heavy", 1, 12], ["resource", 3, 16], ["mech", 1, 18],
 		["melee", 2, 20], ["ground_tower", 2, 22], ["ranged", 2, 24], ["resource", 4, 28], ["mech", 2, 32]]
-const WORKERS := {&"human": 6, &"elf": 4, &"dwarf": 4, &"orc": 0}
+const WORKERS := {&"human": 8, &"elf": 7, &"dwarf": 7, &"orc": 0}
 const FIRST_WAVE := 12
 const WAVE_GROWTH := 6
 const LARGEST_WAVE := 50
@@ -183,6 +183,10 @@ func _builders(spot: Vector2) -> Array[int]:
 
 ## Sends someone to sites whose builder has died or been called away.
 func _man_sites() -> void:
+	for e in _workers:
+		var deposit := Mining.nearest_deposit(_sim, _side.id, _home) if e.order.is_empty() else null
+		if deposit != null:
+			_order({type = &"gather", units = [e.id], target = deposit.id})
 	for site in _buildings:
 		if site.finished or site.self_building or site.kind == Entity.Kind.DROP:
 			continue
