@@ -4,7 +4,7 @@ extends GridContainer
 
 const NAMES := {"Master": "Volume", "Effects": "Effects", "Music": "Music", "Voices": "Voices"}
 ## What is heard after moving a slider. Music speaks for itself.
-const SAMPLES := {"Master": &"ui_click", "Effects": &"human_rifleman", "Voices": &"human_light_select"}
+const SAMPLES := {"Master": &"ui_click", "Effects": &"human_rifleman", "Voices": &"alien_select"}
 
 
 var _moved := false

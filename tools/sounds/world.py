@@ -116,8 +116,7 @@ def orc_built(r, take):
 
 @sound
 def human_trained(r, take):
-    said = radio(r, speak(r, [(0.09, 1.0, 1.05, "e", "e", "k"), (0.13, 1.15, 1.0, "a", "er", "")], 125, 1.0))
-    return mix((said, 0.9), (tick(r, 1600, 0.05), 0.4), (moving_noise(r, count(0.3), [(0, 2600), (1, 900)], 0.8) * decay(count(0.3), 0.08, 0.01), 0.3))
+    return mix((servo(r, 0.3, [(0, 180), (0.6, 520), (1, 420)]) * swell(count(0.3), 0.2, 0.4, 0.4), 0.5), (struck(r, 0.35, 330 * vary(r), PLATE, 0.07), 0.6, 0.2), (tick(r, 1600, 0.05), 0.4), (moving_noise(r, count(0.3), [(0, 2600), (1, 900)], 0.8) * decay(count(0.3), 0.08, 0.01), 0.3))
 
 
 @sound

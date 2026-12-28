@@ -46,16 +46,15 @@ func files(id: StringName) -> Array[String]:
 	return list
 
 
-## What a unit says when it is picked (select) or sent (move, attack).
+## What a unit says when it is picked (select) or sent (move, attack). Empty until its recordings are there.
 func answer(def_id: StringName, mood: StringName) -> StringName:
 	var def := _defs.unit(def_id)
 	if def.is_empty():
 		return &""
 	if def.race == "alien":
 		return &"alien_select"
-	if def["class"] == "worker" and mood == &"attack":
-		mood = &"move"
-	return StringName("%s_%s_%s" % [def.race, def["class"], mood])
+	var line := StringName("%s_%s" % [def_id, mood])
+	return line if sounds.has(line) else &""
 
 
 ## What leaves a weapon: its shot, or the wave or quake that a giant's blow sends out. Empty for plain fighters.

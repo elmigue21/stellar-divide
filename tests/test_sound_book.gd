@@ -32,7 +32,8 @@ func test_every_unit_has_its_sounds(t: T) -> void:
 			t.eq(book.step(id), &"", "%s is too light to hear walking" % id)
 		if def.race != "alien":
 			for mood: StringName in [&"select", &"move", &"attack"]:
-				t.ok(book.sounds.has(book.answer(id, mood)), "%s answers %s with %s" % [id, mood, book.answer(id, mood)])
+				var line := book.answer(id, mood)
+				t.ok(line == &"" or book.sounds.has(line), "%s answers %s with %s" % [id, mood, line])
 
 
 func _check_attack(t: T, book: SoundBook, defs: Defs, id: StringName) -> void:
@@ -107,3 +108,14 @@ func test_refusals_have_a_reason_to_hear(t: T) -> void:
 	t.eq(book.refusal("Not enough minerals."), &"low_minerals", "money")
 	t.eq(book.refusal("Your army is at its limit."), &"limit_reached", "the limit")
 	t.eq(book.refusal("Something is in the way."), &"ui_refused", "anything else")
+
+
+func test_every_unit_has_its_lines(t: T) -> void:
+	var speakers: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/voices.json"))
+	var defs := Defs.load_all()
+	for id: StringName in defs.units:
+		if defs.unit(id).race != "alien":
+			for mood: String in ["select", "move", "attack"]:
+				t.eq(speakers[id].lines[mood].size(), 3, "%s has something to say to %s" % [id, mood])
+	for race: String in RACES:
+		t.ok(speakers.has("%s_announcer" % race), "%s have an announcer" % race)

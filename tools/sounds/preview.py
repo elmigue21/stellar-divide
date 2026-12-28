@@ -23,8 +23,6 @@ def main():
     data = make.listed()
     rows = []
     for name, entry in data["sounds"].items():
-        if entry["kind"] == "voice" and entry["group"] != "alien":
-            continue  # Spoken recordings are taking their place.
         kind = data["kinds"][entry["kind"]]
         files = [make.path_of(name, entry, take) for take in range(entry["takes"])]
         if all(f.exists() for f in files):

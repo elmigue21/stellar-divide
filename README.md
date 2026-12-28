@@ -64,5 +64,6 @@ Set `GODOT` to the Godot console executable (`godot_console`), then:
 - `src/ui/`: everything on screen
 - `data/weapons.json`: how each unit attacks, drawn by `src/ui/shots.gd`
 - `data/sounds.json`: every sound, how loud and important it is, and what the units and buildings are made of
+- `data/voices.json`: what every unit and announcer says, and how each voice sounds; recordings are still to come
 - `src/ui/sound.gd`: plays every sound; `src/ui/match_sound.gd` decides what is heard in a match
 - `docs/animation-standard.md`: the rules every animation follows

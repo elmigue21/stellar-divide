@@ -9,7 +9,7 @@ var port := 7790
 const LIMIT_MSEC := 80000
 ## What must have been heard by the end of each run.
 const HEARD := {
-	&"human": [&"ui_click", &"ui_start", &"human_worker_select", &"human_light_select", &"dig", &"human_build", &"human_built",
+	&"human": [&"ui_click", &"ui_start", &"dig", &"human_build", &"human_built",
 			&"human_trained", &"rally_flag", &"ui_rally", &"ui_menu_open", &"ui_menu_close", &"ui_page_open", &"ui_page_back",
 			&"hit_bullet_metal", &"human_light_death", &"victory"],
 	&"elf": [&"elf_build", &"elf_built", &"elf_trained", &"lifebloom", &"ui_spot_good"],
