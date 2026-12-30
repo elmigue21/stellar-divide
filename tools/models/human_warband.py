@@ -64,11 +64,14 @@ class Trooper(Power):
                     over(c, inside * step(half * 0.98, half * 0.8, v[:, 1]), shine, light)
         self.m.part(node, "Main", shape, paint, tris)
 
-    def cuisses(self):
-        """Team-coloured plates on the thighs, for the legs of `stand`."""
+    def cuisses(self, shins=False):
+        """Team-coloured plates on the thighs, for the legs of `stand`, and on the shins of the heavier ones."""
         for name, s, knee in (("LegL", -1, self.knees[0]), ("LegR", 1, self.knees[1])):
             thigh = along((0.0, 0.79, s * 0.105), knee)
             self.slab(name, lambda p, f=thigh, s=s: f(p) - T(0.034, 0.020, s * 0.034), (0.088, 0.070, 0.082), 0.036, (-0.12, -0.12), tris=70, team=True)
+            if shins:
+                shin = along(knee, (knee[0] - 0.070, 0.110, knee[2] * 1.25))
+                self.slab(name, lambda p, f=shin: f(p) - T(0.052, -0.010, 0), (0.036, 0.095, 0.058), 0.018, (-0.10, -0.10), tris=50, team=True)
 
     def stand(self, wide=1.0, stride=0.0):
         """Legs planted apart."""
@@ -163,7 +166,7 @@ def human_juggernaut(m):
         pad = lambda p, s=s: turned(p, (-0.010, 1.245, s * 0.365), rx=-s * 10)
         shape = k.slab("Body", pad, (0.165, 0.130, 0.125), 0.075, (0.18, 0.12), tris=170, bevel=0.030, groove=0.020)
         k.inlay("Body", shape, lambda p, f=pad, s=s: torch.stack([f(p)[:, 0].abs() - 0.085, (f(p)[:, 1] - 0.050).abs() - 0.085, -s * f(p)[:, 2] - 0.030], 1).amax(1), 100)
-        m.part("Body", "Main", lambda p, f=pad, s=s: smax(shape(p) - 0.007, torch.maximum((f(p)[:, 1] + 0.075).abs() - 0.010, -f(p)[:, 0].abs() * 0 - s * f(p)[:, 2]), 0.003), lambda c: weathered(c, GOLD, 0.7), 70)
+        m.part("Body", "Main", lambda p, f=pad, s=s, shape=shape: smax(shape(p) - 0.007, torch.maximum((f(p)[:, 1] + 0.075).abs() - 0.010, -f(p)[:, 0].abs() * 0 - s * f(p)[:, 2]), 0.003), lambda c: weathered(c, GOLD, 0.7), 70)
         k.slab("Body", at(-0.010, 1.080, s * 0.400, rx=-s * 6), (0.105, 0.050, 0.075), 0.034, tris=60, colour=GUN)
     k.both_arms((0.240, 0.780, 0.340), (0.330, 0.700, -0.090), ((-0.060, 0.900, 0.450), (0.130, 0.900, -0.420)))
     for elbow, hand in (((-0.060, 0.900, 0.450), (0.240, 0.780, 0.340)), ((0.130, 0.900, -0.420), (0.330, 0.700, -0.090))):
@@ -325,7 +328,7 @@ def human_aegis(m):
     for s in (1, -1):
         k.slab("Body", at(0.140, 1.150, s * 0.105, ry=-s * 20, rz=-10), (0.030, 0.044, 0.062), 0.018, tris=50, team=True)
     k.stand(1.10)
-    k.cuisses()
+    k.cuisses(True)
 
 
 @sculpture
@@ -350,13 +353,13 @@ def human_demolisher(m):
     k.box("Turret", f, (0.085, -0.020, 0), (0.030, 0.110, 0.034), 0.012, tan, 60)
     k.box("Turret", f, (0.060, 0.060, -0.090), (0.036, 0.070, 0.024), 0.010, UNDER * 1.9)
     k.box("Turret", f, (-0.090, -0.150, 0), (0.030, 0.090, 0.060), 0.014, GUN)
-    k.slab("Turret", lambda p: f(p) - T(0, -0.110, 0.074), (0.040, 0.070, 0.012), 0.012, tris=40, team=True)
+    k.slab("Turret", lambda p: f(p) - T(0, -0.110, 0.074), (0.048, 0.160, 0.014), 0.012, tris=40, team=True)
     for yaw in (60, 95, 130, -60, -95, -130):  # grenades at the belt
         spot = 0.190 * cos(yaw * pi / 180), 0.800, 0.215 * sin(yaw * pi / 180)
         m.part("Body", "Main", lambda p, c=spot: smin(ellipsoid(p, c, (0.034, 0.046, 0.034)), cylinder(p, (c[0], c[1] + 0.050, c[2]), (0, 1, 0), 0.014, 0.016, 0.004), 0.008),
                lambda c, y=spot: (weathered(c, hexa("4d5340"), 0.7), over(c, step(0.007, 0.004, (c.p[:, 1] - 0.800).abs()), weathered, GOLD)), 50)
     k.stand(1.22, 0.04)
-    k.cuisses()
+    k.cuisses(True)
     for name, knee in (("LegL", k.knees[0]), ("LegR", k.knees[1])):
         k.slab(name, at(knee[0] + 0.080, knee[1] + 0.010, knee[2], rz=6), (0.044, 0.088, 0.080), 0.036, (0, 0.10), colour=tan, tris=70)
 
@@ -397,7 +400,7 @@ def human_incinerator(m):
     tip = lambda p: f(p)[:, 1]
     m.part("ArmR", "Main", flame, lambda c: (shine(c, FIRE), setattr(c, "glow", mix(hexa("fff0a0").expand(len(c.p), 3), FIRE.expand(len(c.p), 3), step(0.44, 0.58, tip(c.p))))), 80)
     k.stand(1.18, 0.03)
-    k.cuisses()
+    k.cuisses(True)
     for name, s, knee in (("LegL", -1, k.knees[0]), ("LegR", 1, k.knees[1])):  # heat in the joints
         m.part(name, "Main", lambda p, c=knee: cylinder(p, (c[0] - 0.010, c[1], c[2]), (0, 0, 1), 0.034, 0.092, 0.006), lambda c: (weathered(c, GUN), over(c, step(0.024, 0.020, length(c.p[:, :2] - T(knee[0] - 0.010, knee[1]))), shine, FIRE)), 50)
 
@@ -467,6 +470,7 @@ def human_atlas(m):
     for s in (1, -1):
         k.slab("Turret", at(0.140, 1.130, s * 0.150, ry=-s * 16, rz=-12), (0.045, 0.070, 0.048), 0.022, tris=60, team=True)
     k.slab("Turret", at(-0.185, 1.080, 0), (0.070, 0.130, 0.140), 0.036, colour=GUN, tris=80)
+    k.slab("Turret", at(-0.256, 1.085, 0), (0.012, 0.092, 0.104), 0.022, tris=50, team=True)
     for z in (-0.07, 0.07):
         m.part("Turret", "Main", tubes([[(-0.150, 1.200, z, 0.008), (-0.170, 1.440 + z, z, 0.004)]]), lambda c: metal(c, UNDER * 1.5), 24)
     k.helmet("Turret", -0.055, 0.62)
@@ -474,7 +478,7 @@ def human_atlas(m):
         k.limb("Turret", (-0.020, 1.140, s * 0.170), (-0.020, 1.130, s * 0.400), 0.075, 0.075)
         pad = lambda p, s=s: turned(p, (-0.015, 1.225, s * 0.420), rx=-s * 20)
         k.slab("Turret", pad, (0.170, 0.115, 0.130), 0.060, (0.22, 0.10), tris=160, groove=0.018)
-        k.slab("Turret", lambda p, f=pad: f(p) - T(0, 0.112, 0), (0.090, 0.014, 0.070), 0.012, tris=50, team=True)
+        k.slab("Turret", lambda p, f=pad: f(p) - T(0, 0.112, 0), (0.118, 0.016, 0.092), 0.012, tris=50, team=True)
         k.slab("Turret", lambda p, f=pad, s=s: f(p) - T(0, -0.030, s * 0.122), (0.100, 0.060, 0.014), 0.014, tris=50, colour=PLATE * 0.85)
     # The cannon: housing, drum and six barrels
     k.limb("Turret", (-0.030, 1.080, 0.455), (0.0, 0.900, 0.500), 0.062, 0.058)
@@ -512,6 +516,7 @@ def human_paladin(m):
     for s in (1, -1):
         k.slab("Body", at(0.145, 1.130, s * 0.130, ry=-s * 16, rz=-10), (0.036, 0.062, 0.042), 0.020, tris=60, team=True)
         k.slab("Body", at(-0.180, 1.120, s * 0.090), (0.060, 0.120, 0.065), 0.030, colour=GUN, tris=60)
+        k.slab("Body", at(-0.242, 1.120, s * 0.090), (0.010, 0.088, 0.044), 0.014, tris=40, team=True)
     m.part("Body", "Main", tubes([[(-0.150, 1.230, 0.110, 0.008), (-0.165, 1.470, 0.115, 0.004)]]), lambda c: metal(c, UNDER * 1.5), 24)
     k.helmet("Body", -0.020, 0.70)
     for node, s in (("ArmL", -1), ("ArmR", 1)):
@@ -519,12 +524,12 @@ def human_paladin(m):
         k.limb(node, (0, 1.150, s * 0.170), (0, 1.140, s * 0.360), 0.070, 0.070)
         pad = lambda p, s=s: turned(p, (0.0, 1.200, s * 0.385), rx=-s * 18)
         k.slab(node, pad, (0.150, 0.110, 0.115), 0.056, (0.20, 0.10), tris=150, groove=0.018)
-        k.slab(node, lambda p, f=pad: f(p) - T(0, 0.108, 0), (0.080, 0.014, 0.062), 0.012, tris=50, team=True)
+        k.slab(node, lambda p, f=pad: f(p) - T(0, 0.108, 0), (0.106, 0.016, 0.082), 0.012, tris=50, team=True)
         elbow, hand = ((0.0, 0.900, 0.450), (0.120, 0.690, 0.445)) if s > 0 else ((0.030, 0.920, -0.440), (0.200, 0.800, -0.430))
         k.limb(node, (0, 1.110, s * 0.410), elbow, 0.056, 0.052)
         fore = along(elbow, hand)
         k.slab(node, fore, (0.080, 0.125, 0.080), 0.032, (0.06, 0.05), tris=110)
-        k.slab(node, lambda p, f=fore: f(p) - T(0.078, 0, 0), (0.014, 0.070, 0.040), 0.010, tris=40, colour=PLATE * 0.8)
+        k.slab(node, lambda p, f=fore: f(p) - T(0.078, 0, 0), (0.014, 0.090, 0.052), 0.010, tris=40, team=True)
         k.fist(node, (hand[0] + 0.020, hand[1] - 0.030, hand[2]), 0.85, s)
     # Gun
     f = along((0.520, 0.620, 0.445), (0.090, 0.690, 0.445), (0, 1, 0))

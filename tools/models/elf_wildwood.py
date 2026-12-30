@@ -61,9 +61,9 @@ class Grown(Creature):
             o = (k - (fingers - 1) / 2) * 0.052 * size
             path = [(x + 0.02 * size, y - 0.03 * size, z + o, 0.026 * size), (x + (0.03 + 0.07 * a) * size, y + 0.10 * b * size, z + 1.5 * o, 0.022 * size),
                     (x + (0.03 + 0.10 * a) * size, y + 0.18 * b * size, z + 1.6 * o, 0.016 * size), (x + 0.03 * size, y + 0.24 * b * size, z + 1.4 * o, 0.002)]
-            self.m.part(node, "Main", tubes([spline(path, 3)], 0.004), self.husk, tris)
+            self.m.part(node, "Main", tubes([spline(path, 3)], 0.001), self.husk, tris)
         path = [(x, y - 0.01 * size, z - s * 0.045 * size, 0.024 * size), (x + 0.05 * size, y + 0.06 * b * size, z - s * 0.080 * size, 0.018 * size), (x + 0.075 * size, y + 0.13 * b * size, z - s * 0.060 * size, 0.002)]
-        self.m.part(node, "Main", tubes([spline(path, 3)], 0.004), self.husk, 36)
+        self.m.part(node, "Main", tubes([spline(path, 3)], 0.001), self.husk, 36)
 
     def rootfoot(self, name, ankle, size, toes=3):
         x, y, z = ankle
@@ -434,16 +434,16 @@ def elf_treant_colossus(m):
         k.claws(node, (0.165, 0.510, s * 0.480), 1.30, s, (0.7, -0.9))
         # Blossom: a heap of round clusters, moss below them
         spots = [(0.000, 1.330, 0.340, 0.125), (0.110, 1.300, 0.300, 0.095), (-0.110, 1.320, 0.320, 0.100), (0.040, 1.270, 0.440, 0.100), (-0.070, 1.270, 0.450, 0.095), (0.020, 1.410, 0.270, 0.080), (-0.060, 1.400, 0.250, 0.075)]
-        cloud = lambda p, s=s: torch.stack([ellipsoid(p, (x, y, s * z), (r, r * 0.72, r)) for x, y, z, r in spots], 1).amin(1)
+        cloud = lambda p, s=s: (torch.stack([ellipsoid(p, (x, y, s * z), (r, r * 0.72, r)) for x, y, z, r in spots], 1).amin(1) - 0.045 * (0.72 - cells(p, 11)[0]).clamp(min=0)) * 0.65
         leafy = lambda p: cells(p, 15)
 
         def petals(c):
             first, second, tone = leafy(c.p)
             painted(c, mix(hexa("9a45cc").expand(len(c.p), 3), hexa("e08be8").expand(len(c.p), 3), tone), DEEP, PALE)
-            c.albedo = c.albedo * (1.15 - 1.1 * first.clamp(max=0.75))[:, None]
+            c.albedo = c.albedo * ((1.45 - 0.6 * first.clamp(max=0.75)) * (1.15 - 0.45 * step(0.35, 0.95, cells(c.p, 11)[0])))[:, None]
             c.albedo = mix(c.albedo, hexa("fff0c8").expand(len(c.p), 3), step(0.10, 0.05, first) * (tone > 0.5))
             c.glow = c.albedo * 0.12
-        m.part("Body", "Main", cloud, petals, 420, lambda p: 0.030 * (0.6 - leafy(p)[0]).clamp(min=0) + 0.012 * noise(p, 40, 2), 140)
+        m.part("Body", "Main", cloud, petals, 620, lambda p: 0.030 * (0.6 - leafy(p)[0]).clamp(min=0) + 0.012 * noise(p, 40, 2), 140)
         k.frond("Body", (0.060, 1.250, s * 0.200), (0.110, 1.120, s * 0.480), 0.150, CLOTH, (0.5, 1, s * 0.3), 110, -0.8, -1.4, 0.014)
         k.frond("Body", (-0.060, 1.250, s * 0.200), (-0.130, 1.120, s * 0.470), 0.150, CLOTH, (-0.5, 1, s * 0.3), 110, -0.8, -1.4, 0.014)
         strands = [spline([(x, 1.225, s * z, 0.022), (x * 1.05, 1.140 - 0.02 * (n % 2), s * (z + 0.010), 0.017), (x * 1.05, 1.060 - 0.055 * (n % 3), s * (z + 0.012), 0.003)], 2) for n, (x, z) in enumerate(((0.170, 0.330), (0.130, 0.420), (0.070, 0.500), (0.0, 0.535), (-0.070, 0.520), (-0.140, 0.450), (-0.180, 0.350)))]
@@ -569,7 +569,7 @@ def elf_carnivora(m):
         painted(c, GREEN * 0.75, MOSS, hexa("c2cf6a"))
         c.albedo = c.albedo * (0.55 + 0.80 * noise(q * T(0.3, 1, 1), 40, 3))[:, None]
         over(c, step(0.05, 0.26, q[:, 1]) * 0.9, painted, VIOLET, DEEP, ORCHID)
-        throat = step(0.004, -0.010, inner(q))
+        throat = step(0.017, 0.006, inner(q))
         over(c, throat, painted, hexa("b52cc4"), DEEP, hexa("ff9cf0"))
         folds = 0.5 + 0.5 * torch.sin(torch.atan2(q[:, 1], q[:, 2]) * 14 + 3 * noise(q, 8, 2))
         c.albedo = c.albedo * (1 - 0.45 * throat * folds)[:, None]
@@ -592,7 +592,7 @@ def elf_carnivora(m):
     k.thorns("Turret", [[(*back(0.260, 0.270, 0), 0.045), (*back(0.360, 0.270, 0), 0.026), (*back(0.420, 0.190, 0), 0.003)], [(*back(0.230, -0.280, 0), 0.040), (*back(0.320, -0.270, 0), 0.024), (*back(0.370, -0.200, 0), 0.003)]], 60)
     # A mane of petals swept back
     for n, (lift, side, long, wide) in enumerate(((0.200, 0.0, 0.560, 0.105), (0.170, 0.120, 0.540, 0.100), (0.170, -0.120, 0.540, 0.100), (0.050, 0.200, 0.520, 0.100), (0.050, -0.200, 0.520, 0.100), (-0.080, 0.190, 0.440, 0.085), (-0.080, -0.190, 0.440, 0.085))):
-        root = back(-0.080, lift + 0.055, side)
+        root = back(-0.080, lift + 0.055, side * (1.0 if lift > 0.1 else 1.22))
         tip = (root[0] - long, root[1] + 0.10 + 0.75 * lift, root[2] * 1.9)
         colour = CLOTH if n in (3, 4) else VIOLET if n < 3 else GREEN
         k.frond("Turret", root, tip, wide, colour, (0.25, 1, side * 4), 110, -0.45, -2.4, 0.012, *(() if colour is CLOTH else (ORCHID if n < 3 else GOLD,)))

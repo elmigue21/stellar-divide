@@ -1291,3 +1291,4 @@ Not built or changed until the owner says what they should look like:
 | `dwarf_runewarden` | 7 of 8 | Glowing rune on the tabard: only a small lit clasp |
 | `dwarf_behemoth` | 7 of 8 | Wider than tall: it is about as tall as wide. Much of its yellow is in the team colour |
 | `dwarf_iron_golem` | 8 of 8 | |
+| `dwarf_worker` | 7 of 8 | Bronze claw blades: they are pale steel |

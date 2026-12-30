@@ -36,7 +36,7 @@ class Hall(Grown):
     def horn(self, path, colour=IVORY, foot=WOOD, inlay=None, tris=130, node="Body", flat=None, grain=0.007):
         """A great curved thorn: wood at the root, pale at the tip, streaked along its length. inlay lets a band of colour
         into its face; flat is the direction it is pressed thin in."""
-        f = tubes([spline(path, 5)], 0.01)
+        f = tubes([spline(path, 5)], 0.0012)
         squeeze, first, last = 1.0, T(*path[0][:3]), T(*path[-1][:3])
         if flat:
             side = T(*flat) / length(T(*flat))
@@ -69,7 +69,7 @@ class Hall(Grown):
 
     def roots(self, paths, tris=300, node="Body", colour=WOOD, k=0.02, mossy=0.5):
         """Twisted wood, moss on top of it."""
-        f = tubes([spline(p, 4) for p in paths], k)
+        f = tubes([spline(p, 4) for p in paths], k * 0.45)
         ridge = lambda p: noise(f(p, True)[1], 40, 3)
 
         def paint(c):
@@ -108,7 +108,7 @@ class Hall(Grown):
         def outline(q):
             t = (q[:, 1] / high).clamp(0, 1)
             half = wide * (1 - t ** 2.2).clamp(min=0) ** 0.8 * (0.86 + 0.5 * t * (1 - t))
-            return torch.maximum(q[:, 2].abs() - half, -q[:, 1]) * 0.7
+            return torch.stack([q[:, 2].abs() - half, -q[:, 1], q[:, 1] - high + 0.8 * q[:, 2].abs()], 1).amax(1) * 0.7
 
         def lit(c):
             q = place(c.p)
@@ -130,7 +130,10 @@ class Hall(Grown):
 
     def leaves(self, spots, low=DEEP, colour=VIOLET, high=ORCHID, tris=300, node="Body", team=False, size=15):
         """Clouds of blossom or leaf, each (x, y, z, radius)."""
-        cloud = lambda p: torch.stack([ellipsoid(p, (x, y, z), (r, r * 0.66, r)) for x, y, z, r in spots], 1).amin(1)
+        heap = lambda p: torch.stack([ellipsoid(p, (x, y, z), (r, r * 0.66, r)) for x, y, z, r in spots], 1).amin(1)
+        big = min(1.0, max(s[3] for s in spots) / 0.13)
+        clumps = lambda p: cells(p, size * 0.75)[0]  # tufts big enough to be seen from afar
+        cloud = lambda p: (heap(p) - 0.052 * big * (0.72 - clumps(p)).clamp(min=0)) * 0.62
 
         def paint(c):
             first, second, tone = cells(c.p, size)
@@ -139,7 +142,7 @@ class Hall(Grown):
                 c.albedo = c.albedo * (0.70 + 0.35 * tone)[:, None]
             else:
                 painted(c, mix(colour.expand(len(c.p), 3), high.expand(len(c.p), 3), tone), low, high * 0.5 + 0.5)
-            c.albedo = c.albedo * (1.20 - 1.15 * first.clamp(max=0.75))[:, None]
+            c.albedo = c.albedo * ((1.45 - 0.6 * first.clamp(max=0.75)) * (1.15 - 0.45 * step(0.35, 0.95, clumps(c.p))))[:, None]
         self.m.part(node, "Team" if team else "Main", cloud, paint, tris, lambda p: 0.034 * (0.6 - cells(p, size)[0]).clamp(min=0) + 0.010 * noise(p, 40, 2), 140)
 
     def tree(self, x, z, high, size, tris=170, lean=0.0):
@@ -169,7 +172,7 @@ class Hall(Grown):
                 r = (x * x + z * z) ** 0.5
                 ox, oz = x / r * lean, z / r * lean
                 paths.append(spline([(x, 0.0, z, 0.026), (x + ox * 0.75, high * 0.5, z + oz * 0.75, 0.019), (x + ox * 0.7, high, z + oz * 0.7, 0.002)], 3))
-            f = tubes(paths, 0.003)
+            f = tubes(paths, 0.0008)
             self.m.part("Body", "Main", f, lambda c, h=max(i[2] for i in items): (painted(c, colour, WOOD * 0.6, hexa("fff4d2"), 0.5), setattr(c, "albedo", mix(c.albedo * 0.5, c.albedo, step(0.02, h * 0.6, c.p[:, 1])))), tris * len(paths))
 
     def pennant(self, place, wide, long):
@@ -240,7 +243,7 @@ def elf_nectar_well(m):
     # Branches, the blossom and hanging leaves
     k.roots([[(-0.040, 0.420, 0, 0.060), (-0.050 + 0.10 * cos(a), 0.530, 0.12 * sin(a), 0.034), (0.250 * cos(a), 0.590, 0.270 * sin(a), 0.012)] for a in (0.3, 1.4, 2.5, 3.6, 4.7, 5.7)], 330)
     crown = [(0.0, 0.690, 0.0, 0.170), (0.170, 0.620, 0.110, 0.130), (0.170, 0.615, -0.130, 0.130), (-0.010, 0.620, 0.250, 0.130), (-0.010, 0.615, -0.260, 0.125), (-0.190, 0.630, 0.120, 0.140), (-0.190, 0.620, -0.130, 0.130), (0.090, 0.570, 0.300, 0.085), (0.080, 0.565, -0.330, 0.085)]
-    k.leaves(crown, tris=1000)
+    k.leaves(crown, tris=2200)
     for n, (x, y, z, r) in enumerate(crown[1:7]):  # leaves in the team's colour under the blossom
         a = torch.atan2(torch.tensor(z), torch.tensor(x)).item()
         k.frond("Body", (x * 0.75, y - 0.040, z * 0.75), (x * 0.75 + 0.170 * cos(a), y - 0.200, z * 0.75 + 0.170 * sin(a)), 0.090, CLOTH, (cos(a), 0.8, sin(a)), 80, -0.6, -1.5, 0.010)
@@ -268,8 +271,8 @@ def elf_thorn_sanctuary(m):
     k.door(lambda p: turned(p, (0.275, 0.018, 0)), 0.085, 0.255, 0.028, pale, 180)
     for s in (1, -1):
         k.door(lambda p, s=s: turned(p, (0.225, 0.018, s * 0.215), ry=-s * 28), 0.034, 0.140, 0.018, pale, 110)
-    k.pennant(lambda p: turned(p, (0.245, 0.440, -0.165), rz=-10, ry=8), 0.066, 0.230)
-    k.pennant(lambda p: turned(p, (0.205, 0.390, 0.240), rz=-12, ry=-14), 0.046, 0.160)
+    k.pennant(lambda p: turned(turned(p, (0.150, 0.390, -0.195), ry=8), (0, 0, 0), rz=15), 0.066, 0.230)
+    k.pennant(lambda p: turned(turned(p, (0.180, 0.380, 0.210), ry=-14), (0, 0, 0), rz=17), 0.046, 0.160)
     for z, long in ((0.170, 0.30), (0.0, 0.34), (-0.170, 0.30)):
         k.frond("Body", (-0.150, 0.300, z), (-0.390, 0.040, z * 1.4), 0.125, CLOTH, (-0.7, 0.6, 0), 100, -0.4, -1.5, 0.011)
     k.tree(-0.330, -0.260, 0.330, 0.85, 150)
@@ -376,8 +379,13 @@ def elf_colossus_grove(m):
         k.horn([(0.050 + 0.030 * cos(a), 0.520, 0.045 * sin(a), 0.024), (seed[0] + 0.098 * cos(a), 0.640, 0.098 * sin(a), 0.018), (seed[0] + 0.030 * cos(a), 0.765, 0.030 * sin(a), 0.002)], GOLD, WOOD, None, 80)
     # A wide canopy with an opening in front of the seed
     leaf, dark, bright = hexa("4f8f24"), hexa("16300f"), hexa("a9cf3e")
-    k.leaves([(-0.060, 0.900, 0.0, 0.170), (-0.200, 0.840, 0.110, 0.150), (-0.200, 0.835, -0.120, 0.150), (0.080, 0.870, 0.150, 0.130), (0.080, 0.865, -0.150, 0.130), (-0.320, 0.770, 0.0, 0.120), (0.0, 0.800, 0.330, 0.110), (0.0, 0.795, -0.330, 0.110)], dark, leaf, bright, 1100, size=17)
-    k.leaves([(0.190, 0.800, 0.240, 0.110), (0.190, 0.795, -0.240, 0.110), (-0.130, 0.780, 0.270, 0.125), (-0.130, 0.775, -0.280, 0.125), (0.060, 0.950, 0.0, 0.105), (-0.260, 0.900, 0.0, 0.105)], tris=800, team=True, size=17)
+    k.leaves([(-0.060, 0.900, 0.0, 0.170), (-0.200, 0.840, 0.110, 0.150), (-0.200, 0.835, -0.120, 0.150), (0.080, 0.870, 0.150, 0.130), (0.080, 0.865, -0.150, 0.130), (-0.320, 0.770, 0.0, 0.120), (0.0, 0.800, 0.330, 0.110), (0.0, 0.795, -0.330, 0.110)], dark, leaf, bright, 2000, size=17)
+    k.leaves([(0.190, 0.800, 0.240, 0.110), (0.190, 0.795, -0.240, 0.110), (-0.130, 0.780, 0.270, 0.125), (-0.130, 0.775, -0.280, 0.125), (0.060, 0.950, 0.0, 0.105), (-0.260, 0.900, 0.0, 0.105)], dark, leaf * 0.9, bright, 1400, size=17)
+    for n in range(14):  # long leaves of the team's colour hang from its rim
+        a, y = 2 * pi * (n + 0.5) / 14, 0.800 - 0.03 * (n % 2)
+        if cos(a) > 0.80:
+            continue  # the seed shows through here
+        k.frond("Body", (0.270 * cos(a) - 0.03, y, 0.300 * sin(a)), (0.400 * cos(a) - 0.03, y - 0.190, 0.420 * sin(a)), 0.105, CLOTH, (cos(a), 0.8, sin(a)), 80, -0.6, -1.5, 0.012)
     vines = [spline([(x, 0.760, z, 0.006), (x * 1.02, 0.660, z * 1.02, 0.007), (x, 0.660 - long, z, 0.002)], 3) for x, z, long in ((0.200, 0.270, 0.10), (0.170, -0.290, 0.12), (-0.120, 0.330, 0.14), (-0.140, -0.330, 0.10), (-0.330, 0.060, 0.12), (0.260, 0.200, 0.06))]
     m.part("Body", "Main", tubes(vines, 0.002), lambda c: painted(c, leaf, dark, bright), 170, None, 150)
     k.spikes([(0.400, s * 0.140, 0.140, 0.02) for s in (1, -1)] + [(0.300, s * 0.310, 0.170, 0.02) for s in (1, -1)] + [(0.080, s * 0.425, 0.150, 0.0) for s in (1, -1)] + [(-0.250, s * 0.350, 0.160, 0.02) for s in (1, -1)] + [(-0.420, 0.040, 0.140, 0.0)], 40)
@@ -447,8 +455,8 @@ def elf_thornspire(m):
     k.roots([[(0, 0.010, 0, 0.110), (0, 0.300, 0, 0.070), (0, 0.660, 0, 0.070)]] + twist, 760, k=0.012, mossy=0.35)
     k.roots([[(0.070 * cos(a), 0.170, 0.070 * sin(a), 0.044), (0.180 * cos(a + 0.1), 0.090, 0.180 * sin(a + 0.1), 0.034), (0.280 * cos(a), 0.045, 0.280 * sin(a), 0.024), (0.375 * cos(a + 0.15), 0.008, 0.375 * sin(a + 0.15), 0.010)] for a in (0.65, 1.7, 2.7, 3.6, 4.6, 5.6)], 620)
     k.door(lambda p: turned(p, (0.135, 0.030, 0), rz=8), 0.050, 0.250, 0.022, GOLD, 150)
-    for n in range(6):
-        a = 2 * pi * n / 6 + 0.52
+    for n in range(6):  # none before the door
+        a = 0.95 + (2 * pi - 1.90) * n / 5
         k.frond("Body", (0.080 * cos(a), 0.240, 0.080 * sin(a)), (0.280 * cos(a), 0.060, 0.280 * sin(a)), 0.086, CLOTH, (cos(a), 1.0, sin(a)), 80, -0.8, -1.5, 0.011)
     k.spikes([(0.300 * cos(a), 0.300 * sin(a), 0.180, 0.03) for a in (0.95, 2.2, 3.15, 4.1, 5.35)], colour=hexa("b8d468"))
     # The fan: seven spikes upwards and two horns to the sides
@@ -484,8 +492,8 @@ def elf_sporewatch(m):
         for n in range(4):
             a = 2 * pi * n / 4 + 0.6
             k.horn([(0.045 + 0.010 * cos(a), 0.370, s * 0.290 + 0.010 * sin(a), 0.010), (0.045 + 0.052 * cos(a), 0.400, s * 0.290 + 0.052 * sin(a), 0.010), (0.045 + 0.070 * cos(a), 0.475, s * 0.290 + 0.070 * sin(a), 0.002)], GOLD, WOOD, None, 40)
-    for n in range(6):
-        a = 2 * pi * n / 6 + 0.52
+    for n in range(6):  # none before the door
+        a = 0.95 + (2 * pi - 1.90) * n / 5
         k.frond("Body", (0.080 * cos(a), 0.220, 0.080 * sin(a)), (0.290 * cos(a), 0.055, 0.290 * sin(a)), 0.090, CLOTH, (cos(a), 1.0, sin(a)), 80, -0.8, -1.5, 0.011)
     k.tree(0.250, 0.260, 0.110, 0.42, 80)
     k.tree(-0.240, -0.280, 0.120, 0.45, 80)
