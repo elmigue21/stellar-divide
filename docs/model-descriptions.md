@@ -1259,3 +1259,11 @@ Not built or changed until the owner says what they should look like:
 | `alien_wraith` | 7 of 8 | Jagged body: it is rounded, with cracks painted on |
 | `alien_hive` | 7 of 8 | Overlapping plates on the back: the spikes hide them |
 | `alien_ray` | 7 of 8 | Dark head with teal eyes: the mantle hides most of it |
+| `orc_scrap_harvester` | 7 of 8 | Spikes: only a few small ones |
+| `orc_bloodpit` | 7 of 8 | Wide and low: the round roof makes it taller |
+| `orc_ravagers_den` | 8 of 8 | |
+| `orc_warboss_foundry` | 7 of 8 | Crates and junk: only a few crates |
+| `orc_scrapworks` | 7 of 8 | Mech brown and hunched: it is the Scrapwalker, with red plates and an orc driver |
+| `orc_skullbreaker_turret` | 8 of 8 | |
+| `orc_skymauler_flak_tower` | 7 of 8 | Fire-lit gaps: only the door is lit |
+| `orc_drop_pod` | 8 of 8 | No picture; made in the style of the race |

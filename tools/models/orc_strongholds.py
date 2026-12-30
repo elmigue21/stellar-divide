@@ -9,7 +9,7 @@ from .orc_buildings import Camp
 from .orc_gorefang import TEAM
 from .orc_units import EMBER, IRON, at, hot
 from .orc_warband import AMBERED, BARE, HORN, RUSTY, WARRED, Walker, orc_dreadmaw, painted_bone, skullmark
-from .sculpt import (Placed, T, along, block, bump, cloth, cylinder, ellipsoid, hanging, hexa, length, mix, noise, over, scatter, sculpture, shine,
+from .sculpt import (Placed, T, along, block, bump, cloth, cylinder, ellipsoid, hanging, hexa, length, made_of, mix, noise, over, scatter, sculpture, shine,
                      smax, smin, spline, step, tubes, turned, weathered)
 
 LOG, HIDE, IVORY, CRATE = hexa("3f2d20"), hexa("a98a5e"), hexa("e6d3a8"), hexa("9a6a34")
@@ -33,6 +33,7 @@ def timber(c, colour=LOG):
 def sail(c, colour, wear):
     """Cloth seen from a distance: folds, fading and dirt, with no weave to shimmer."""
     cloth(c, colour, 0)
+    made_of(c, None)
     fade = noise(c.p, 8, 3)
     c.albedo = colour * (0.62 + 0.45 * fade + 0.16 * (noise(c.p * T(1, 0.15, 1), 60, 2) - 0.5) + 0.12 * c.n[:, 1])[:, None]
     c.albedo = mix(c.albedo, hexa("3a2c1e").expand(len(c.p), 3), step(0.62, 0.80, noise(c.p, 13, 3)) * 0.35 * wear)
@@ -40,7 +41,7 @@ def sail(c, colour, wear):
 
 def ivory(c):
     painted_bone(c)
-    c.albedo = mix(c.albedo, IVORY.expand(len(c.p), 3) * 0.9, torch.full((len(c.p),), 0.45))
+    c.albedo = mix(c.albedo, hexa("d9b47c").expand(len(c.p), 3), torch.full((len(c.p),), 0.50))
     c.albedo = c.albedo * (0.80 + 0.35 * noise(c.p * T(1, 0.3, 1), 30, 3))[:, None]
     c.albedo = c.albedo * (1 - 0.22 * bump(noise(c.p, 11, 2) - 0.5, 0.010))[:, None]
 
@@ -238,12 +239,12 @@ def ring(count, rx, rz, centre=(0, 0), start=0.0, skip=lambda a: False):
 @sculpture
 def orc_warlords_landing(m):
     """A stockade with the horned skull of some giant beast over a gate full of fire."""
-    k = Hold(m, 4.0, 0.475)
+    k = Hold(m, 3.94, 0.475)
     k.ground(0.045)
     front = lambda a: abs(a) < 0.62
     k.palisade((0.385, 0.405), 0.03, 0.500, 30, 0.085, 0.55, (-0.050, 0), tris=760, plates=0.38, tall=0.06)
     # Roof of hides and iron inside the wall
-    k.dome((-0.050, 0.440, 0), (0.300, 0.150, 0.325), 12, 0.440, 330, team=lambda n: n % 2 < 0.5)
+    k.dome((-0.050, 0.440, 0), (0.300, 0.150, 0.325), 12, 0.440, 330, team=lambda n: n % 6 > 0.5)
     k.logs([[(x + 0.03 * cos(a), 0.02, z + 0.03 * sin(a), 0.030), (x - 0.085 * cos(a), 0.560, z - 0.085 * sin(a), 0.024)] for i, a, x, z in ring(12, 0.385, 0.400, (-0.050, 0), 0.26, front)], 420)
     k.horns([((x - 0.080 * cos(a), 0.530, z - 0.080 * sin(a)), (x + 0.015 * cos(a), 0.690 + 0.05 * (i % 2), z + 0.015 * sin(a)), 0.030) for i, a, x, z in ring(12, 0.385, 0.400, (-0.050, 0), 0.26, front)], 34)
     # Gatehouse and the skull on it
@@ -271,7 +272,7 @@ def orc_warlords_landing(m):
     for s in (1, -1):
         k.flag(0.400, 0.360, s * 0.290, 0.076, 0.260, -s * 18, True)
     # Tents of hide at the sides, crates and stakes
-    k.awning((0.060, 0.270, 0.345), (0.060, 0.190, 0.462), 0.120, team=False)
+    k.awning((0.060, 0.270, 0.345), (0.060, 0.190, 0.462), 0.120)
     k.awning((-0.080, 0.290, -0.345), (-0.080, 0.200, -0.462), 0.140)
     k.crate(0.270, 0.400, 0.034, 12)
     k.crate(0.235, -0.410, 0.030, -20)
@@ -282,7 +283,7 @@ def orc_warlords_landing(m):
 @sculpture
 def orc_scrap_harvester(m):
     """A rusty pump jack nodding over blue crystals."""
-    k = Hold(m, 3.0, 0.4667)
+    k = Hold(m, 2.94, 0.4667)
     k.ground(0.045)
     # The beam, on a leaning frame
     beam = lambda p: turned(p, (-0.020, 0.690, 0), rz=7)
@@ -303,7 +304,7 @@ def orc_scrap_harvester(m):
             cross = (y0 > y) != (y1 > y)
             sign = torch.where(cross & (x < (x1 - x0) * (y - y0) / (y1 - y0 + 1e-9) + x0), -sign, sign)
         return d * sign
-    m.part("Body", "Main", lambda p: smax(inside(p) - 0.010, p[:, 2].abs() - 0.054, 0.010) * 0.9, lambda c: k.w.iron(c, AMBERED * 1.1, step(-0.012, -0.007, inside(c.p))), 200, lambda p: 0.006 * step(-0.012, -0.007, inside(p)))
+    m.part("Body", "Main", lambda p: smax(inside(p) - 0.010, p[:, 2].abs() - 0.054, 0.010) * 0.9, lambda c: k.w.iron(c, AMBERED * 1.1, 0 * c.edge), 200, lambda p: 0.006 * step(-0.012, -0.007, inside(p)))
     for x, y, r in ((0.385, 0.735, 0.030), (-0.345, 0.650, 0.034), (0.0, 0.690, 0.036)):
         m.part("Body", "Main", lambda p, x=x, y=y, r=r: cylinder(p, (x, y, 0), (0, 0, 1), r, 0.068, 0.008), lambda c: k.w.iron(c, RUSTY * 1.8, 0 * c.edge), 60)
     k.sheet(at(-0.345, 0.650, 0, rz=7), (0.060, 0.070, 0.062), RUSTY * 1.4, 0.026, tris=70)
@@ -327,10 +328,10 @@ def orc_scrap_harvester(m):
     k.crate(0.010, 0.370, 0.034, -24)
     k.crate(-0.050, -0.280, 0.040, 8)
     k.crate(0.060, -0.360, 0.032, 40)
-    k.flag(0.030, 0.445, 0.4100, 0.055, 0.200, 0)
-    k.logs([[(0.025, 0.03, 0.410, 0.015), (0.025, 0.480, 0.410, 0.011)]], 40)
+    k.flag(0.036, 0.445, 0.365, 0.055, 0.200, 0)
+    k.logs([[(0.014, 0.03, 0.365, 0.015), (0.014, 0.480, 0.365, 0.011)]], 40)
     k.horns([((-0.400, 0.040, s * 0.410), (-0.425, 0.280, s * 0.430), 0.024) for s in (1, -1)] + [((-0.330, 0.330, -0.130), (-0.360, 0.470, -0.150), 0.022), ((-0.300, 0.330, 0.150), (-0.310, 0.440, 0.170), 0.020), ((0.120, 0.04, -0.430), (0.130, 0.200, -0.448), 0.020)], 34)
-    gems(k, 0.345, 0.0, 0.215)
+    gems(k, 0.320, 0.0, 0.205)
 
 
 def gems(k, x, z, size, colour=hexa("3f8dff"), count=8):
@@ -364,10 +365,10 @@ def gems(k, x, z, size, colour=hexa("3f8dff"), count=8):
 @sculpture
 def orc_bloodpit(m):
     """A round spiked hut between two tusks as tall as itself, the clan's banner over its burning door."""
-    k = Hold(m, 3.0, 0.4667)
+    k = Hold(m, 2.94, 0.4667)
     k.ground(0.045)
     k.palisade((0.335, 0.350), 0.03, 0.330, 26, 0.040, 0.0, (-0.080, 0), tris=560, plates=0.30)
-    k.dome((-0.080, 0.300, 0), (0.375, 0.250, 0.390), 12, 0.310, 460, team=lambda n: n % 3 < 0.5)
+    k.dome((-0.080, 0.300, 0), (0.375, 0.250, 0.390), 12, 0.310, 460, team=lambda n: n % 2 < 0.5)
     k.logs([[(x + 0.012 * cos(a), 0.02, z + 0.012 * sin(a), 0.028), (x, 0.370, z, 0.024)] for i, a, x, z in ring(11, 0.350, 0.365, (-0.080, 0), 0.285, lambda a: abs(a) < 0.5)], 300)
     k.horns([((x * 0.98 - 0.002, 0.350, z * 0.98), (x + 0.050 * cos(a), 0.500, z + 0.050 * sin(a)), 0.026) for i, a, x, z in ring(11, 0.345, 0.360, (-0.080, 0), 0.285, lambda a: abs(a) < 0.7)], 34)
     k.horns([((-0.080 + dx, 0.530, dz), (-0.080 + dx * 1.5, 0.530 + h, dz * 1.5), r) for dx, dz, h, r in ((0, 0, 0.250, 0.040), (0.070, 0.045, 0.150, 0.026), (0.020, -0.085, 0.160, 0.026), (-0.070, 0.050, 0.140, 0.026))], 44)
@@ -392,7 +393,7 @@ def orc_bloodpit(m):
 @sculpture
 def orc_ravagers_den(m):
     """A rickety tower of logs and scrap with a pair of cannons on top."""
-    k = Hold(m, 3.0, 0.4667)
+    k = Hold(m, 2.94, 0.4667)
     k.ground(0.045)
     k.palisade((0.340, 0.355), 0.03, 0.255, 26, 0.020, 0.8, (-0.070, 0), tris=440, plates=0.45)
     k.sheet(at(-0.070, 0.262, 0), (0.310, 0.014, 0.325), hexa("5a4632"), 0.012, tris=70)
@@ -419,13 +420,13 @@ def orc_ravagers_den(m):
     k.crate(0.330, -0.360, 0.044, 24)
     k.crate(0.400, 0.180, 0.030, 5)
     k.crate(-0.360, 0.400, 0.030, 5)
-    k.horns([((-0.070 + 0.335 * sx, 0.235, 0.345 * sz), (-0.070 + 0.355 * sx, 0.420, 0.375 * sz), 0.024) for sx in (1, -1) for sz in (1, -1)] + [((-0.240, 0.590, s * 0.200), (-0.270, 0.740, s * 0.220), 0.022) for s in (1, -1)] + [((-0.180, 0.735, 0), (-0.215, 0.880, 0), 0.028), ((0.155, 0.590, 0.205), (0.175, 0.690, 0.225), 0.018), ((0.155, 0.590, -0.205), (0.175, 0.690, -0.225), 0.018)], 36)
+    k.horns([((-0.070 + 0.290 * sx, 0.255, 0.305 * sz), (-0.070 + 0.320 * sx, 0.440, 0.340 * sz), 0.024) for sx in (1, -1) for sz in (1, -1)] + [((-0.240, 0.590, s * 0.200), (-0.270, 0.740, s * 0.220), 0.022) for s in (1, -1)] + [((-0.180, 0.735, 0), (-0.215, 0.880, 0), 0.028), ((0.155, 0.590, 0.205), (0.175, 0.690, 0.225), 0.018), ((0.155, 0.590, -0.205), (0.175, 0.690, -0.225), 0.018)], 36)
 
 
 @sculpture
 def orc_warboss_foundry(m):
     """A shack full of violet flasks, ringed with spikes, a dish on its roof listening to nobody knows what."""
-    k = Hold(m, 3.0, 0.4667)
+    k = Hold(m, 2.94, 0.4667)
     k.ground(0.045)
     k.palisade((0.300, 0.335), 0.03, 0.290, 24, 0.015, 0.8, (-0.130, 0), tris=420, plates=0.40)
     k.logs([[(0.255, 0.03, z, 0.024), (0.250, 0.330, z, 0.020)] for z in (-0.330, -0.120, 0.120, 0.330)] + [[(0.250, 0.310, -0.350, 0.018), (0.250, 0.310, 0.350, 0.018)]], 180)
@@ -462,10 +463,10 @@ def orc_warboss_foundry(m):
 @sculpture
 def orc_warcrusher_depot(m):
     """A domed arena of nailed iron, ringed with tall spikes, with a gate like the mouth of a furnace."""
-    k = Hold(m, 3.0, 0.4667)
+    k = Hold(m, 2.94, 0.4667)
     k.ground(0.045)
     k.palisade((0.375, 0.395), 0.03, 0.370, 32, 0.030, 0.15, (-0.055, 0), tris=640, plates=0.55)
-    k.dome((-0.055, 0.350, 0), (0.365, 0.175, 0.385), 14, 0.355, 460, team=lambda n: n % 2 < 0.5)
+    k.dome((-0.055, 0.350, 0), (0.365, 0.175, 0.385), 14, 0.355, 460, team=lambda n: n % 3 > 0.5)
     k.dome((-0.055, 0.480, 0), (0.130, 0.080, 0.140), 8, 0.480, 130, colour=RUSTY * 1.5)
     skip = lambda a: abs(a) < 0.45
     k.logs([[(x + 0.014 * cos(a), 0.02, z + 0.014 * sin(a), 0.030), (x - 0.015 * cos(a), 0.385, z - 0.015 * sin(a), 0.025)] for i, a, x, z in ring(12, 0.378, 0.398, (-0.055, 0), 0.262, skip)], 330)
@@ -487,7 +488,7 @@ def orc_warcrusher_depot(m):
 @sculpture
 def orc_scrapworks(m):
     """A gantry of rusty yellow iron over a half-built war machine, a forge burning beside it."""
-    k = Hold(m, 4.0, 0.475)
+    k = Hold(m, 3.94, 0.475)
     k.ground(0.045)
     for s in (1, -1):
         for x in (0.120, -0.200):
