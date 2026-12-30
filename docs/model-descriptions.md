@@ -1267,3 +1267,5 @@ Not built or changed until the owner says what they should look like:
 | `orc_skullbreaker_turret` | 8 of 8 | |
 | `orc_skymauler_flak_tower` | 7 of 8 | Fire-lit gaps: only the door is lit |
 | `orc_drop_pod` | 8 of 8 | No picture; made in the style of the race |
+| `orc_warlords_landing` | 7 of 8 | Tent cloth at the side: only two small awnings. The skull is too round |
+| `orc_warcrusher_depot` | 8 of 8 | |
