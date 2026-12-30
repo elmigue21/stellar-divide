@@ -15,7 +15,7 @@ def shell(c):
     first, second, tone = cells(c.p * T(0.8, 1.2, 1), 11 / r)
     seam = second - first
     c.albedo = VOID * (0.55 + 0.60 * tone + 0.45 * noise(c.p, 24 / r, 3))[:, None]
-    c.albedo = mix(c.albedo, hexa("9a97a6").expand(len(c.p), 3), step(0.15, 0.65, c.edge) * 0.65)
+    c.albedo = mix(c.albedo, hexa("9a97a6").expand(len(c.p), 3), step(0.30, 0.90, c.edge) * 0.30)
     c.albedo = mix(c.albedo, hexa("3a100e").expand(len(c.p), 3), step(0.05, 0.01, seam) * 0.8)
     c.rough = 0.20 + 0.25 * noise(c.p, 40 / r, 2)
     c.glow = BLOOD * (step(0.05, 0.01, seam) * step(0.52, 0.64, noise(c.p, 5 / r, 2)) * 0.45)[:, None]
@@ -128,7 +128,7 @@ def slabs(p):
 @sculpture
 def alien_large(m):
     """The Thornbeast: a crag on four pillars, crystals down its back, tusks like ploughs."""
-    m.scale = 1.48, 1.52, 1.48
+    m.scale = 1.46, 1.52, 1.48
     m.reach = 1.35
     body = tubes([spline([(-0.46, 0.50, 0, 0.170), (-0.24, 0.62, 0, 0.255), (0.04, 0.72, 0, 0.290), (0.24, 0.72, 0, 0.225)]), [(0.10, 0.74, 0.20, 0.180), (0.10, 0.74, -0.20, 0.180)]], 0.06)
     m.part("Body", "Main", body, crag, 760, slabs, 150)
@@ -185,7 +185,7 @@ def carapace(colour, rim, light, amount=0.45):
         r = c.model.reach
         first, second, tone = cells(c.p * T(0.8, 1.2, 1), 10 / r)
         c.albedo = colour * (0.50 + 0.60 * tone + 0.45 * noise(c.p, 24 / r, 3))[:, None]
-        c.albedo = mix(c.albedo, rim.expand(len(c.p), 3), step(0.15, 0.65, c.edge) * 0.65)
+        c.albedo = mix(c.albedo, rim.expand(len(c.p), 3), step(0.30, 0.90, c.edge) * 0.30)
         c.albedo = c.albedo * (1 - 0.45 * step(0.045, 0.01, second - first))[:, None]
         c.rough = 0.25 + 0.25 * noise(c.p, 40 / r, 2)
         c.glow = light * (step(0.06, 0.01, second - first) * step(0.50, 0.62, noise(c.p, 5 / r, 2)) * amount)[:, None]
@@ -215,7 +215,7 @@ def alien_wraith(m):
     """The Nexus Wraith: shards of violet crystal hung round one burning eye, drifting on nothing."""
     m.scale = 1.42, 1.42, 1.42
     m.reach = 1.3
-    dark = carapace(hexa("3a2a5c"), hexa("c3a0ff"), VIOLET, 0.8)
+    dark = carapace(hexa("281c44"), hexa("c3a0ff"), VIOLET, 0.8)
     # The core is a tapering splinter with the eye in it
     core = lambda p: smax(tubes([spline([(-0.06, 1.080, 0, 0.115), (0.02, 0.950, 0, 0.165), (0.0, 0.760, 0, 0.120), (0.05, 0.560, 0, 0.012)], 6)], 0.02)(p), p[:, 2].abs() - 0.130, 0.02)
     m.part("Body", "Main", core, dark, 420, lambda p: 0.018 * cells(p, 10)[2] + 0.004 * noise(p, 30, 2), 130)
@@ -231,7 +231,7 @@ def alien_wraith(m):
     # Loose splinters below, the longest almost touching the ground
     for x, y0, y1, z, r in ((0.04, 0.500, 0.010, 0.090, 0.066), (0.05, 0.440, 0.040, -0.095, 0.062), (-0.12, 0.480, 0.220, 0.010, 0.036)):
         shard = tubes([[(x, y0, z, 0.003), (x, y0 * 0.72 + y1 * 0.28, z, r)], [(x, y0 * 0.72 + y1 * 0.28, z, r), (x + 0.03, y1, z, 0.002)]])
-        m.part("Body", "Main", shard, lambda c: (dark(c), over(c, step(0.35, 0.65, noise(c.p, 12, 2)) * 0.8, shine, VIOLET * 0.8)), 60, lambda p: 0.010 * cells(p, 16)[2])
+        m.part("Body", "Main", shard, lambda c: (dark(c), over(c, step(0.55, 0.75, noise(c.p, 12, 2)) * 0.8, shine, VIOLET * 0.8)), 60, lambda p: 0.010 * cells(p, 16)[2])
     # Arms: a shoulder of crystal and three sickles curving down
     for node, s in (("ArmL", -1), ("ArmR", 1)):
         m.node(node, (0, 1.02, s * 0.15))
@@ -258,7 +258,7 @@ def alien_hive(m):
     """The Hive Swarm's mother: a hunched insect on blades, sacs of amber swelling out of her back."""
     m.scale = 1.40, 1.52, 1.40
     m.reach = 1.3
-    brown = carapace(hexa("4a2f26"), hexa("e08a4a"), AMBER, 0.20)
+    brown = carapace(hexa("38231c"), hexa("e08a4a"), AMBER, 0.20)
     body = tubes([spline([(-0.36, 0.600, 0, 0.170), (-0.14, 0.740, 0, 0.190), (0.10, 0.800, 0, 0.165), (0.26, 0.760, 0, 0.115)])], 0.04)
     m.part("Body", "Main", body, brown, 420, plated, 130)
     for x, y, a, tilt in ((0.080, 0.850, (0.170, 0.150, 0.235), 16), (-0.110, 0.850, (0.170, 0.140, 0.245), -6), (-0.290, 0.760, (0.160, 0.130, 0.200), -30)):

@@ -1254,3 +1254,8 @@ Not built or changed until the owner says what they should look like:
 | `human_worker` | 8 of 8 | |
 | `elf_thornling` | 8 of 8 | |
 | `dwarf_ironguard` | 7 of 8 | Pistol: the game gives this unit a hammer |
+| `alien_small` | 7 of 8 | Head low: it is carried a little above the back |
+| `alien_large` | 8 of 8 | |
+| `alien_wraith` | 7 of 8 | Jagged body: it is rounded, with cracks painted on |
+| `alien_hive` | 7 of 8 | Overlapping plates on the back: the spikes hide them |
+| `alien_ray` | 7 of 8 | Dark head with teal eyes: the mantle hides most of it |
