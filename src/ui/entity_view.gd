@@ -366,9 +366,18 @@ func chest() -> Vector3:
 
 
 ## Finds the foremost points of whatever holds the weapon: what is on top, else the arms, else the body.
+## Weapons held another way say where in data/weapons.json: a part, or "back" for what grows on it.
 func _find_muzzles() -> void:
+	var from: String = weapon.get("from", "")
+	if from == "back":
+		var body := find_child("Body", true, false) as MeshInstance3D
+		for spot in _tops(body):
+			_muzzles.append([body, spot])
+		return
 	var holders: Array[Node] = [_turret]
-	if _turret == null:
+	if from != "":
+		holders = [find_child(from, true, false)]
+	elif _turret == null:
 		holders = [find_child("ArmR", true, false)]
 		if weapon.get("both", false):
 			holders.append(find_child("ArmL", true, false))
@@ -378,6 +387,18 @@ func _find_muzzles() -> void:
 		if part is MeshInstance3D:
 			for spot in _foremost(part):
 				_muzzles.append([part, spot])
+
+
+## The highest points of a part: in the middle, on the left and on the right.
+static func _tops(part: MeshInstance3D) -> Array[Vector3]:
+	var box := part.mesh.get_aabb()
+	var tops: Array[Vector3] = [Vector3.DOWN * INF, Vector3.DOWN * INF, Vector3.DOWN * INF]
+	for i in part.mesh.get_surface_count():
+		for p: Vector3 in part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			var third := clampi(int((p.z - box.position.z) / box.size.z * 3.0), 0, 2)
+			if p.y > tops[third].y:
+				tops[third] = p
+	return [tops[1], tops[0], tops[2]]
 
 
 ## The front end of a part, or both ends when there is one on each side.

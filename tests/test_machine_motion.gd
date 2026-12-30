@@ -157,18 +157,31 @@ func test_crawlers_haul_with_a_winch(t: T) -> void:
 	var least := 1.0
 	var most := 0.0
 	var wound := _part(view, "Winch").basis
+	var body := _part(view, "Body")
+	var level := 0.0
+	var strained := 0.0
+	var trembling := [INF, -INF]
+	var rolled: float = view.motion.rolled(0.0)
 	for i in roundi(4.0 / DT):
 		view.animate(DT, 0.0, true)
 		var pull := view.motion.tension()
 		if pull <= least:
 			least = pull
 			slack = model.position.x
+			level = body.rotation.z
 		if pull >= most:
 			most = pull
 			taut = model.position.x
+			strained = body.rotation.z
+		if pull > 0.97:
+			trembling[0] = minf(trembling[0], body.rotation.z)
+			trembling[1] = maxf(trembling[1], body.rotation.z)
 	t.ok(least < 0.05 and most > 0.95, "lets out and hauls in")
 	t.ok(taut < slack - 0.25, "backing away from the building, %.2f to %.2f" % [slack, taut])
 	t.ok(not wound.is_equal_approx(_part(view, "Winch").basis), "and the drum turns")
+	t.ok(strained < level - 0.1, "the rope drags its back up and its nose down, %.2f to %.2f" % [level, strained])
+	t.ok(trembling[1] - trembling[0] > 0.015, "it trembles against the pull, %.3f" % (trembling[1] - trembling[0]))
+	t.ok(view.motion.rolled(0.0) < rolled - 0.3, "and its tracks slip backwards, %.2f" % (view.motion.rolled(0.0) - rolled))
 	t.ok(view.has_winch(), "the rope ends there")
 	t.ok(view.hand().distance_to(_at(view, "Winch")) < 0.01, "right on the drum")
 	view.free()

@@ -12,6 +12,8 @@ const MELEE_REACH := 2.5
 const ALERT_SECONDS := 1.6
 const FALL := 1.0
 const SINK := 1.4
+## How far over something on all fours rolls when it dies.
+const ROLL := 1.4
 
 ## Poses are [arm raise, arm sweep, twist, lean, push, crouch, other arm]; push and crouch are
 ## shares of the leg. Each attack is a wind-up pose and a strike pose. An eighth number rolls the
@@ -35,6 +37,7 @@ const AIMS := {
 	"launch": [[0.05, 0.0, -0.12, -0.14, 0.08, 0.26, 0.2], [0.15, 0.0, 0.12, 0.22, -0.4, 0.12, -0.3], 0.24, 0.55, 0.0, 0.0],
 	"lob": [[-0.5, 0.0, -0.35, -0.2, -0.05, 0.32, -0.4], [0.9, 0.0, 0.4, 0.24, 0.08, -0.05, 0.6], 0.24, 0.5, 0.0, 0.1],
 	"puff": [[-0.4, 0.0, 0.0, 0.3, -0.22, 0.05, -0.4], [0.6, 0.0, 0.0, -0.36, 0.3, 0.16, 0.6], 0.26, 0.45, 0.0, 0.16],
+	"bow": [[0.06, 0.0, -0.2, 0.12, -0.12, 0.16, 0.06], [-0.7, -0.5, 0.16, 0.08, -0.2, 0.06, -0.14], 0.32, 0.5, 0.0, 0.0],
 	"cast": [[1.9, -0.6, -0.7, 0.24, -0.2, 0.08, -0.6], [1.2, 0.3, 0.6, -0.3, 0.34, 0.14, 0.7], 0.28, 0.5, 0.0, 0.0],
 	"cannon": [[-0.05, 0.0, 0.0, -0.08, 0.06, 0.1, -0.05], [0.16, 0.0, 0.05, 0.1, -0.34, 0.12, 0.16], 0.16, 0.55, 0.0, 0.0],
 	"barrage": [[-0.1, 0.0, 0.0, -0.14, 0.05, 0.22, -0.1], [0.3, 0.0, 0.0, 0.2, -0.22, 0.14, 0.3], 0.22, 0.5, 0.7, 0.05],
@@ -109,6 +112,10 @@ var _work := 0.0
 var _landed := 0
 var _death := 0.0
 var _fall_side := 1.0
+## Walks on its hands too, so it falls onto its side.
+var _on_fours := false
+## How high it has to lie for nothing to stick through the ground.
+var _lying := 0.0
 
 
 func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapon := {}) -> void:
@@ -153,6 +160,7 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 			part.set_surface_override_material(i, _figure_paint(part.get_active_material(i)))
 	if _body != null:
 		_body.set_instance_shader_parameter("build", Vector4(_waist, shoulder, height * 0.24, _rest[_body].origin.y))
+	_on_fours = _has_legs and _arms[1] is MeshInstance3D and _rest[_arms[1]].origin.y + _arms[1].mesh.get_aabb().position.y < height * 0.05
 	loose = LooseParts.new(model)
 	for i in 2:
 		if _legs[i] != null:
@@ -209,6 +217,20 @@ func flinch(strength: float) -> void:
 func die() -> void:
 	dead = true
 	_fall_side = 1.0 if fmod(_seed * 3.0, 2.0) < 1.3 else -1.0
+	if _on_fours:
+		_lying = -_lowest(Basis(Vector3.RIGHT, ROLL * _fall_side))
+
+
+## The lowest point of the whole model once it is turned this way.
+func _lowest(turned: Basis) -> float:
+	var low := INF
+	for part: Node3D in _rest:
+		if part is MeshInstance3D:
+			var at := Transform3D(turned) * _rest[part]
+			for i: int in part.mesh.get_surface_count():
+				for p: Vector3 in part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+					low = minf(low, (at * p).y)
+	return low
 
 
 ## The far end of whatever an arm holds, from the shoulder.
@@ -342,7 +364,9 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 		_body.set_instance_shader_parameter("bend", Vector4(torso.x, torso.y, torso.z, 1.0))
 	var upper := Basis(Vector3.BACK, torso.y) * Basis(Vector3.RIGHT, torso.z) * Basis(Vector3.UP, torso.x)
 	# Arms trail a little behind the legs.
-	var late := cos((phase - 0.07) * TAU) * _going * (0.75 if melee else 0.22) * easy
+	var late := cos((phase - 0.07) * TAU) * _going * (0.75 if melee or _on_fours else 0.22) * easy
+	# Hands that carry weight stay on the ground while the body dips.
+	var planted_hands := Vector3(0.0 if melee else -hips.x, -hips.y, 0) if _on_fours else Vector3.ZERO
 	for i in 2:
 		if _arms[i] != null:
 			var sign := 1.0 if i == 1 else -1.0
@@ -350,7 +374,7 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 			var raise: float = (pose[0] if mine else pose[6]) + late * sign + breath * 0.035 * idle - _lean.y * 0.03
 			var sweep: float = pose[1] * sign if mine else 0.0
 			var roll: float = pose[7] * (_wrist if _attack == SLASH else 1.0) * sign if mine and (i == 1 or _pair) else 0.0
-			_place(_arms[i], upper, Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, raise) * Basis(Vector3.DOWN, roll))
+			_place(_arms[i], upper, Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, raise) * Basis(Vector3.DOWN, roll), planted_hands)
 	if _turret != null:
 		var kick := Vector3((pose[4] * 0.6 if not melee else 0.0) * _leg, 0, 0)
 		var pitch: float = pose[3] * 1.2 if melee else pose[0] * 0.35
@@ -467,6 +491,10 @@ func _action(delta: float, working: bool) -> Array[float]:
 	var pose := _blend(_attack, _act if _act >= 0.0 else 1000.0, spans, _hold)
 	if not melee and _act >= 0.0:
 		_add_shooting(pose, spans)
+		if _on_fours:
+			# It stands on its hands, so they stay down while the rest of it heaves.
+			pose[0] = -pose[3]
+			pose[6] = -pose[3]
 	return pose
 
 
@@ -538,6 +566,9 @@ func _spring(now: Vector2, target: float, delta: float) -> Vector2:
 ## Knees give way, it topples faster and faster, bounces once, lies still, then sinks.
 func _die_away(delta: float) -> void:
 	_death += delta / lerpf(0.85, 1.5, weight) if _death < FALL else delta
+	if _on_fours:
+		_roll_over()
+		return
 	var buckle := smoothstep(0.0, 0.3, _death)
 	var u := clampf((_death - 0.18) / 0.55, 0.0, 1.0)
 	var fallen := u * u * u
@@ -567,3 +598,28 @@ func _die_away(delta: float) -> void:
 			_legs[i].set_instance_shader_parameter("bend", Vector4(-2.0 * bent, bent, _bends[i].ankle.y, 2.0))
 	if _turret != null:
 		_place(_turret, upper, Basis(Vector3.BACK, 0.4 * flung))
+
+
+## All four legs give way, its chest drops, and it rolls onto its side and lies there.
+func _roll_over() -> void:
+	var buckle := smoothstep(0.0, 0.3, _death)
+	var u := clampf((_death - 0.22) / 0.5, 0.0, 1.0)
+	var fallen := u * u
+	if _death > 0.72:
+		fallen -= 0.05 * sin(PI * clampf((_death - 0.72) / 0.2, 0.0, 1.0))
+	var slack := buckle * (1.0 - fallen)
+	var sunk := clampf((_death - FALL - 0.6) / (SINK - 0.6), 0.0, 1.0)
+	_model.rotation = Vector3(ROLL * fallen * _fall_side, 0, -0.14 * slack)
+	_model.scale = Vector3.ONE
+	_model.position = Vector3(0, _lying * fallen - 0.22 * _leg * slack - sunk * sunk * _tall * 0.8, -0.35 * _tall * fallen * _fall_side)
+	torso = Vector3(0, -0.22 * slack, 0)
+	if _body != null:
+		_body.set_instance_shader_parameter("bend", Vector4(torso.x, torso.y, torso.z, 1.0))
+	var upper := Basis(Vector3.BACK, torso.y)
+	for i in 2:
+		var sign := 1.0 if i == 1 else -1.0
+		if _arms[i] != null:
+			_place(_arms[i], upper, Basis(Vector3.BACK, 0.7 * slack + (0.25 + 0.15 * sign) * fallen))
+		if _legs[i] != null:
+			_legs[i].transform = Transform3D(Basis(Vector3.BACK, 0.5 * slack - (0.2 - 0.15 * sign) * fallen) * _rest[_legs[i]].basis, _rest[_legs[i]].origin)
+			_legs[i].set_instance_shader_parameter("bend", Vector4(-0.9 * slack, 0.4 * slack, _bends[i].ankle.y, 2.0))

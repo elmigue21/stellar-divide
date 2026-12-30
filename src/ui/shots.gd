@@ -224,13 +224,18 @@ func _round(view: EntityView, weapon: Dictionary, target: Vector3, i: int) -> vo
 				else:
 					_bit(SMOKE, spot, _scatter() * 0.2, HAZE if fiery else color, 0.45, 0.08 * size, 0.2 * size, {after = t})
 			_blast(to, ground, color, 0.8 * size, weapon.burst, time)
-		"vine":
-			_bit(VINE, from, way, color, 0.62, 0.42 * size, 0.34 * size, {})
-			for n in _some(5):
-				_bit(LEAF, from + way * randf(), _scatter() * 1.2, color.lightened(0.15), 0.7, 0.1, 0.08, {after = 0.12, fall = 3.0})
-			_bit(STAR, to, ahead, Color("d8ff9a"), 0.12, 0.3, 0.5, {after = 0.13})
-			_puff(to, color, 0.4, 2, 0.13)
-			_sparks(to, -ahead, Color("d8ff9a"), 5, 0.13)
+		"arrow":
+			_bit(THORN, from, way / time, color, time, 0.07 * size, 0.07 * size, {long = 0.75 * size, bright = 1.3})
+			_bit(GLOW, from, way / time, color, time, 0.24 * size, 0.24 * size, {})
+			for n in _some(int(way.length())):
+				var along := randf()
+				_bit(LEAF, from + way * along, _scatter() * 0.6, color.lightened(0.15), 0.6, 0.09, 0.06, {after = time * along, fall = 3.0})
+			_sparks(to, -ahead, color, 4, time)
+			# Vines spring up around whatever it hits and hold it back.
+			var foot := Vector3(to.x, ground + 0.05, to.z)
+			for n in 4:
+				var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * (n + randf() * 0.5) / 4.0)
+				_bit(VINE, foot + out * 0.55, Vector3.UP * 1.1 * size - out * 0.4, color.darkened(0.25), 0.8, 0.26 * size, 0.2 * size, {after = time})
 		"thorns":
 			_bit(THORN, from, way / time, color, time, 0.09 * size, 0.09 * size, {long = 0.45 * size})
 			_bit(LEAF, from, ahead * 2.0 + _scatter(), color, 0.5, 0.1, 0.08, {fall = 5.0})

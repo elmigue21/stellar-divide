@@ -245,12 +245,13 @@ func _bend(part: Node3D, own: Basis) -> void:
 	part.transform = Transform3D(own * rest.basis, rest.origin)
 
 
-## Backs away with all its weight, arm held high, then creeps up again while the rope slackens.
+## Backs away with all its weight, arm held high, trembling with the strain, then creeps up again while the rope slackens.
 func _haul() -> Array[float]:
 	var pull := tension()
 	var dip := sin(PI * clampf((_work - 0.08) / 0.2, 0.0, 1.0)) * 0.18
 	var u := pull - dip
-	return [0.45 + 0.35 * u, 0.3, 0.2, -0.13 * u, 0.4 - 1.5 * u, 0.15 * u, 0.0, 0.0]
+	var shake := smoothstep(0.6, 1.0, u)
+	return [0.45 + 0.35 * u, 0.3, 0.2, -0.14 * u + sin(_age * 53.0) * 0.014 * shake, 0.4 - 1.5 * u + sin(_age * 41.0) * 0.03 * shake, 0.15 * u, 0.0, 0.0]
 
 
 ## Wheels splay and it drops on its belly, or it loses its lift, rolls over and hits the ground.

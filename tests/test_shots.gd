@@ -40,7 +40,7 @@ func test_every_shot_shows(t: T) -> void:
 	for id: StringName in _shooters(defs):
 		var view := EntityView.make(id, defs, 0)
 		var end := view.muzzle()
-		t.ok(end.is_finite() and end.x > 0.1 and end.y > 0.2 and end.y < view.height * 1.1, "%s shoots from its front, %s" % [id, end])
+		t.ok(end.is_finite() and (end.x > 0.1 or view.weapon.get("from") == "back") and end.y > 0.2 and end.y < view.height * 1.1, "%s shoots from its front, %s" % [id, end])
 		var before := shots.drawn
 		shots.fire(view, view.weapon, Vector3(6, 1, 0))
 		t.ok(shots.drawn > before, "%s shows at once" % id)
@@ -97,6 +97,20 @@ func test_a_flamethrower_sweeps_while_it_burns(t: T) -> void:
 		view.animate(1.0 / 60.0, 0.0)
 		twist.append(view.motion.torso.x)
 	t.ok(twist.max() > 0.12 and twist.min() < -0.12, "from side to side, %.2f to %.2f" % [twist.min(), twist.max()])
+	view.free()
+
+
+func test_elves_and_humans_attack_as_in_their_pictures(t: T) -> void:
+	var defs := Defs.load_all()
+	t.eq(defs.weapon(&"elf_vineweaver").shot, "arrow", "an archer")
+	t.eq(defs.weapon(&"elf_vineweaver").pose, "bow", "who draws a bow")
+	t.ok(not defs.weapon(&"elf_sylvan_stalker").has("pair"), "one blade")
+	t.eq(defs.weapon(&"elf_sporeling").pose, "lob", "throws what it holds")
+	t.ok(defs.weapon(&"human_atlas").rounds >= 5, "a rotary cannon")
+	var view := EntityView.make(&"elf_spore_titan", defs, 0)
+	var ends := range(3).map(func(i: int) -> Vector3: return view.muzzle(i))
+	t.ok(ends.all(func(end: Vector3) -> bool: return end.y > view.height * 0.6), "spores leave the mushrooms on its back, %s" % [ends])
+	t.ok(ends[1].distance_to(ends[2]) > 0.8, "each from its own")
 	view.free()
 
 

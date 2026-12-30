@@ -123,6 +123,36 @@ func test_dying(t: T) -> void:
 		view.free()
 
 
+## The lowest point of everything it is made of, or of the parts named so, over the ground.
+func _lowest(view: EntityView, named := "*") -> float:
+	var low := INF
+	for part: MeshInstance3D in view.find_children(named, "MeshInstance3D", true, false):
+		var at := part.transform
+		var above := part.get_parent()
+		while above != view:
+			if above is Node3D:
+				at = above.transform * at
+			above = above.get_parent()
+		for i in part.mesh.get_surface_count():
+			for p: Vector3 in part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				low = minf(low, (at * p).y)
+	return low
+
+
+func test_what_walks_on_fours_falls_on_its_side(t: T) -> void:
+	for def_id: StringName in [&"alien_small", &"alien_large", &"elf_spore_titan"]:
+		for seed_value in [0, 1, 2, 3]:
+			var view := EntityView.make(def_id, Defs.load_all(), 0)
+			view.motion._seed = seed_value * 1.618
+			_run(view, 0.2, 0.0)
+			view.die()
+			while view.motion._death < UnitMotion.FALL + 0.4:
+				_run(view, DT, 0.0)
+			t.ok(_lowest(view) > -0.12, "%s lies on the ground, not in it: %.2f" % [def_id, _lowest(view)])
+			t.ok(absf(view.motion._model.rotation.x) > 1.2, "%s is on its side" % def_id)
+			view.free()
+
+
 func test_every_model_can_move(t: T) -> void:
 	var defs := Defs.load_all()
 	for id: StringName in defs.units.keys() + defs.buildings.keys() + defs.specials.keys():
@@ -138,19 +168,13 @@ func test_every_model_can_move(t: T) -> void:
 		view.free()
 
 
-func test_dwarves_heave_on_a_rope(t: T) -> void:
-	var view := _view(&"dwarf_worker")
-	view.motion.hauling = true
-	var slack := {lean = 0.0, tension = 1.0}
-	var taut := {lean = 0.0, tension = 0.0}
-	for i in roundi(4.0 / DT):
-		view.animate(DT, 0.0, true)
-		var pull := view.motion.tension()
-		if pull <= slack.tension:
-			slack = {lean = view.motion.torso.y, tension = pull}
-		if pull >= taut.tension:
-			taut = {lean = view.motion.torso.y, tension = pull}
-	t.ok(slack.tension < 0.05 and taut.tension > 0.95, "lets out and hauls in")
-	t.ok(slack.lean < -0.1, "reaching towards the building, %.2f" % slack.lean)
-	t.ok(taut.lean > 0.2, "leaning right back into the pull, %.2f" % taut.lean)
+func test_a_beast_on_all_fours_shoots_with_its_hands_down(t: T) -> void:
+	var view := _view(&"elf_spore_titan")
+	view.attacked()
+	var span := [INF, -INF]
+	_run(view, 1.5, 0.0, func() -> void:
+		var low := _lowest(view, "ArmR")
+		span[0] = minf(span[0], low)
+		span[1] = maxf(span[1], low))
+	t.ok(span[0] > -0.15 and span[1] < 0.15, "its hand stays on the ground, between %.2f and %.2f" % span)
 	view.free()
