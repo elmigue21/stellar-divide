@@ -1269,3 +1269,14 @@ Not built or changed until the owner says what they should look like:
 | `orc_drop_pod` | 8 of 8 | No picture; made in the style of the race |
 | `orc_warlords_landing` | 7 of 8 | Tent cloth at the side: only two small awnings. The skull is too round |
 | `orc_warcrusher_depot` | 8 of 8 | |
+| `dwarf_worldforge_citadel` | 7 of 8 | Rock towers leaning in: they stand nearly straight. Banners are in the team colour |
+| `dwarf_deepcore_extractor` | 8 of 8 | |
+| `dwarf_runebound_hall` | 7 of 8 | Gold bands on the horns: gold tips and lit runes instead |
+| `dwarf_thunderforge_arsenal` | 8 of 8 | |
+| `dwarf_grand_anvil` | 8 of 8 | |
+| `dwarf_ironclad_bastion` | 7 of 8 | Wide and low: it is nearly as tall as wide. The mask is plainer than the picture |
+| `dwarf_titanforge` | 7 of 8 | Mech grey and gold: its plates are in the team colour, and it is slimmer |
+| `dwarf_stonebreaker_cannon` | 8 of 8 | |
+| `dwarf_stormhammer_battery` | 8 of 8 | |
+| `dwarf_stonebreaker_cannon_mobile` | 7 of 8 | No picture. Low and wide: the legs make it tall |
+| `dwarf_stormhammer_battery_mobile` | 8 of 8 | No picture |
