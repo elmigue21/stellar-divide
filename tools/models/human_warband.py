@@ -71,7 +71,7 @@ class Trooper(Power):
             self.slab(name, lambda p, f=thigh, s=s: f(p) - T(0.034, 0.020, s * 0.034), (0.088, 0.070, 0.082), 0.036, (-0.12, -0.12), tris=70, team=True)
             if shins:
                 shin = along(knee, (knee[0] - 0.070, 0.110, knee[2] * 1.25))
-                self.slab(name, lambda p, f=shin: f(p) - T(0.052, -0.010, 0), (0.036, 0.095, 0.058), 0.018, (-0.10, -0.10), tris=50, team=True)
+                self.slab(name, lambda p, f=shin: f(p) - T(0.052, -0.010, 0), (0.040, 0.125, 0.074), 0.020, (-0.10, -0.10), tris=50, team=True)
 
     def stand(self, wide=1.0, stride=0.0):
         """Legs planted apart."""

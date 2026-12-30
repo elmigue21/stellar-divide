@@ -1292,3 +1292,13 @@ Not built or changed until the owner says what they should look like:
 | `dwarf_behemoth` | 7 of 8 | Wider than tall: it is about as tall as wide. Much of its yellow is in the team colour |
 | `dwarf_iron_golem` | 8 of 8 | |
 | `dwarf_worker` | 7 of 8 | Bronze claw blades: they are pale steel |
+| `human_breacher` | 8 of 8 | |
+| `human_juggernaut` | 8 of 8 | |
+| `human_rifleman` | 8 of 8 | |
+| `human_marksman` | 7 of 8 | Rifle as long as the body is tall: it is about two thirds of that |
+| `human_suppressor` | 8 of 8 | |
+| `human_aegis` | 8 of 8 | The shield is lit but not see-through |
+| `human_demolisher` | 7 of 8 | Tan-white plates: only the knees and one shoulder, the rest is grey steel |
+| `human_incinerator` | 7 of 8 | Scorched white plates: they are plain grey steel |
+| `human_atlas` | 8 of 8 | |
+| `human_paladin` | 7 of 8 | Clear barrier: it is lit but not see-through |
