@@ -1,6 +1,7 @@
 extends SceneTree
 ## Plays real matches between separate Godot processes on this PC.
 ## The process started without a role hosts; it launches the others and checks how they ended.
+## Uses port 7777; to pick another, pass `host <port>`.
 
 const LIMIT_SECONDS := 55.0
 
@@ -20,7 +21,7 @@ func _initialize() -> void:
 	if OS.get_cmdline_user_args().size() > 1:
 		session.port = int(OS.get_cmdline_user_args()[1])
 	# The window test's guest has to outlast that test.
-	var limit := 90.0 if OS.get_cmdline_user_args().has("guest") else LIMIT_SECONDS
+	var limit := 130.0 if OS.get_cmdline_user_args().has("guest") else LIMIT_SECONDS
 	create_timer(limit).timeout.connect(func() -> void:
 		print("FAIL %s: ran out of time" % role)
 		quit(1))
@@ -31,7 +32,7 @@ func _play() -> void:
 	match role:
 		"host": await _host()
 		"second_host":
-			check(session.host("B") == "Could not host: port 7777 is already in use.", "says the port is taken")
+			check(session.host("B") == "Could not host: port %d is already in use. Is another copy of the game open?" % session.port, "says the port is taken")
 		"no_answer":
 			session.port = 7799
 			var began := Time.get_ticks_msec()
@@ -86,9 +87,19 @@ func _host() -> void:
 	var quitter := _launch("quitter")
 	await _until(func() -> bool: return session.players.size() == 2)
 	session.start_match()
-	await session.state.ended
-	check(session.state.defeated.has(1), "a player who crashes is out")
+	await session.state.side_taken_over
+	check(session.state.taken_over.has(1) and session._host.sim.sides[1].alive, "a computer plays on for a player who crashes")
 	await _until(func() -> bool: return not OS.is_process_running(quitter))
+	session.host("Host")
+	session.add_computer()
+	session.add_computer()
+	session.set_computer_choice(-2, &"orc", 0)
+	check(session.players.map(func(p: Dictionary) -> String: return p.name) == ["Host", "Computer 1", "Computer 2"], "adds computers")
+	check(session.players[2].race == &"orc" and session.players[2].team == 0, "the host picks for them")
+	session.remove_computer(-1)
+	session.start_match()
+	await create_timer(1.0).timeout
+	check(session._host.sim.sides.size() == 2 and session._host._computers.keys() == [1], "and plays against them")
 	session.host("Host")
 	var orphan := _launch("orphan")
 	await _until(func() -> bool: return session.players.size() == 2)
@@ -121,7 +132,7 @@ func _train_worker() -> void:
 
 func _launch(new_role: String) -> int:
 	return OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-			"-s", "tests/net_check.gd", "--", new_role])
+			"-s", "tests/net_check.gd", "--", new_role, str(session.port)])
 
 
 func _expect_success(pid: int) -> void:

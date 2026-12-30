@@ -1,9 +1,17 @@
 class_name Network
 extends RefCounted
-## The elves' vine network: what is connected, where they may build, and healing sprouts.
+## The elves' roots: they creep over the ground around everything that hangs together with an
+## Elderheart, and elves can only build on them. Also the healing sprouts.
 
+## How far roots get, in metres, and the same in the tenths they are counted in.
 const REACH := 12.0
+const FULL := 120
 const REFRESH_STEPS := 5
+## Tenths of a metre at every refresh: 0.4 m a second outward, three times that
+## from an Elderheart, and four times when cut off.
+const GROWTH := 1
+const HEART_GROWTH := 3
+const WITHER := 4
 
 
 static func step(sim: Sim) -> void:
@@ -24,39 +32,62 @@ static func _refresh(sim: Sim, side_id: int) -> void:
 		if e.side == side_id:
 			members.append(e)
 			if e.finished:
-				nodes.append({id = e.id, pos = e.pos, root = e.def.get("role") == "town_hall"})
-	var vines := links(nodes)
+				nodes.append({id = e.id, pos = e.pos, roots = e.roots, heart = e.def.get("role") == "town_hall"})
+	var joined := _joined(nodes)
 	for e in members:
-		e.connected = not e.finished or vines.has(e.id)
+		e.connected = not e.finished or joined.has(e.id)
+		if not e.finished:
+			continue
+		if e.connected:
+			# The first of them come up all around it.
+			e.roots = mini(FULL, maxi(e.roots, roundi(e.radius * 10.0)) + (HEART_GROWTH if e.def.get("role") == "town_hall" else GROWTH))
+		else:
+			e.roots = maxi(0, e.roots - WITHER)
 
 
-## Works out which nodes hang together: child id -> the id it grows from, -1 for an Elderheart.
-## Nodes are {id, pos, root}. The screen uses this too, to draw the vines it can see.
-static func links(nodes: Array[Dictionary]) -> Dictionary[int, int]:
-	var found: Dictionary[int, int] = {}
+static func reach(roots: int) -> float:
+	return roots * 0.1
+
+
+## The ids of everything that stands on roots leading back to an Elderheart.
+static func _joined(nodes: Array[Dictionary]) -> Dictionary[int, bool]:
+	var found: Dictionary[int, bool] = {}
 	var edge: Array[Dictionary] = []
 	for node in nodes:
-		if node.root:
-			found[node.id] = -1
+		if node.heart:
+			found[node.id] = true
 			edge.append(node)
 	while not edge.is_empty():
 		var next: Array[Dictionary] = []
 		for from in edge:
 			for node in nodes:
-				if not found.has(node.id) and node.pos.distance_to(from.pos) <= REACH:
-					found[node.id] = from.id
+				if not found.has(node.id) and node.pos.distance_to(from.pos) <= reach(from.roots):
+					found[node.id] = true
 					next.append(node)
 		edge = next
 	return found
 
 
-## Whether a spot is within reach of anything connected.
-static func covers(sim: Sim, side_id: int, pos: Vector2) -> bool:
-	return sim.structures.any(func(e: Entity) -> bool:
-		return e.side == side_id and e.finished and e.connected and e.pos.distance_to(pos) <= REACH)
+## Whether a spot, or all of a building `size` across, is on a side's roots.
+## With `some_day` it is enough that they will get there.
+static func covers(sim: Sim, side_id: int, pos: Vector2, size := 0, some_day := false) -> bool:
+	var patches: Array[Vector3] = []
+	for e in sim.structures:
+		if e.side == side_id and e.finished and e.connected:
+			patches.append(Vector3(e.pos.x, e.pos.y, REACH if some_day else reach(e.roots)))
+	return holds(patches, pos, size)
 
 
-## Pays each elf player for something that died among their vines.
+## The same for patches of roots given as x, y and reach. The screen judges with this too.
+static func holds(patches: Array[Vector3], pos: Vector2, size: int) -> bool:
+	for corner: Vector2 in [Vector2.ZERO, Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+		var spot := pos + corner * size / 2.0
+		if not patches.any(func(p: Vector3) -> bool: return Vector2(p.x, p.y).distance_to(spot) <= p.z):
+			return false
+	return true
+
+
+## Pays each elf player for something that died among their roots.
 static func absorb(sim: Sim, victim: Entity) -> void:
 	if victim.kind != Entity.Kind.UNIT or victim.def["class"] == "mech":
 		return

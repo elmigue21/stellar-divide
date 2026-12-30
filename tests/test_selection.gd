@@ -24,7 +24,7 @@ func test_right_click(t: T) -> void:
 			"enemy: attack")
 	t.eq(s.order_for_click(-1, HERE), {type = &"move", units = [1, 2], pos = HERE}, "ground: move")
 	t.eq(s.order_for_click(7, HERE).type, &"move", "ally: move")
-	t.eq(s.order_for_click(8, HERE).type, &"move", "deposit: move")
+	t.eq(s.order_for_click(8, HERE).type, &"gather", "deposit with a worker: mine it")
 	t.eq(s.order_for_click(4, HERE), {type = &"join", units = [1, 2], target = 4}, "own site with a worker: help build")
 	s.pick([1])
 	t.eq(s.order_for_click(4, HERE).type, &"move", "own site without workers: move")
@@ -100,3 +100,111 @@ func test_who_can_drop(t: T) -> void:
 	t.eq(s.why_not_drop(), "The next drop is ready in 13 s.", "waiting")
 	s.state.own = {minerals = 50.0, drop_wait = 0.0}
 	t.eq(s.why_not_drop(), "Not enough minerals.", "too poor")
+
+
+func test_a_drop_finds_its_own_squad(t: T) -> void:
+	var s := _mine([&"orc_warlords_landing"])
+	s.pick([])
+	t.eq(s.can_drop(), [], "nobody there")
+	t.ok(s.why_not_drop().contains("Warlord's Landing"), "and it says so")
+	for i in 12:
+		s.state.apply(&"event", {type = &"show", id = 50 + i, def = &"orc_gretchin_raider", side = 0,
+				pos = s.state.entities[1].pos + Vector2(3.0 + i * 0.5, 0), finished = true})
+	s.state.apply(&"event", {type = &"show", id = 80, def = &"orc_gretchin_raider", side = 0,
+			pos = s.state.entities[1].pos + Vector2(40, 0), finished = true})
+	t.eq(s.can_drop(), range(50, 50 + Drops.SQUAD), "the eight nearest")
+	s.pick([80])
+	t.eq(s.can_drop(), [80], "but whoever is selected goes first")
+
+
+func test_whole_army(t: T) -> void:
+	var s := _mine([VANGUARD, WORKER, HALL, &"human_atlas"])
+	s.state.apply(&"event", {type = &"show", id = 90, def = VANGUARD, side = 2, pos = HERE, finished = true})
+	s.pick([])
+	s.pick_army()
+	t.eq(s.ids, [1, 4], "troops, but no workers, buildings or allies")
+
+
+func test_groups_grow(t: T) -> void:
+	var s := _mine([VANGUARD, WORKER, HALL])
+	s.pick([1])
+	s.save_group(3)
+	s.pick([1, 3])
+	s.grow_group(3)
+	s.pick([])
+	t.ok(s.recall_group(3), "there is one")
+	t.eq(s.ids, [1, 3], "units and buildings, nobody twice")
+	s.pick([2])
+	s.save_group(3)
+	s.recall_group(3)
+	t.eq(s.ids, [2], "saving again starts afresh")
+	s.grow_group(7)
+	s.pick([])
+	s.recall_group(7)
+	t.eq(s.ids, [2], "growing an empty group starts one")
+	t.ok(not s.recall_group(8), "nothing there")
+
+
+func test_middle_is_somebody(t: T) -> void:
+	var s := _mine([VANGUARD, VANGUARD, VANGUARD])
+	s.state.entities[1].pos = Vector2(10, 10)
+	s.state.entities[2].pos = Vector2(12, 10)
+	s.state.entities[3].pos = Vector2(90, 10)
+	t.eq(s.middle(), Vector2(12, 10), "whoever is nearest to the average")
+	s.pick([])
+	t.eq(s.middle(), Vector2.INF, "nobody, nowhere")
+
+
+func test_cycling_kinds(t: T) -> void:
+	var s := _mine([VANGUARD, &"human_atlas", VANGUARD, WORKER])
+	t.eq(s.lead(), 2, "the costliest leads")
+	s.next_kind()
+	t.eq(s.state.entities[s.lead()].def_id, VANGUARD, "then the next")
+	t.eq(s.ids.size(), 4, "everyone stays selected")
+	s.next_kind()
+	s.next_kind()
+	t.eq(s.lead(), 2, "and round again")
+	s.next_kind()
+	s.pick([1, 2])
+	t.eq(s.lead(), 2, "a new selection starts afresh")
+	var d := _mine([&"dwarf_iron_golem", &"dwarf_stormhammer_battery_mobile"])
+	t.eq(d.can_anchor(), [1, 2], "skills are for all")
+	d.next_kind()
+	t.eq(d.can_anchor().size(), 1, "until one kind is chosen")
+
+
+func test_who_can_be_guarded(t: T) -> void:
+	var s := _make()
+	t.ok(s.can_guard(2) and s.can_guard(3), "my own units and buildings")
+	t.ok(s.can_guard(7), "allies")
+	t.ok(not s.can_guard(5) and not s.can_guard(8) and not s.can_guard(6) and not s.can_guard(-1), "not enemies, deposits, flags or nothing")
+
+
+func test_bases_in_turn(t: T) -> void:
+	var s := _mine([HALL, VANGUARD, HALL])
+	t.eq([s.next_base(), s.next_base(), s.next_base()], [Vector2(0, 5), Vector2(2, 5), Vector2(0, 5)], "one after another")
+	var none := _mine([VANGUARD])
+	t.eq(none.next_base(), Vector2.INF, "none")
+
+
+func test_how_many_to_queue(t: T) -> void:
+	var s := _mine([&"human_war_academy"])
+	s.state.own = {minerals = 100000.0, army = 0, workers = 0, buildings = {1: {queue = []}}}
+	t.eq(s.how_many(1, VANGUARD), 5, "a whole queue")
+	s.state.own.buildings[1].queue = [1, 2, 3]
+	t.eq(s.how_many(1, VANGUARD), 2, "what is left of it")
+	s.state.own.minerals = float(s.defs.unit(VANGUARD).cost)
+	t.eq(s.how_many(1, VANGUARD), 1, "what can be paid")
+	s.state.own = {minerals = 100000.0, army = 58, workers = 0, buildings = {}}
+	t.eq(s.how_many(1, VANGUARD), 2, "what the army has room for")
+	s.state.own.army = 60
+	t.eq(s.how_many(1, VANGUARD), 1, "always one, so the host can say why not")
+
+
+func test_fortress_protocol(t: T) -> void:
+	var s := _mine([&"dwarf_stonebreaker_cannon", &"dwarf_iron_golem"])
+	t.eq(s.fortress_order(), {type = &"detach", units = [1]}, "standing towers get up first")
+	s.pick([2])
+	t.eq(s.fortress_order(), {type = &"anchor", units = [2]}, "walkers dig in")
+	s.pick([])
+	t.eq(s.fortress_order(), {}, "nobody to do it")

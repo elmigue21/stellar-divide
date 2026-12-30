@@ -31,6 +31,12 @@ var self_building := false
 ## What a deposit has left, and which deposit a resource building sits on.
 var stock := 0.0
 var deposit_id := -1
+## Minerals a worker has on it, how long until the next load is dug, and the deposit it goes back to.
+var carrying := 0.0
+var dig_left := 0.0
+var mines_id := -1
+## Digging or building this very step.
+var working := false
 
 ## Units and upgrades on order: {def, left, upgrade}.
 var queue: Array[Dictionary] = []
@@ -45,6 +51,8 @@ var poison_side := -1
 var root_left := 0.0
 ## Until it can be rooted again.
 var root_wait := 0.0
+## Where an alien belongs.
+var home := Vector2.ZERO
 ## Dug in: can't move, takes half damage.
 var anchored := false
 ## Busy detaching or anchoring, and what it turns into ("" to switch `anchored`).
@@ -52,6 +60,8 @@ var change_left := 0.0
 var change_to: StringName = &""
 ## Joined to an Elderheart. Always true for other races.
 var connected := true
+## How far its roots have crept, in tenths of a metre. Only for elves.
+var roots := 0
 var cooldown_left := 0.0
 var since_hit := 1000.0
 var slow_left := 0.0

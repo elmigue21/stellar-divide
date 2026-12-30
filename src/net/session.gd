@@ -14,7 +14,7 @@ const RACES: Array[StringName] = [&"human", &"elf", &"dwarf", &"orc"]
 var port := 7777
 var version: String = ProjectSettings.get_setting("application/config/version")
 
-## Each is {id, name, race, team}. A player's place in this list becomes their side.
+## Each is {id, name, race, team}; computers have ids below 0. A player's place in this list becomes their side.
 var players: Array = []
 var info: Dictionary = {}
 var state: ClientState
@@ -26,6 +26,8 @@ var _sides: Dictionary[int, int] = {}
 
 
 func _ready() -> void:
+	get_tree().root.theme = Style.theme()
+	Style.point("arrow")
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(func() -> void: _fail("Could not reach that address."))
 	multiplayer.server_disconnected.connect(_on_host_gone)
@@ -57,7 +59,7 @@ func host(player_name: String) -> String:
 	leave()
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_server(port, 4095) != OK:
-		return "Could not host: port %d is already in use." % port
+		return "Could not host: port %d is already in use. Is another copy of the game open?" % port
 	multiplayer.multiplayer_peer = peer
 	players = [_player(HOST, player_name)]
 	lobby_changed.emit(players)
@@ -88,6 +90,28 @@ func leave() -> void:
 	_sides = {}
 
 
+## Adds a computer player. Host only.
+func add_computer() -> void:
+	if not is_host() or _host != null:
+		return
+	var number := 1
+	while players.any(func(p: Dictionary) -> bool: return p.id == -number):
+		number += 1
+	players.append(_player(-number, "Computer %d" % number))
+	_share_lobby()
+
+
+func remove_computer(id: int) -> void:
+	if is_host() and _host == null and id < 0:
+		players = players.filter(func(p: Dictionary) -> bool: return p.id != id)
+		_share_lobby()
+
+
+func set_computer_choice(id: int, race: StringName, team: int) -> void:
+	if is_host() and id < 0:
+		_set_choice(id, race, team)
+
+
 func set_choice(race: StringName, team: int) -> void:
 	if multiplayer.is_server():
 		_set_choice(HOST, race, team)
@@ -95,7 +119,8 @@ func set_choice(race: StringName, team: int) -> void:
 		_choice.rpc_id(HOST, race, team)
 
 
-func start_match() -> void:
+## A sandbox is a match for one person that begins with every shortcut from Practice switched on.
+func start_match(sandbox := false) -> void:
 	if not is_host() or _host != null:
 		return
 	var sides: Array[Side] = []
@@ -110,10 +135,15 @@ func start_match() -> void:
 	_host.outgoing.connect(_deliver)
 	for p: Dictionary in players:
 		var details := {map_seed = map_seed, sides = shared, you = _sides[p.id]}
-		if p.id == HOST:
+		if p.id < 0:
+			_host.take_over(_sides[p.id])
+		elif p.id == HOST:
 			_start(details)
 		else:
 			_start.rpc_id(p.id, details)
+	if sandbox:
+		for what in Practice.HELPS:
+			_host.submit(_sides[HOST], {type = &"help", what = what, on = true})
 
 
 func send_order(order: Dictionary) -> void:
@@ -125,7 +155,7 @@ func send_order(order: Dictionary) -> void:
 
 func _deliver(side_id: int, channel: StringName, payload: Variant) -> void:
 	var peer: Variant = _sides.find_key(side_id)
-	if peer == null:
+	if peer == null or peer < 0:
 		return
 	if peer == HOST:
 		state.apply(channel, payload)
@@ -220,7 +250,7 @@ func _set_choice(id: int, race: StringName, team: int) -> void:
 
 func _share_lobby() -> void:
 	for p: Dictionary in players:
-		if p.id != HOST:
+		if p.id > HOST:
 			_lobby.rpc_id(p.id, players)
 	lobby_changed.emit(players)
 
@@ -243,8 +273,7 @@ func _on_peer_disconnected(id: int) -> void:
 		if _sides.has(id):
 			var side := _sides[id]
 			_sides.erase(id)
-			# Until the computer opponent exists, leaving counts as surrendering.
-			_host.submit(side, {type = &"surrender"})
+			_host.take_over(side, true)
 		return
 	players = players.filter(func(p: Dictionary) -> bool: return p.id != id)
 	_share_lobby()

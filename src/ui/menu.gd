@@ -11,12 +11,20 @@ var _buttons: Array[Button] = []
 
 
 func _ready() -> void:
+	add_child(Style.backdrop())
 	var center := CenterContainer.new()
 	center.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(center)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 22)
+	center.add_child(column)
+	column.add_child(Style.heading("STELLAR DIVIDE", 76))
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = SIZE_SHRINK_CENTER
+	panel.custom_minimum_size.x = 460
+	column.add_child(panel)
 	var box := VBoxContainer.new()
-	center.add_child(box)
-	box.add_child(_label("Stellar Divide"))
+	panel.add_child(box)
 	box.add_child(_label("Your name"))
 	_name.text = "Player"
 	_name.max_length = 24
@@ -28,13 +36,28 @@ func _ready() -> void:
 	_ip.text_submitted.connect(func(_text: String) -> void: _on_join())
 	box.add_child(_ip)
 	box.add_child(_button("Join", _on_join))
-	box.add_child(_label("To play over the internet, the host must forward UDP port 7777\n"
+	box.add_child(Style.note("To play over the internet, the host must forward UDP port 7777\n"
 			+ "or everyone must use a virtual network such as ZeroTier."))
+	_status.add_theme_color_override("font_color", Style.WARNING)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.text = notice
 	notice = ""
 	box.add_child(_status)
+	_add_volumes()
 	Session.failed.connect(_on_failed)
 	Session.lobby_changed.connect(_on_lobby)
+
+
+func _add_volumes() -> void:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 340
+	panel.set_anchors_preset(PRESET_BOTTOM_RIGHT)
+	panel.grow_horizontal = GROW_DIRECTION_BEGIN
+	panel.grow_vertical = GROW_DIRECTION_BEGIN
+	panel.offset_right = -16.0
+	panel.offset_bottom = -16.0
+	panel.add_child(VolumeSliders.new())
+	add_child(panel)
 
 
 func _on_host() -> void:

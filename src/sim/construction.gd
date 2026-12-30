@@ -3,6 +3,8 @@ extends RefCounted
 ## Income, placing buildings, and raising them.
 
 const BASE_INCOME := 1.0
+## Orcs have no workers to mine, so scrap reaches them by itself.
+const ORC_SALVAGE := 3.0
 const REFINERY_INCOME := 5.0
 const DEVOUR_SPEED := 1.5
 const CONQUER_BONUS := 0.1
@@ -10,6 +12,9 @@ const CONQUER_LIMIT := 0.5
 const MOST_WORKERS := 5
 const START_HEALTH := 0.1
 const WORK_REACH := 1.2
+## Dwarves stand back and haul on a rope.
+const HAUL_REACH := 3.5
+const HAUL_ROOM := 2.2
 const CANCEL_REFUND := 0.75
 
 
@@ -47,24 +52,54 @@ static func _pay_income(sim: Sim) -> void:
 			var bonus := 0.0
 			if side.race == &"human":
 				bonus = clampf(CONQUER_BONUS * (working[side.id] - 1), 0.0, CONQUER_LIMIT)
-			side.minerals += BASE_INCOME * Sim.DT + mined[side.id] * (1.0 + bonus)
+			var base := BASE_INCOME + (ORC_SALVAGE if side.race == &"orc" else 0.0)
+			var gained := base * Sim.DT + mined[side.id] * (1.0 + bonus)
+			side.minerals += gained
+			side.tally.mined += gained
 
 
 ## Counts a worker towards its site if it is close enough, else keeps it walking there.
 static func _tend(sim: Sim, worker: Entity, crews: Dictionary[int, int]) -> void:
 	var site: Entity = sim.entities.get(worker.order.target)
 	if site == null or site.finished:
-		worker.go_idle()
+		_next_site(sim, worker)
 	elif worker.gap_to(site) <= WORK_REACH and worker.def.race == "elf":
 		# Planted. The vine does the rest.
 		site.self_building = true
-		worker.go_idle()
-	elif worker.gap_to(site) <= WORK_REACH:
+		_next_site(sim, worker)
+	elif worker.gap_to(site) <= (HAUL_REACH if worker.def.race == "dwarf" else WORK_REACH):
+		if worker.def.race == "dwarf" and _backs_off(sim, worker, site):
+			crews[site.id] = crews.get(site.id, 0) + 1
+			return
 		worker.halt()
+		worker.working = true
 		worker.facing = (site.pos - worker.pos).angle()
 		crews[site.id] = crews.get(site.id, 0) + 1
 	elif worker.path.is_empty():
 		Movement.send(worker, site.pos)
+
+
+## Goes on to the next site it was given, or back to what it did before.
+static func _next_site(sim: Sim, worker: Entity) -> void:
+	var later: Array = worker.order.get("later", [])
+	while not later.is_empty():
+		var id: int = later.pop_front()
+		if sim.entities.has(id) and not sim.entities[id].finished and not sim.entities[id].self_building:
+			worker.go_idle()
+			worker.order = {type = &"build", target = id, later = later}
+			return
+	Mining.resume(sim, worker)
+
+
+## Sends a dwarf who stands too close back a few steps, once. Returns whether it is still going.
+static func _backs_off(sim: Sim, worker: Entity, site: Entity) -> bool:
+	if not worker.order.has("backed"):
+		worker.order.backed = true
+		worker.halt()
+		var spot := worker.pos + site.pos.direction_to(worker.pos) * (HAUL_ROOM + 0.3 - worker.gap_to(site))
+		if worker.gap_to(site) < HAUL_ROOM and sim.nav.is_walkable(spot):
+			Movement.send(worker, spot)
+	return not worker.path.is_empty() and worker.gap_to(site) < HAUL_ROOM
 
 
 static func _raise(sim: Sim, site: Entity, crew: int) -> void:
@@ -78,6 +113,7 @@ static func _raise(sim: Sim, site: Entity, crew: int) -> void:
 	if site.progress >= 0.99999:
 		site.progress = 1.0
 		site.finished = true
+		sim.sides[site.side].tally.built += 1.0
 
 
 ## Why this can't be built here, or "" if it can.
@@ -98,8 +134,8 @@ static func can_place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) 
 		return "That is not on the map."
 	if not sim.is_visible(side_id, spot):
 		return "You can't see that spot."
-	if side.race == &"elf" and def.role != "town_hall" and not Network.covers(sim, side_id, spot):
-		return "That is outside your vine network."
+	if side.race == &"elf" and def.role != "town_hall" and not Network.covers(sim, side_id, spot, footprint):
+		return "Your roots haven't spread there."
 	var deposit := deposit_at(sim, spot, footprint)
 	if def.role == "resource":
 		if deposit == null:

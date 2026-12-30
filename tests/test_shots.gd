@@ -1,0 +1,108 @@
+extends RefCounted
+
+
+func _shooters(defs: Defs) -> Array:
+	return (defs.units.keys() + defs.buildings.keys()).filter(func(id: StringName) -> bool: return defs.weapon(id).has("shot"))
+
+
+func _look(weapon: Dictionary) -> String:
+	return "%s %s %s %s" % [weapon.get("shot"), weapon.get("color"), weapon.get("rounds", 1), weapon.get("burst", "")]
+
+
+func test_everything_that_attacks_has_its_own_weapon(t: T) -> void:
+	var defs := Defs.load_all()
+	var looks := {}
+	for table: Dictionary in [defs.units, defs.buildings]:
+		for id: StringName in table:
+			var def: Dictionary = table[id]
+			if not def.has("damage") or def.get("class") == "worker":
+				continue
+			var weapon := defs.weapon(id)
+			t.ok(weapon.has("moves") or weapon.has("shot"), "%s has a weapon" % id)
+			if def.range > UnitMotion.MELEE_REACH:
+				t.ok(weapon.has("shot"), "%s shoots something" % id)
+				if not String(id).ends_with("_mobile"):
+					t.ok(not looks.has(_look(weapon)), "%s doesn't shoot like %s" % [id, looks.get(_look(weapon))])
+					looks[_look(weapon)] = id
+			for move: String in weapon.get("moves", []):
+				t.ok(UnitMotion.MOVES.has(move), "%s knows how to %s" % [id, move])
+			if table == defs.units and weapon.has("shot") and not weapon.has("moves"):
+				t.ok(UnitMotion.AIMS.has(weapon.get("pose")), "%s knows how to hold it" % id)
+			t.ok(weapon.get("gap", 0.0) * weapon.get("rounds", 1) < def.cooldown * 0.75, "%s is done before the next attack" % id)
+	for id: StringName in defs.weapons:
+		t.ok(defs.units.has(id) or defs.buildings.has(id), "%s exists" % id)
+	t.eq(defs.weapon(&"human_incinerator").shot, "flames", "the Incinerator throws fire")
+
+
+func test_every_shot_shows(t: T) -> void:
+	var defs := Defs.load_all()
+	var shots := Shots.new()
+	for id: StringName in _shooters(defs):
+		var view := EntityView.make(id, defs, 0)
+		var end := view.muzzle()
+		t.ok(end.is_finite() and end.x > 0.1 and end.y > 0.2 and end.y < view.height * 1.1, "%s shoots from its front, %s" % [id, end])
+		var before := shots.drawn
+		shots.fire(view, view.weapon, Vector3(6, 1, 0))
+		t.ok(shots.drawn > before, "%s shows at once" % id)
+		var first := shots.drawn
+		for i in 90:
+			shots.step(1.0 / 60.0)
+		t.ok(shots.drawn > first or view.weapon.get("rounds", 1) == 1, "%s keeps firing" % id)
+		t.ok(not shots.busy(), "%s finishes" % id)
+		view.free()
+	shots.free()
+
+
+func test_the_fallen_stop_shooting(t: T) -> void:
+	var defs := Defs.load_all()
+	var shots := Shots.new()
+	var view := EntityView.make(&"human_incinerator", defs, 0)
+	shots.fire(view, view.weapon, Vector3(6, 1, 0))
+	shots.step(0.1)
+	view.die()
+	var before := shots.drawn
+	for i in 60:
+		shots.step(1.0 / 60.0)
+	t.eq(shots.drawn, before, "no more flames")
+	view.free()
+	shots.free()
+
+
+func test_shots_leave_with_the_blow(t: T) -> void:
+	var defs := Defs.load_all()
+	for id: StringName in [&"human_rifleman", &"human_incinerator", &"dwarf_behemoth", &"human_paladin"]:
+		var view := EntityView.make(id, defs, 0)
+		view.animate(1.0 / 60.0, 0.0)
+		t.ok(not view.loose(true), "%s holds its fire" % id)
+		view.attacked()
+		var left := -1.0
+		var times := 0
+		for i in 60:
+			view.animate(1.0 / 60.0, 0.0)
+			if view.loose(true):
+				times += 1
+				left = i / 60.0
+		t.eq(times, 1, "%s lets go once" % id)
+		t.ok(left > 0.02 and left < 0.3, "%s after a short wind-up, %.2f s" % [id, left])
+		view.attacked()
+		t.ok(view.loose(false), "%s doesn't wait when nobody sees it" % id)
+		view.free()
+
+
+func test_a_flamethrower_sweeps_while_it_burns(t: T) -> void:
+	var view := EntityView.make(&"human_incinerator", Defs.load_all(), 0)
+	view.attacked()
+	var twist: Array[float] = []
+	for i in 70:
+		view.animate(1.0 / 60.0, 0.0)
+		twist.append(view.motion.torso.x)
+	t.ok(twist.max() > 0.12 and twist.min() < -0.12, "from side to side, %.2f to %.2f" % [twist.min(), twist.max()])
+	view.free()
+
+
+## The models follow the owner's pictures, and what they fire follows the models.
+func test_orcs_fire_what_they_carry(t: T) -> void:
+	var defs := Defs.load_all()
+	t.eq(defs.weapon(&"orc_deadeye").shot, "bolt", "a lightning gun")
+	t.eq(defs.weapon(&"orc_boomshoota").shot, "rocket", "a rocket on the shoulder")
+	t.eq(defs.weapon(&"orc_bombardier").shot, "rocket", "a rocket under the arm")

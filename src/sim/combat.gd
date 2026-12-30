@@ -20,13 +20,20 @@ const PROVOKED_SECONDS := 6.0
 const PROVOKED_REACH := 20.0
 ## How near someone has to be to help a unit under fire.
 const HELP_DISTANCE := 6.0
+## How far from its post or from whoever it guards a unit goes after an enemy.
+const ZONE := 10.0
+## A guard lets its ward get this far away before it follows, and stops this close to it.
+const GUARD_GAP := 2.0
+const GUARD_CLOSE := 1.0
 
 
 static func step(sim: Sim) -> void:
 	for e: Entity in sim.units + sim.structures:
-		if not sim.entities.has(e.id) or e.side < 0:
+		if not sim.entities.has(e.id) or e.kind == Entity.Kind.DEPOSIT:
 			continue
 		e.since_hit += Sim.DT
+		if e.def_id == Practice.DUMMY:
+			Practice.mend(e)
 		e.slow_left = maxf(0.0, e.slow_left - Sim.DT)
 		e.root_left = maxf(0.0, e.root_left - Sim.DT)
 		e.avoid_left = maxf(0.0, e.avoid_left - Sim.DT)
@@ -52,14 +59,18 @@ static func _fight(sim: Sim, e: Entity) -> void:
 	var scanning := (sim.tick + e.id) % SCAN_STEPS == 0
 	if on_command and not _keep_track(sim, e, scanning):
 		return
+	if type == &"guard" and not sim.entities.has(e.order.target):
+		e.go_idle()
+		return
 	var target: Entity = sim.entities.get(e.target_id)
 	if target != null and not can_hit(e, target):
 		target = null  # It has landed, taken off or changed shape.
 	var reach: float = e.def.range
-	var notice := reach if e.is_structure() or e.anchored else maxf(reach + 3.0, 8.0)
+	var notice := reach if e.is_structure() or e.anchored or type == &"hold" else maxf(reach + 3.0, 8.0)
 	var leash := maxf(notice + CHASE_SPARE, PROVOKED_REACH if e.provoked_left > 0.0 else 0.0)
 	var gap := e.gap_to(target) if target != null else INF
-	if target != null and not on_command and (gap > leash or (scanning and not sim.can_see(e.side, target))):
+	if target != null and not on_command and (gap > leash or not _may_go_for(sim, e, target)
+			or (scanning and not sim.can_see(e.side, target))):
 		target = null
 	if on_command and target == null:
 		e.go_idle()
@@ -74,8 +85,13 @@ static func _fight(sim: Sim, e: Entity) -> void:
 		if e.target_id >= 0:
 			e.target_id = -1
 			e.halt()
-		if type == &"attack_move" and e.path.is_empty():
-			Movement.send(e, e.order.get("spot", e.order.pos))
+		match type:
+			&"attack_move", &"patrol" when e.path.is_empty():
+				Movement.send(e, e.order.get("spot", e.order.pos))
+			&"defend" when scanning and e.path.is_empty() and e.pos.distance_to(e.order.spot) > 1.5:
+				Movement.send(e, e.order.spot)
+			&"guard":
+				_stay_close(e, sim.entities[e.order.target], scanning)
 		return
 	if e.target_id != target.id:
 		e.target_id = target.id
@@ -135,6 +151,28 @@ static func _chase(sim: Sim, e: Entity, target: Entity) -> void:
 		Movement.send(e, goal)
 
 
+## Whether going for this enemy fits its orders: whoever holds, defends or guards has a place to be.
+static func _may_go_for(sim: Sim, e: Entity, other: Entity) -> bool:
+	match e.order.get("type"):
+		&"hold":
+			return e.gap_to(other) <= e.def.range
+		&"defend":
+			return other.edge_distance(e.order.pos) <= ZONE or e.gap_to(other) <= e.def.range
+		&"guard":
+			return sim.entities[e.order.target].gap_to(other) <= ZONE or e.gap_to(other) <= e.def.range
+	return true
+
+
+## Keeps a guard beside whoever it guards.
+static func _stay_close(e: Entity, ward: Entity, scanning: bool) -> void:
+	var gap := e.gap_to(ward)
+	if not e.path.is_empty() and gap <= GUARD_CLOSE:
+		e.halt()
+	elif scanning and gap > GUARD_GAP and (e.path.is_empty() or ward.pos.distance_to(e.order.at) > 1.5):
+		e.order.at = ward.pos
+		Movement.send(e, ward.pos)
+
+
 ## The closest enemy it can hit. Things that fight back come before things that don't.
 static func _find_target(sim: Sim, e: Entity, distance: float) -> Entity:
 	# In a crowd the answer is usually right here, which saves looking through everyone.
@@ -148,14 +186,14 @@ static func _closest(sim: Sim, e: Entity, distance: float, limit: float) -> Enti
 	var nearby := sim.enemy_units_near(e.team, e.pos, distance + e.radius)
 	nearby.append_array(sim.structures_near(e.pos, distance + e.radius))
 	for other in nearby:
-		if other.team == e.team or not can_hit(e, other):
+		if other.team == e.team or other.def_id == Practice.DUMMY or not can_hit(e, other):
 			continue
 		var score := e.gap_to(other)
 		if other.id == e.avoid_id and e.avoid_left > 0.0 and score > e.def.range:
 			continue
 		if _harmless(other):
 			score += HARMLESS
-		if score < best_score and sim.can_see(e.side, other):
+		if score < best_score and _may_go_for(sim, e, other) and sim.can_see(e.side, other):
 			best = other
 			best_score = score
 	return best
@@ -166,14 +204,15 @@ static func _harmless(other: Entity) -> bool:
 
 
 static func can_hit(e: Entity, other: Entity) -> bool:
-	if other.side < 0 or other.team == e.team or other.kind == Entity.Kind.DROP:
+	if other.kind == Entity.Kind.DEPOSIT or other.team == e.team or other.kind == Entity.Kind.DROP:
 		return false
 	return e.def.targets == "both" or (e.def.targets == "air") == other.airborne
 
 
 static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
 	var amount: float = e.def.damage
-	amount *= 1.0 + sim.sides[e.side].upgrade_total(sim, "weapons")
+	if e.side >= 0:
+		amount *= 1.0 + sim.sides[e.side].upgrade_total(sim, "weapons")
 	if e.flagged:
 		amount *= 1.0 + sim.defs.special(&"human_rally_flag").damage
 	match e.def.get("effect", ""):
@@ -181,7 +220,7 @@ static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
 			amount *= 1.5
 		"siege" when victim.kind == Entity.Kind.BUILDING:
 			amount *= 2.0
-	if victim.kind == Entity.Kind.UNIT:
+	if victim.kind == Entity.Kind.UNIT and victim.side >= 0:
 		amount *= 1.0 - sim.sides[victim.side].upgrade_total(sim, "armor")
 	if victim.def.get("effect") == "tough":
 		amount *= 0.8
@@ -220,7 +259,7 @@ static func _provoke(sim: Sim, victim: Entity, by: Entity) -> void:
 
 static func _free_to_answer(sim: Sim, e: Entity, by: Entity) -> bool:
 	return e.target_id < 0 and e.can_act() and not e.anchored and e.def["class"] != "worker" \
-			and e.order.get("type", &"attack_move") == &"attack_move" \
+			and e.order.get("type", &"attack_move") in [&"attack_move", &"patrol"] \
 			and not (e.avoid_id == by.id and e.avoid_left > 0.0) and can_hit(e, by) and sim.can_see(e.side, by)
 
 
@@ -241,13 +280,26 @@ static func pause_between_attacks(e: Entity) -> float:
 	return e.def.cooldown / 1.3 if frenzied else e.def.cooldown
 
 
+static func _count(sim: Sim, victim: Entity, by_side: int) -> void:
+	if victim.kind == Entity.Kind.UNIT and victim.side >= 0:
+		sim.sides[victim.side].tally.lost += 1.0
+	if by_side >= 0 and victim.kind == Entity.Kind.UNIT:
+		sim.sides[by_side].tally.felled += 1.0
+	elif by_side >= 0 and victim.kind == Entity.Kind.BUILDING:
+		sim.sides[by_side].tally.razed += 1.0
+
+
 ## Takes health away. `by_side` gets any reward for a kill.
 static func hurt(sim: Sim, victim: Entity, amount: float, by_side := -1) -> void:
 	victim.since_hit = 0.0
 	var absorbed := minf(victim.shield, amount)
 	victim.shield -= absorbed
 	victim.hp -= amount - absorbed
+	if victim.def_id == Practice.DUMMY:
+		Practice.mend(victim)
 	if victim.hp <= 0.0:
 		Network.absorb(sim, victim)
 		Drops.pillage(sim, victim, by_side)
+		Aliens.pay_bounty(sim, victim, by_side)
+		_count(sim, victim, by_side)
 		sim.remove(victim.id)

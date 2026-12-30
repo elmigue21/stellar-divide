@@ -10,7 +10,7 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 	if not (type is StringName or type is String):
 		return "Unknown order."
 	match StringName(type):
-		&"move", &"attack_move":
+		&"move", &"attack_move", &"defend", &"patrol":
 			return _move(sim, side_id, order)
 		&"attack":
 			return _attack(sim, side_id, order)
@@ -19,8 +19,14 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 			return ""
 		&"stop":
 			return _stop(sim, side_id, order)
+		&"hold":
+			return _hold(sim, side_id, order)
+		&"guard":
+			return _guard(sim, side_id, order)
 		&"build":
 			return _build(sim, side_id, order)
+		&"gather":
+			return _gather(sim, side_id, order)
 		&"join":
 			return _join(sim, side_id, order)
 		&"cancel":
@@ -33,6 +39,10 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 			return _rally(sim, side_id, order)
 		&"flag":
 			return _plant(sim, side_id, order, &"human_rally_flag")
+		&"dummy":
+			return Practice.place(sim, order.pos) if _has_pos(sim, order) else "That is not on the map."
+		&"help":
+			return Practice.help(sim, side_id, order.get("what"), order.get("on"))
 		&"sprout":
 			return _plant(sim, side_id, order, &"elf_lifebloom")
 		&"detach":
@@ -53,11 +63,19 @@ static func _move(sim: Sim, side_id: int, order: Dictionary) -> String:
 	group = group.filter(func(e: Entity) -> bool: return e.can_act() and not e.anchored)
 	if group.is_empty():
 		return "It can't move right now."
+	var type := StringName(order.type)
+	if type in [&"defend", &"patrol"]:
+		group = _fighters(group)
+		if group.is_empty():
+			return "Workers can't do that."
 	if not _has_pos(sim, order):
 		return "That is not on the map."
 	for e in group:
 		e.go_idle()
-		e.order = {type = StringName(order.type), pos = order.pos}
+		e.mines_id = -1
+		e.order = {type = type, pos = order.pos, spot = order.pos}
+		if type == &"patrol":
+			e.order.back = e.pos
 	Movement.send_group(sim, group, order.pos)
 	return ""
 
@@ -67,7 +85,7 @@ static func _attack(sim: Sim, side_id: int, order: Dictionary) -> String:
 	# Something out of sight is attacked where the player last saw it. The answer mustn't depend on
 	# what is really there, or it would give that away.
 	var seen := target != null and sim.can_see(side_id, target)
-	if seen and (target.side < 0 or target.team == sim.sides[side_id].team) or not seen and not _has_pos(sim, order):
+	if seen and (target.kind == Entity.Kind.DEPOSIT or target.team == sim.sides[side_id].team) or not seen and not _has_pos(sim, order):
 		return "That can't be attacked."
 	var group := _units(sim, side_id, order).filter(func(e: Entity) -> bool:
 		return e.can_act() and (not seen or Combat.can_hit(e, target)))
@@ -86,6 +104,30 @@ static func _stop(sim: Sim, side_id: int, order: Dictionary) -> String:
 		return "Nothing there can do that."
 	for e in group:
 		e.go_idle()
+		e.mines_id = -1
+	return ""
+
+
+## Stands its ground: hits what comes within reach, but follows nobody.
+static func _hold(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var refused := _stop(sim, side_id, order)
+	if refused == "":
+		for e in _fighters(_units(sim, side_id, order)):
+			e.order = {type = &"hold"}
+	return refused
+
+
+static func _guard(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var ward := _target(sim, order)
+	if ward == null or ward.team != sim.sides[side_id].team or not ward.kind in [Entity.Kind.UNIT, Entity.Kind.BUILDING]:
+		return "That can't be guarded."
+	var group := _fighters(_units(sim, side_id, order)).filter(func(e: Entity) -> bool:
+		return e != ward and e.can_act() and not e.anchored)
+	if group.is_empty():
+		return "Nothing there can do that."
+	for e in group:
+		e.go_idle()
+		e.order = {type = &"guard", target = ward.id, at = ward.pos}
 	return ""
 
 
@@ -102,7 +144,21 @@ static func _build(sim: Sim, side_id: int, order: Dictionary) -> String:
 		return refused
 	var site := Construction.place(sim, side_id, def_id, order.pos)
 	site.self_building = emergency
-	_assign(crew, site)
+	_assign(crew, site, order.get("queued") is bool and order.queued)
+	return ""
+
+
+static func _gather(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var deposit := _target(sim, order)
+	if deposit == null or deposit.kind != Entity.Kind.DEPOSIT:
+		return "There is nothing to mine there."
+	var crew := _workers(sim, side_id, order)
+	if crew.is_empty():
+		return "Only workers can mine."
+	if not Mining.can_mine(sim, side_id, deposit):
+		return "That deposit is taken or empty."
+	for e in crew:
+		Mining.send(sim, e, deposit)
 	return ""
 
 
@@ -119,8 +175,12 @@ static func _join(sim: Sim, side_id: int, order: Dictionary) -> String:
 	return ""
 
 
-static func _assign(crew: Array[Entity], site: Entity) -> void:
+## Puts workers on a site. `queued` lets those already building something finish that first.
+static func _assign(crew: Array[Entity], site: Entity, queued := false) -> void:
 	for e in crew:
+		if queued and e.order.get("type") == &"build":
+			e.order.get_or_add("later", []).append(site.id)
+			continue
 		e.go_idle()
 		e.order = {type = &"build", target = site.id}
 
@@ -188,7 +248,7 @@ static func _plant(sim: Sim, side_id: int, order: Dictionary, def_id: StringName
 	if not sim.is_visible(side_id, order.pos):
 		return "You can't see that spot."
 	if side.race == &"elf" and not Network.covers(sim, side_id, order.pos):
-		return "That is outside your vine network."
+		return "Your roots haven't spread there."
 	if sim.specials.filter(func(e: Entity) -> bool: return e.side == side_id).size() >= def.limit:
 		return "You have the most allowed."
 	if side.minerals < def.cost:
@@ -210,6 +270,10 @@ static func _def_id(order: Dictionary) -> StringName:
 
 static func _workers(sim: Sim, side_id: int, order: Dictionary) -> Array[Entity]:
 	return _units(sim, side_id, order).filter(func(e: Entity) -> bool: return e.def["class"] == "worker")
+
+
+static func _fighters(group: Array[Entity]) -> Array[Entity]:
+	return group.filter(func(e: Entity) -> bool: return e.def["class"] != "worker")
 
 
 ## The living units in the order that belong to this side. Anything else is dropped.

@@ -34,7 +34,7 @@ func test_worker_plants_and_is_free(t: T) -> void:
 func test_only_inside_network(t: T) -> void:
 	var sim := _elves()
 	sim.spawn(&"elf_thornling", 0, Vector2(36, 16))
-	t.ok(_build(sim, THORN, Vector2(36.5, 16.5)).contains("network"), "too far from the Elderheart")
+	t.ok(_build(sim, THORN, Vector2(36.5, 16.5)).contains("roots"), "too far from the Elderheart")
 	t.eq(_build(sim, HALL, Vector2(36, 16)), "", "a new Elderheart may stand anywhere visible")
 
 
@@ -44,6 +44,56 @@ func test_buildings_extend_network(t: T) -> void:
 	t.eq(_build(sim, THORN, Vector2(36.5, 16.5)), "", "10 m beyond a connected building")
 	sim.spawn(THORN, 0, Vector2(30.5, 30.5), false)
 	t.ok(_build(sim, THORN, Vector2(33.5, 38.5)) != "", "an unfinished one extends nothing")
+
+
+func test_roots_creep_outward(t: T) -> void:
+	var sim := _elves()
+	var site := sim.spawn(THORN, 0, Vector2(26.5, 16.5), false)
+	World.run(sim, 2.0)
+	t.eq(site.roots, 0, "none while it is still growing")
+	site.finished = true
+	World.run(sim, 1.0)
+	var early := Network.reach(site.roots)
+	t.ok(early > 1.5 and early < 4.0, "a small patch at first: %.1f m" % early)
+	t.ok(_build(sim, THORN, Vector2(36.5, 16.5)).contains("roots"), "not out there yet")
+	World.run(sim, 10.0)
+	t.ok(Network.reach(site.roots) > early + 2.0 and Network.reach(site.roots) < Network.REACH, "creeping")
+	World.run(sim, 25.0)
+	t.near(Network.reach(site.roots), Network.REACH, 0.001, "full size, no further")
+	t.eq(_build(sim, THORN, Vector2(36.5, 16.5)), "", "now it can stand there")
+
+
+func test_a_new_elderheart_spreads_faster(t: T) -> void:
+	var sim := _elves()
+	var sites: Array[Entity] = [sim.spawn(HALL, 0, Vector2(50, 50), false), sim.spawn(THORN, 0, Vector2(26.5, 16.5), false)]
+	for site in sites:
+		site.finished = true
+	World.run(sim, 5.0)
+	t.ok(sites[0].roots > sites[1].roots * 2, "%d against %d" % [sites[0].roots, sites[1].roots])
+
+
+func test_the_whole_building_must_stand_on_roots(t: T) -> void:
+	var sim := _elves()
+	var hall := World.of(sim, 0, HALL)[0]
+	var spot := hall.pos + Vector2(11.5, 0.5)
+	t.ok(Network.covers(sim, 0, spot), "its middle is on the roots")
+	t.ok(not Network.covers(sim, 0, spot, 3), "its far corners aren't")
+	t.ok(Network.covers(sim, 0, hall.pos + Vector2(8.5, 0.5), 3), "closer in, all of it is")
+
+
+func test_cut_off_roots_wither(t: T) -> void:
+	var sim := _elves()
+	var link := sim.spawn(THORN, 0, Vector2(26.5, 16.5))
+	var far := sim.spawn(THORN, 0, Vector2(36.5, 16.5))
+	World.run(sim, 0.5)
+	sim.remove(link.id)
+	World.run(sim, 3.0)
+	t.ok(far.roots > 0 and Network.reach(far.roots) < Network.REACH, "drawing back")
+	World.run(sim, 20.0)
+	t.eq(far.roots, 0, "gone")
+	sim.spawn(THORN, 0, Vector2(26.5, 16.5))
+	World.run(sim, 5.0)
+	t.ok(far.roots > 0, "and they come back")
 
 
 func test_cut_off_buildings_stop(t: T) -> void:
@@ -78,13 +128,14 @@ func test_cut_off_well_earns_nothing(t: T) -> void:
 func test_sprouts(t: T) -> void:
 	var sim := _elves()
 	sim.spawn(&"elf_thornling", 0, Vector2(29, 27))
-	t.ok(sim.issue(0, {type = &"sprout", pos = Vector2(27, 27)}).contains("network"), "not outside the network")
+	t.ok(sim.issue(0, {type = &"sprout", pos = Vector2(27, 27)}).contains("roots"), "not outside the network")
 	var before := sim.sides[0].minerals
 	t.eq(sim.issue(0, {type = &"sprout", pos = Vector2(20, 22)}), "", "planted")
 	t.eq(sim.sides[0].minerals, before - 50, "costs 50")
 	t.eq(sim.issue(0, {type = &"sprout", pos = Vector2(25, 22)}), "", "in reach")
-	World.run(sim, 0.5)
-	t.eq(sim.issue(0, {type = &"sprout", pos = Vector2(30, 26)}), "", "sprouts extend the network")
+	t.ok(sim.issue(0, {type = &"sprout", pos = Vector2(30, 26)}).contains("roots"), "its own roots still have to grow")
+	World.run(sim, 25.0)
+	t.eq(sim.issue(0, {type = &"sprout", pos = Vector2(30, 26)}), "", "sprouts spread the roots")
 	for i in 7:
 		sim.issue(0, {type = &"sprout", pos = Vector2(15 + i, 24)})
 	t.ok(sim.issue(0, {type = &"sprout", pos = Vector2(15, 25)}) != "", "at most 10")

@@ -55,11 +55,12 @@ static func _land(sim: Sim, drop: Entity) -> void:
 		sim.sides[drop.side].minerals += drop.def.cost
 		return
 	for e in sim.near(drop.pos, drop.radius * 1.5):
-		if e.side >= 0 and e.team != drop.team and not e.airborne and e.kind != Entity.Kind.DROP \
+		if e.kind != Entity.Kind.DEPOSIT and e.team != drop.team and not e.airborne and e.kind != Entity.Kind.DROP \
 				and _area(drop).grow(e.radius).has_point(e.pos):
 			Combat.hurt(sim, e, CRUSH_DAMAGE, drop.side)
 	var building := sim.spawn(drop.def_id, drop.side, drop.pos)
 	building.hp = building.max_hp * LANDED_HEALTH
+	sim.sides[drop.side].tally.built += 1.0
 	Construction.clear_ground(sim)
 
 

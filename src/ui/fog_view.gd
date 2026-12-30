@@ -18,8 +18,18 @@ void fragment() {
 	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	vec2 spot = (INV_VIEW_MATRIX * vec4(view.xyz / view.w, 1.0)).xz / map_size;
 	bool on_map = spot.x > 0.0 && spot.y > 0.0 && spot.x < 1.0 && spot.y < 1.0;
-	ALBEDO = vec3(0.0);
-	ALPHA = on_map ? 1.0 - texture(seen, spot).r : 1.0;
+	ALBEDO = vec3(0.0012, 0.0018, 0.006);
+	// Averages the neighbourhood so the edge is a soft curve instead of steps.
+	float light = 0.0;
+	float total = 0.0;
+	for (int x = -2; x <= 2; x++) {
+		for (int y = -2; y <= 2; y++) {
+			float weight = exp(-float(x * x + y * y) * 0.3);
+			light += texture(seen, spot + vec2(float(x), float(y)) * 0.6 / vec2(textureSize(seen, 0))).r * weight;
+			total += weight;
+		}
+	}
+	ALPHA = on_map ? 1.0 - light / total : 1.0;
 }
 "
 

@@ -4,25 +4,66 @@ extends Node3D
 ## shape shows its role, size its tier, colour its side.
 
 const MODELS := "res://assets/models/%s.glb"
+## A stand-in colour, unlike the crystals, until the aliens have models.
+const ALIEN := Color(0.75, 0.3, 0.75)
 const FALL_HEIGHT := 25.0
 const DROP_HEIGHT := 60.0
 const SPROUT_SECONDS := 0.8
+## Metres a building jerks up when it is hauled on.
+const HEAVE := 0.09
+## The end of an arm from its shoulder, as shares of the height.
+const HAND := Vector3(0.1, -0.24, 0.0)
+## Metres an elven worker's beam reaches past its own edge.
+const BEAM := 0.9
 
 var height := 1.0
 var radius := 0.5
 var _body := Node3D.new()
 var _race := ""
-## What stands around a building site: scaffold, vine, homeworld line or landing mark.
+## What stands around a building site: scaffold, roots or landing mark.
 var _site: Node3D
+var _heave := 0.0
+## The roots that raise an elven building.
+var _feeders: Array[MeshInstance3D] = []
+static var _tube: CylinderMesh
+static var _light: StandardMaterial3D
 var _pod: Node3D
 var _turret: Node3D
-var _legs: Array[Node3D] = []
-var _stride := 0.0
+## Moves units that have a model. Everything else only turns and rocks.
+var motion: UnitMotion
+var _turret_rest := Vector3.ZERO
 var _last_at := Vector2.INF
-static var _team_paints: Dictionary[int, Material] = {}
+var _speed := 0.0
+var _heading := 0.0
+var _aim := 0.0
+var _kick := 0.0
+var _rock := Vector2.ZERO
+var _felt := 0.0
+var _death := -1.0
+static var _ring_paints: Dictionary[Color, Material] = {}
+static var _team_paints: Dictionary[String, StandardMaterial3D] = {}
 var _ring: MeshInstance3D
-var _flash: MeshInstance3D
-var _flash_left := 0.0
+var side := -1
+## What it attacks with, from data/weapons.json.
+var weapon := {}
+## An attack that has been ordered but has not left the weapon yet.
+var _pending := false
+## Where the weapon ends: [part, spot on that part], and more for more barrels.
+var _muzzles: Array[Array] = []
+var _selected := false
+var _hovered := false
+var _ring_color := Color.WHITE
+var _blink_left := 0.0
+## The crystal a worker carries.
+var _load: Node3D
+var _winch: Node3D
+## What an elven worker drinks crystals through: where it starts, and the light itself.
+var _siphon: Node3D
+var _beam: MeshInstance3D
+
+
+func _init() -> void:
+	add_child(_body)
 
 
 static func color_of(side: int) -> Color:
@@ -33,12 +74,13 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 	var view := EntityView.new()
 	var paint := material(color_of(side))
 	var gray := material(Color(0.45, 0.47, 0.5))
-	view.add_child(view._body)
 	var def := defs.unit(def_id)
 	if def.is_empty():
 		def = defs.building(def_id)
 	view._race = def.get("race", "")
-	var has_model := view._use_model(def_id, side)
+	view.side = side
+	view.weapon = defs.weapon(def_id)
+	var has_model := view._use_model(def_id, side, def)
 	if def.has("class"):
 		view.radius = Entity.RADIUS[def["class"]]
 		if not has_model:
@@ -53,6 +95,10 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 			view.height = 3.0
 			view._part(_cylinder(0.06, 0.06, 3.0), gray, Vector3(0, 1.5, 0))
 			view._part(_box(Vector3(1.1, 0.7, 0.05)), paint, Vector3(0.6, 2.6, 0))
+	elif def_id == Practice.DUMMY:
+		view.radius = 0.5
+		if not has_model:
+			view._make_dummy()
 	elif def_id == &"elf_lifebloom":
 		view._race = "elf"
 		view.radius = 0.3
@@ -68,8 +114,6 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 				var spot := Vector2.from_angle(i * 2.4) * sqrt(i) * 0.5
 				view._part(_cylinder(0.0, 0.35, 0.9), paint, Vector3(spot.x, 0.45, spot.y))
 	view._ring = view._extra(_ring_mesh(view.radius + 0.15), material(Color.WHITE, true), Vector3(0, 0.06, 0))
-	view._flash = view._extra(_sphere(0.22), material(Color(1.0, 0.85, 0.3), true),
-			Vector3(view.radius + 0.4, view.height * 0.6, 0))
 	return view
 
 
@@ -84,12 +128,58 @@ static func material(color: Color, bright := false) -> StandardMaterial3D:
 
 
 func set_selected(selected: bool) -> void:
-	_ring.visible = selected
+	_selected = selected
+	_show_ring()
 
 
-func flash() -> void:
-	_flash.visible = true
-	_flash_left = 0.1
+## Own things get green rings, enemies red, everything else gold.
+func set_ring_color(color: Color) -> void:
+	_ring_color = color
+	_show_ring()
+
+
+func set_hovered(hovered: bool) -> void:
+	_hovered = hovered
+	_show_ring()
+
+
+## Flashes the ring a few times to show an order was aimed at this.
+func blink() -> void:
+	_blink_left = 0.75
+
+
+func _show_ring() -> void:
+	var on := _selected or _hovered
+	if _blink_left > 0.0:
+		on = fmod(_blink_left, 0.25) > 0.1
+	_ring.visible = on
+	if on:
+		var faint := _hovered and not _selected and _blink_left <= 0.0
+		_ring.material_override = _ring_paint(Color(_ring_color, 0.55) if faint else _ring_color)
+
+
+static func _ring_paint(color: Color) -> Material:
+	if not _ring_paints.has(color):
+		_ring_paints[color] = material(color, true)
+	return _ring_paints[color]
+
+
+## Puts a crystal on a worker's back, or takes it off.
+func set_carrying(carrying: bool) -> void:
+	if carrying and _load == null:
+		_load = Node3D.new()
+		var bed: Node3D = _body.find_child("Bed", true, false)
+		(bed if bed != null else _body).add_child(_load)
+		var glow := material(Color(0.45, 0.9, 1.0))
+		glow.emission_enabled = true
+		glow.emission = Color(0.2, 0.7, 1.0)
+		for i in 3:
+			var shard := _part(_cylinder(0.0, 0.13, 0.5 - i * 0.08), glow, Vector3(-0.12 * i, 0, 0.16 * (i - 1)), false, _load)
+			shard.rotation.x = 0.35 * (i - 1)
+		if bed == null:
+			_load.position = Vector3(-radius * 0.9, height * 0.75, 0)
+	if _load != null:
+		_load.visible = carrying
 
 
 ## Shows how far along a building is. Each race puts them up its own way.
@@ -100,10 +190,47 @@ func set_progress(progress: float) -> void:
 	match _race:
 		"elf":
 			_body.scale = Vector3.ONE * lerpf(0.1, 1.0, progress)
+			for i in _feeders.size():
+				# They creep in one after another, feed the building, then sink back.
+				_feeders[i].set_instance_shader_parameter("grown", smoothstep(0.02 * i, 0.12 + 0.02 * i, progress) * (1.0 - smoothstep(0.93, 1.0, progress)))
 		"orc":
 			_body.position.y = DROP_HEIGHT * (1.0 - progress)
 		_:
-			_body.position.y = 0.0 if done else -height * (1.0 - progress)
+			_body.position.y = 0.0 if done else -height * (1.0 - progress) + _heave * HEAVE
+			_heave = 0.0
+
+
+## Its crew pulls: it comes up a little further with every heave and settles in between.
+func heave(tension: float) -> void:
+	_heave = maxf(_heave, tension)
+
+
+## Where a rope from someone standing there is tied: high up on this building, or where it still
+## goes down into the ground.
+func knot(from: Vector3) -> Vector3:
+	var side_on := (from - position).normalized() * radius * 0.6
+	return position + Vector3(side_on.x, maxf(0.1, _body.position.y + height * 0.8), side_on.z)
+
+
+## Whether it hauls with a drum instead of its hands.
+func has_winch() -> bool:
+	return _winch != null
+
+
+## Where its right hand is, or the drum its rope winds onto.
+func hand() -> Vector3:
+	if _winch != null:
+		return _spot_on(_winch, Vector3.ZERO)
+	var arm: Node3D = _body.find_child("ArmR", true, false)
+	return chest() if arm == null else _spot_on(arm, HAND * height)
+
+
+## Where a spot on one of its parts is in the world.
+func _spot_on(part: Node3D, spot: Vector3) -> Vector3:
+	while part != null and part != self:
+		spot = part.transform * spot
+		part = part.get_parent() as Node3D
+	return transform * spot
 
 
 ## Shows new troops arriving: orcs fall in pods, elves sprout.
@@ -121,26 +248,189 @@ func set_arrival(e: ClientState.Seen, now: float) -> void:
 		_body.scale = Vector3.ONE * clampf(age / SPROUT_SECONDS, 0.1, 1.0)
 
 
-## Swings the legs of models that have them, as far as the unit has moved.
-func walk(at: Vector2, delta: float) -> void:
-	if _legs.is_empty():
-		return
-	var speed := at.distance_to(_last_at) / maxf(delta, 0.001) if _last_at != Vector2.INF else 0.0
+## Moves everything along by one frame: turning, walking, fighting, working, being hit and dying.
+func animate(delta: float, facing: float, working := false) -> void:
+	var at := Vector2(position.x, position.z)
+	var moved := at - _last_at if _last_at != Vector2.INF else Vector2.ZERO
 	_last_at = at
-	_stride += speed * delta * 3.0 / maxf(height * 0.6, 0.5)
-	var swing := 0.5 * minf(1.0, speed)
-	for i in _legs.size():
-		_legs[i].rotation.z = sin(_stride + PI * i) * swing
+	var speed := moved.length() / maxf(delta, 0.001)
+	if speed > 25.0:
+		speed = 0.0  # It has jumped, not walked.
+	_speed = lerpf(_speed, speed, 1.0 - exp(-delta * 14.0))
+	var before := _heading
+	if motion != null:
+		# With something on top that aims by itself, the rest of it faces where it is going.
+		var to := moved.angle() if _turret != null and speed > 0.6 else facing
+		_heading = lerp_angle(_heading, to, 1.0 - exp(-delta * lerpf(13.0, 5.0, motion.weight)))
+		_aim = lerp_angle(_aim, facing, 1.0 - exp(-delta * 12.0))
+		if not motion.dead:
+			_body.rotation.y = -_heading
+		motion.update(delta, _speed, wrapf(_heading - before, -PI, PI) / maxf(delta, 0.001), working, _heading - _aim)
+		if _siphon != null:
+			_drink()
+	else:
+		_heading = lerp_angle(_heading, facing, 1.0 - exp(-delta * 12.0))
+		_stand(delta)
+	if _blink_left > 0.0:
+		_blink_left -= delta
+		_show_ring()
 
 
-func set_facing(angle: float, delta: float) -> void:
-	var turning := _turret if _turret != null else _body
-	turning.rotation.y = lerp_angle(turning.rotation.y, -angle, minf(1.0, delta * 12.0))
-	_flash.position = Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, turning.rotation.y)
-	if _flash_left > 0.0:
-		_flash_left -= delta
-		if _flash_left <= 0.0:
-			_flash.visible = false
+func beam_shows() -> bool:
+	return _beam != null and _beam.visible
+
+
+## Stretches its beam from its nose to the foot of whatever is in front of it.
+func _drink() -> void:
+	var strength := (motion as MachineMotion).draught()
+	if _beam == null:
+		_beam = _extra(tube(), _beam_paint(), Vector3.ZERO)
+	_beam.visible = strength > 0.03
+	if _beam.visible:
+		var from := transform.affine_inverse() * _spot_on(_siphon, Vector3.ZERO)
+		var to := Vector3(radius + BEAM, 0.3, 0).rotated(Vector3.UP, -_heading)
+		_beam.transform = tube_between(from, from.lerp(to, minf(1.0, strength * 1.5)), 0.045 * strength)
+
+
+static func _beam_paint() -> Material:
+	if _light == null:
+		_light = material(Color(0.35, 1.0, 0.5, 0.75), true)
+		_light.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	return _light
+
+
+## Things without legs: turrets turn and kick back, and anything struck rocks and settles.
+func _stand(delta: float) -> void:
+	if _death >= 0.0:
+		_collapse(delta)
+		return
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-delta * 7.0))
+	if _turret != null:
+		_turret.rotation.y = -_heading
+		_turret.position = _turret_rest + Vector3(-_kick, 0, 0).rotated(Vector3.UP, -_heading)
+	if _rock != Vector2.ZERO:
+		var left := minf(delta, 0.1)
+		while left > 0.0:
+			var dt := minf(left, 0.016)
+			_rock.y += (-_rock.x * 130.0 - _rock.y * 5.0) * dt
+			_rock.x += _rock.y * dt
+			left -= dt
+		if _rock.length() < 0.004:
+			_rock = Vector2.ZERO
+		_body.rotation.z = _rock.x
+		_body.rotation.x = _rock.x * 0.4
+
+
+## Buildings shudder, sag and go down in a rush.
+func _collapse(delta: float) -> void:
+	_death += delta
+	var u := clampf((_death - 0.35) / 1.3, 0.0, 1.0)
+	_body.position = Vector3(sin(_death * 55.0) * 0.07 * (1.0 - u), -height * 1.1 * u * u, cos(_death * 47.0) * 0.05 * (1.0 - u))
+	_body.rotation.z = 0.16 * u * u
+	_body.scale = Vector3(1.0 + 0.08 * u, 1.0 - 0.25 * u, 1.0 + 0.08 * u)
+
+
+func attacked() -> void:
+	if motion != null:
+		motion.strike()
+	else:
+		_kick = 0.3
+	_pending = true
+
+
+## Whether its attack leaves the weapon right now. Something nobody sees moving doesn't wait for it.
+func loose(moving: bool) -> bool:
+	if not _pending or (moving and motion != null and not motion.lets_fly()):
+		return false
+	_pending = false
+	return true
+
+
+func is_dying() -> bool:
+	return _death >= 0.0
+
+
+## Where its weapon ends, for one round after another: barrels take turns.
+func muzzle(turn := 0) -> Vector3:
+	if _muzzles.is_empty():
+		_find_muzzles()
+	if _muzzles.is_empty():
+		return position + Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, -_heading)
+	var end := _muzzles[turn % _muzzles.size()]
+	return _spot_on(end[0], end[1])
+
+
+## The middle of it, where shots should go.
+func chest() -> Vector3:
+	return position + Vector3.UP * (height * 0.55 + (_pod.position.y if _pod != null else 0.0))
+
+
+## Finds the foremost points of whatever holds the weapon: what is on top, else the arms, else the body.
+func _find_muzzles() -> void:
+	var holders: Array[Node] = [_turret]
+	if _turret == null:
+		holders = [find_child("ArmR", true, false)]
+		if weapon.get("both", false):
+			holders.append(find_child("ArmL", true, false))
+		if holders[0] == null:
+			holders = [find_child("Body", true, false)]
+	for part in holders:
+		if part is MeshInstance3D:
+			for spot in _foremost(part):
+				_muzzles.append([part, spot])
+
+
+## The front end of a part, or both ends when there is one on each side.
+static func _foremost(part: MeshInstance3D) -> Array[Vector3]:
+	var points := PackedVector3Array()
+	for i in part.mesh.get_surface_count():
+		points.append_array(part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+	# Big models have more points than it takes to find this out.
+	var skip := maxi(1, points.size() / 5000)
+	var front := -INF
+	for i in range(0, points.size(), skip):
+		front = maxf(front, points[i].x)
+	var slack := part.mesh.get_aabb().size.x * 0.06
+	var sums: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var counts := [0, 0]
+	for i in range(0, points.size(), skip):
+		if points[i].x > front - slack:
+			var right := int(points[i].z > 0.0)
+			sums[right] += points[i]
+			counts[right] += 1
+	if counts[0] > 0 and counts[1] > 0:
+		var left: Vector3 = sums[0] / counts[0]
+		var right: Vector3 = sums[1] / counts[1]
+		if right.z - left.z > 0.35 and mini(counts[0], counts[1]) * 4 > maxi(counts[0], counts[1]):
+			return [left, right]
+	return [(sums[0] + sums[1]) / maxi(1, counts[0] + counts[1])]
+
+
+## Tells it how much of its health and shield is left, so that it can react to losing some.
+func feel(left: float) -> void:
+	if left < _felt - 0.002:
+		hurt(clampf((_felt - left) * 4.0, 0.2, 1.0))
+	_felt = left
+
+
+func hurt(strength: float) -> void:
+	if motion != null:
+		motion.flinch(strength)
+	elif radius < 1.0:
+		_rock.y += 2.6 * maxf(0.5, strength)
+
+
+func die() -> void:
+	_ring.visible = false
+	if _load != null:
+		_load.visible = false
+	if motion != null:
+		motion.die()
+	_death = 0.0
+
+
+func is_gone() -> bool:
+	return motion.is_gone() if motion != null else _death > 1.7
 
 
 ## Front is +X, matching a facing of 0.
@@ -165,12 +455,75 @@ func _make_unit(def: Dictionary, paint: Material, gray: Material) -> void:
 			_part(_box(Vector3(0.8, 1.2, 1.1) * size), paint, Vector3(0, 0.6 * size, 0))
 			_part(_sphere(0.3 * size), gray, Vector3(0, 1.35 * size, 0))
 			_part(_box(Vector3(0.8, 0.25, 0.25) * size), gray, Vector3(0.6, 0.7, 0) * size)
+		"alien":
+			height = 0.9 * tier
+			_part(_sphere(0.42 * tier), material(ALIEN), Vector3(0, 0.45 * tier, 0))
+			for z: float in [-0.25, 0.25]:
+				_part(_cylinder(0.0, 0.1 * tier, 0.6 * tier), gray, Vector3(0.45, 0.6, z) * tier, true)
 		"mech", "mobile":
 			height = 3.0 * size
 			for z: float in [-0.5, 0.5]:
 				_part(_box(Vector3(0.45, 1.5, 0.4) * size), gray, Vector3(0, 0.75, z) * size)
 				_part(_cylinder(0.14 * size, 0.14 * size, 1.5 * size), gray, Vector3(0.8, 2.1, z * 1.5) * size, true)
 			_part(_box(Vector3(1.2, 1.1, 1.6) * size), paint, Vector3(0, 2.05, 0) * size)
+
+
+## A straw man on a post, with a painted target.
+func _make_dummy() -> void:
+	height = 1.9
+	var stand := Node3D.new()
+	stand.rotation.y = -PI / 2  # The target faces the camera.
+	_body.add_child(stand)
+	var straw := _grain(Color("b98f45"), Color("4d3614"), Vector3(5.0, 1.2, 1.0))
+	var wood := _grain(Color("8a5f3a"), Color("4a2f1c"), Vector3(1.0, 0.5, 1.0))
+	var rope := _grain(Color("e0cfa0"), Color("8c7a4c"), Vector3(1.0, 12.0, 1.0))
+	_part(_cylinder(0.07, 0.09, 1.7), wood, Vector3(0, 0.85, 0), false, stand)
+	_part(_cylinder(0.42, 0.5, 0.12), wood, Vector3(0, 0.06, 0), false, stand)
+	var chest := CapsuleMesh.new()
+	chest.radius = 0.27
+	chest.height = 0.85
+	_part(chest, straw, Vector3(0, 1.05, 0), false, stand)
+	var arm := CapsuleMesh.new()
+	arm.radius = 0.1
+	arm.height = 1.25
+	_part(arm, straw, Vector3(0, 1.25, 0), false, stand).rotation.x = PI / 2
+	_part(_sphere(0.2), straw, Vector3(0, 1.66, 0), false, stand)
+	for y: float in [0.82, 1.42]:
+		_part(_cylinder(0.24, 0.24, 0.07), rope, Vector3(0, y, 0), false, stand)
+	for z: float in [-0.5, 0.5]:
+		_part(_cylinder(0.115, 0.115, 0.06), rope, Vector3(0, 1.25, z), false, stand).rotation.x = PI / 2
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			var paint := _grain(Color("c8352c") if i % 2 == 0 else Color("efe6cf"), Color("6e1d18") if i % 2 == 0 else Color("b5a888"), Vector3.ONE)
+			_part(_cylinder(0.2 - i * 0.065, 0.2 - i * 0.065, 0.03), paint, Vector3((0.27 + i * 0.012) * side, 1.08, 0), true, stand)
+
+
+## A rough painted surface between two colours.
+static func _grain(light: Color, dark: Color, stretch: Vector3) -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	var picture := NoiseTexture2D.new()
+	picture.seamless = true
+	picture.width = 256
+	picture.height = 256
+	picture.noise = FastNoiseLite.new()
+	picture.noise.frequency = 0.05
+	picture.noise.fractal_octaves = 5
+	picture.color_ramp = Gradient.new()
+	picture.color_ramp.set_color(0, dark)
+	picture.color_ramp.set_color(1, light)
+	paint.albedo_texture = picture
+	paint.uv1_scale = stretch
+	paint.roughness = 0.95
+	paint.normal_enabled = true
+	var bumps := NoiseTexture2D.new()
+	bumps.seamless = true
+	bumps.width = 256
+	bumps.height = 256
+	bumps.noise = picture.noise
+	bumps.as_normal_map = true
+	bumps.bump_strength = 14.0
+	paint.normal_texture = bumps
+	return paint
 
 
 func _make_building(def: Dictionary, paint: Material, gray: Material) -> void:
@@ -208,31 +561,56 @@ func _make_building(def: Dictionary, paint: Material, gray: Material) -> void:
 				_part(_cylinder(0.12, 0.12, 1.5), gray, top + Vector3(0, 1.6, z))
 
 
-## Adds what is seen around a building on its way up. Vines and lines to the homeworld come in from
-## beyond the nearest map edge.
-func add_site(at: Vector2, map_size: float) -> void:
+## Adds what is seen around a building on its way up.
+func add_site() -> void:
 	_site = Node3D.new()
 	add_child(_site)
 	match _race:
 		"elf":
-			_from_edge(at, map_size, 0.35, 0.2, 0.2, material(Color(0.2, 0.6, 0.25)))
+			_add_feeders()
 		"dwarf":
-			_from_edge(at, map_size, 0.08, height, 14.0, material(Color(0.4, 0.8, 1.0), true))
+			pass  # Its workers bring the ropes.
 		"orc":
 			_part(_ring_mesh(radius), material(Color(1.0, 0.3, 0.1), true), Vector3(0, 0.06, 0), false, _site)
 		_:
 			_add_scaffold()
 
 
-func _from_edge(at: Vector2, map_size: float, thick: float, near_height: float, far_height: float, paint: Material) -> void:
-	var edge := Vector2(0.0 if at.x < map_size / 2.0 else map_size, at.y)
-	if minf(at.y, map_size - at.y) < absf(edge.x - at.x):
-		edge = Vector2(at.x, 0.0 if at.y < map_size / 2.0 else map_size)
-	var out := edge + at.direction_to(edge) * 10.0 - at
-	var from := Vector3(0, near_height, 0)
-	var to := Vector3(out.x, far_height, out.y)
-	var line := _part(_cylinder(thick, thick, from.distance_to(to)), paint, (from + to) / 2.0, false, _site)
-	line.quaternion = Quaternion(Vector3.UP, from.direction_to(to))
+## Roots that come up out of the ground all around a site and climb into it.
+func _add_feeders() -> void:
+	for i in 9:
+		var along := Vector3.RIGHT.rotated(Vector3.UP, (i + 0.35 * sin(i * 5.0)) * TAU / 9.0)
+		var root := _part(tube(), root_paint(), Vector3.ZERO, false, _site)
+		root.transform = tube_between(along * (radius + 2.2 + 0.7 * sin(i * 3.0)) + Vector3.DOWN * 0.15,
+				along * radius * 0.45 + Vector3.UP * (0.5 + 0.3 * sin(i * 7.0)), 0.13 + 0.05 * sin(i * 2.0))
+		root.extra_cull_margin = 2.0
+		root.set_instance_shader_parameter("grown", 0.0)
+		_feeders.append(root)
+
+
+## A tube one unit long, with enough rings to bend.
+static func tube() -> CylinderMesh:
+	if _tube == null:
+		_tube = CylinderMesh.new()
+		_tube.top_radius = 1.0
+		_tube.bottom_radius = 1.0
+		_tube.height = 1.0
+		_tube.radial_segments = 10
+		_tube.rings = 90
+	return _tube
+
+
+## Stretches that tube from one point to another.
+static func tube_between(from: Vector3, to: Vector3, thick: float) -> Transform3D:
+	var ahead := from.direction_to(to)
+	var side := ahead.cross(Vector3.UP).normalized()
+	return Transform3D(Basis(side * thick, to - from, side.cross(ahead) * thick), (from + to) / 2.0)
+
+
+static func root_paint() -> Material:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://src/ui/root.gdshader")
+	return paint
 
 
 func _add_scaffold() -> void:
@@ -255,10 +633,16 @@ func _make_pod(side: int) -> Node3D:
 	return _part(_cylinder(0.3, 0.6, 2.0), material(color_of(side)), Vector3.ZERO, false, self)
 
 
-func _use_model(def_id: StringName, side: int) -> bool:
+func _use_model(def_id: StringName, side: int, def: Dictionary) -> bool:
 	var model := _load_model(def_id, side)
 	if model == null:
 		return false
+	wear(model, def)
+	return true
+
+
+## Puts a model on and finds the parts that move.
+func wear(model: Node3D, def: Dictionary) -> void:
 	_body.add_child(model)
 	height = 0.5
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -269,11 +653,13 @@ func _use_model(def_id: StringName, side: int) -> bool:
 			above = above.get_parent()
 		height = maxf(height, (place * part.get_aabb()).end.y)
 	_turret = model.find_child("Turret", true, false)
-	for leg: String in ["LegL", "LegR"]:
-		var found := model.find_child(leg, true, false)
-		if found != null:
-			_legs.append(found)
-	return true
+	if _turret != null:
+		_turret_rest = _turret.position
+	if def.has("class"):
+		var kind: GDScript = MachineMotion if MachineMotion.suits(model) else UnitMotion
+		motion = kind.new(model, def, height, get_instance_id(), weapon)
+	_winch = model.find_child("Winch", true, false)
+	_siphon = model.find_child("Siphon", true, false)
 
 
 ## A model in its side's colour, or null if there is none yet.
@@ -289,11 +675,18 @@ static func _load_model(def_id: StringName, side: int) -> Node3D:
 		for i in part.mesh.get_surface_count():
 			var paint := part.mesh.surface_get_material(i)
 			if paint != null and paint.resource_name == "Team":
-				if not _team_paints.has(side):
-					_team_paints[side] = paint.duplicate()
-					_team_paints[side].albedo_color = color_of(side)
-				part.set_surface_override_material(i, _team_paints[side])
+				part.set_surface_override_material(i, team_paint(paint, def_id, side))
 	return model
+
+
+## A model's team material in its side's colour, shared by every unit of that kind.
+static func team_paint(paint: StandardMaterial3D, def_id: StringName, side: int) -> StandardMaterial3D:
+	# Plain ones look alike on every model, so those are shared to draw faster.
+	var key := "%d %s" % [side, def_id if paint.albedo_texture != null else &""]
+	if not _team_paints.has(key):
+		_team_paints[key] = paint.duplicate()
+		_team_paints[key].albedo_color = color_of(side)
+	return _team_paints[key]
 
 
 func _part(mesh: Mesh, paint: Material, at: Vector3, lying := false, parent: Node3D = null) -> MeshInstance3D:

@@ -7,6 +7,8 @@ signal gone(id: int, died: bool)
 signal fired(id: int)
 signal refused(reason: String)
 signal side_defeated(side: int)
+## A player left and a computer plays on for them.
+signal side_taken_over(side: int)
 signal ended(team: int)
 signal own_changed
 signal fog_changed
@@ -35,6 +37,9 @@ class Seen:
 	var anchored := false
 	var airborne := false
 	var changing := false
+	var carrying := false
+	var working := false
+	var roots := 0
 	var tick := -1
 	## Recent [time, position] pairs, oldest first.
 	var samples: Array[Array] = []
@@ -50,6 +55,7 @@ var visible := PackedByteArray()
 var explored := PackedByteArray()
 var sees_all := false
 var defeated: Dictionary[int, bool] = {}
+var taken_over: Dictionary[int, bool] = {}
 var winner_team := -1
 
 
@@ -90,6 +96,9 @@ func _apply_positions(bytes: PackedByteArray) -> void:
 		e.anchored = entry.anchored
 		e.airborne = entry.airborne
 		e.changing = entry.changing
+		e.carrying = entry.carrying
+		e.working = entry.working
+		e.roots = entry.roots
 		e.samples.append([now, entry.pos])
 		if e.samples.size() > MOST_SAMPLES:
 			e.samples.pop_front()
@@ -124,6 +133,9 @@ func _apply_event(event: Dictionary) -> void:
 		&"defeated":
 			defeated[event.side] = true
 			side_defeated.emit(event.side)
+		&"taken_over":
+			taken_over[event.side] = true
+			side_taken_over.emit(event.side)
 		&"ended":
 			winner_team = event.team
 			ended.emit(event.team)

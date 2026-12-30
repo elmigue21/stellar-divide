@@ -21,7 +21,9 @@ static func generate(map_seed: int, sides: int) -> MapData:
 		map.starts.append(start)
 		map.deposits.append(NavGrid.snapped_center(start + outward * DEPOSIT_DISTANCE, 3))
 		map.deposits.append(NavGrid.snapped_center(middle + between * map.size * 0.36, 3))
+		map.camps.append(map.deposits[-1])
 	map.deposits.append(NavGrid.snapped_center(middle, 3))
+	map.camps.append(map.deposits[-1])
 	_scatter_obstacles(map, rng)
 	_connect(map)
 	return map
