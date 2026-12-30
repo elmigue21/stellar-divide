@@ -4,7 +4,7 @@ from math import cos, pi, sin
 
 import torch
 
-from .sculpt import (T, along, block, bump, cells, cloth, cylinder, drape, ellipsoid, hair, hanging, hexa, leather, length, metal, mix, noise,
+from .sculpt import (T, along, block, bump, cells, cloth, cylinder, drape, ellipsoid, eye, hair, hanging, hexa, leather, length, metal, mix, noise,
                      over, scatter, sculpture, shine, skin, smax, smin, spline, step, tubes, turned, weathered)
 
 IRON, BRONZE, LEATHER, FUR = hexa("565c63"), hexa("c07a35"), hexa("5a3a22"), hexa("6e5238")
@@ -144,8 +144,9 @@ class Dwarf:
         # Head: ruddy face, great nose, bushy brows, banded helmet
         face = tubes([[(0.150, 1.055, 0, 0.022), (0.188, 1.020, 0, 0.032)], [(0.115, 1.01, 0.060, 0.045), (0.115, 1.01, -0.060, 0.045)]], 0.02)
         self.m.part("Body", "Main", lambda p: smin(ellipsoid(p, (0.03, 1.07, 0), (0.118, 0.125, 0.112)), face(p), 0.02),
-               lambda c: (skin(c, SKIN, BLUSH, 170),
-                          over(c, step(0.017, 0.012, length(torch.stack([(c.p[:, 1] - 1.062) * 1.4, c.p[:, 2].abs() - 0.047], 1))) * (c.p[:, 0] > 0.1), shine, eyes)), 200, density=1.4)
+               lambda c: skin(c, SKIN, BLUSH, 170), 200, density=1.4)
+        for s in (1, -1):
+            eye(self.m, (0.124, 1.062, s * 0.048), 0.0215, (1, -0.04, s * 0.10), eyes, lambda c: skin(c, SKIN * 0.72, BLUSH, 170), s, scowl=0.30, above=0.36, below=0.44)
         brows = tubes([[(0.150, 1.082, s * 0.018, 0.013), (0.142, 1.098, s * 0.060, 0.017), (0.100, 1.085, s * 0.105, 0.006)] for s in (1, -1)])
         self.m.part("Body", "Main", brows, lambda c: hair(c, beard, brows(c.p, True)[1]), 90, lambda p: 0.005 * noise(brows(p, True)[1], 220))
 
@@ -326,9 +327,9 @@ class Clansman(Dwarf):
             low = lambda p, s=s: turned(p, (0.0, 0.800, s * 0.430), rx=-s * 8)
             self.plate("Body", low, (0.120, 0.048, 0.086), 0.040, (-0.25, -0.2), trim=0.014, sides=lambda q: (q[:, 1] < 0).float(), tris=80)
 
-    def head(self):
+    def head(self, colour=ORANGE):
         # Ruddy face with a broad nose under a steel dome bound in bronze, a brow ridge and round ear guards
-        self.face(ORANGE, hexa("ffb84a"))
+        self.face(colour, hexa("ffb84a"))
         dome = lambda p: smax(ellipsoid(p, (0.012, 1.098, 0), (0.154, 0.150, 0.142)), 1.098 - p[:, 1] - 0.10 * (0.06 - p[:, 0]).clamp(min=0), 0.012)
         bands = lambda p: torch.maximum(step(0.031, 0.027, p[:, 2].abs()), step(0.024, 0.020, (p[:, 1] - 1.124).abs()))
         self.m.part("Body", "Main", dome, lambda c: (weathered(c, PLATE * 1.2, 0.5, "9aa0a6"), over(c, bands(c.p), gilt), over(c, step(0.011, 0.008, c.p[:, 2].abs()) * (c.p[:, 1] > 1.15), weathered, PLATE * 0.6)), 280,
@@ -340,7 +341,7 @@ class Clansman(Dwarf):
             self.m.part("Body", "Main", hub, lambda c: (weathered(c, PLATE * 1.1, 0.5, "9aa0a6"), over(c, step(0.032, 0.029, length(c.p[:, :2] - T(0.010, 1.065))), gilt)), 80)
             self.plate("Body", lambda p, s=s: turned(p, (0.060, 0.995, s * 0.122), rx=s * 8, rz=-8), (0.040, 0.062, 0.018), 0.024, (0.15, 0), trim=0, tris=44, colour=PLATE * 1.1)
 
-    def mane(self):
+    def mane(self, colour=ORANGE):
         # A great orange beard in one mass, drawn to a point over the belt, and a sweeping moustache
         locks = []
         for k in range(17):
@@ -353,7 +354,7 @@ class Clansman(Dwarf):
         beard = tubes(locks, 0.012)
         swing = hanging((0.215, 0.90, 0), (0.358, 0.495, 0), wide=0.30)
         self.m.hang("Loose_Beard_1", (0.215, 0.90, 0))
-        self.m.part("Loose_Beard_1", "Main", beard, lambda c: hair(c, ORANGE, beard(c.p, True)[1] * T(0.75, 0.10, 0.75)), 640, lambda p: 0.007 * noise(beard(p, True)[1] * T(1, 0.35, 1), 75), 150, 1.15, swing)
+        self.m.part("Loose_Beard_1", "Main", beard, lambda c: hair(c, colour, beard(c.p, True)[1] * T(0.75, 0.10, 0.75)), 640, lambda p: 0.007 * noise(beard(p, True)[1] * T(1, 0.35, 1), 75), 150, 1.15, swing)
 
     def arm(self, node, s, elbow, hand, pivot=True):
         shoulder = (0, 0.90, s * 0.370)
@@ -369,12 +370,12 @@ class Clansman(Dwarf):
             [(hand[0] + 0.045, hand[1] + 0.034, hand[2] + z, 0.022), (hand[0] + 0.078, hand[1] + 0.002, hand[2] + z, 0.021), (hand[0] + 0.048, hand[1] - 0.034, hand[2] + z, 0.020)] for z in (-0.045, -0.015, 0.015, 0.045)]
         self.m.part(node, "Main", tubes(fist, 0.008), lambda c: leather(c, hexa("3a3230")), 170)
 
-    def kite(self, node):
+    def kite(self, node, emblem=None):
         # A door of a shield: six-sided, thick steel bound in bronze, with a knot of runes on a field of the team's colour
-        front = lambda p: turned(p, (0.350, 0.560, -0.400), 0, 12, 4)
-        edge = lambda q: torch.stack([q[:, 1].abs() - 0.455, q[:, 2].abs() - 0.245, (q[:, 1].abs() + 0.62 * q[:, 2].abs() - 0.500) * 0.85], 1).amax(1)
+        front = lambda p: turned(p, (0.350, 0.610, -0.400), 0, 12, 4)
+        edge = lambda q: torch.stack([q[:, 1] - 0.480, q[:, 2].abs() - 0.265, (q[:, 1] + 0.55 * q[:, 2].abs() - 0.525) * 0.88, (-q[:, 1] + 1.00 * q[:, 2].abs() - 0.590) * 0.71], 1).amax(1)
         trim = lambda q: step(-0.052, -0.048, edge(q)) * step(-0.030, -0.034, edge(q))
-        studs = lambda q: torch.maximum(rivets(q[:, 1], q[:, 2].abs() - 0.228, 0.10, 0.012), rivets(q[:, 2], q[:, 1].abs() - 0.437, 0.10, 0.012))
+        studs = lambda q: rivets(q[:, 1], q[:, 2].abs() - 0.248, 0.10, 0.012) * (q[:, 1] > -0.32) * (q[:, 1] < 0.37)
         slab = lambda p: smax(front(p)[:, 0].abs() - 0.030, edge(front(p)), 0.012) * 0.9
         self.m.part(node, "Main", lambda p: smax(slab(p), -smax(edge(front(p)) + 0.052, 0.012 - front(p)[:, 0], 0.003), 0.003),
                     lambda c: (weathered(c, PLATE * 1.15, 0.7, "9aa0a6"), over(c, trim(front(c.p)) * (front(c.p)[:, 0] > 0), gilt)), 260,
@@ -388,11 +389,12 @@ class Clansman(Dwarf):
         self.m.part(node, "Team", field, boards, 60)
 
         def knot(q):
+            q = q / T(1, 1.12, 1.08)
             diamond = lambda y, z, r: ((q[:, 2] - z).abs() + (q[:, 1] - y).abs() * 0.80 - r).abs() * 0.75 - 0.0125
             lines = [diamond(0.165, 0, 0.080), diamond(-0.150, 0, 0.100), diamond(0.020, 0.075, 0.062), diamond(0.020, -0.075, 0.062)]
             spots = [((q[:, 1] - y).abs() * 0.8 + q[:, 2].abs() - 0.022) * 0.75 for y in (0.165, -0.150)]
             return torch.stack(lines + spots, 1).amin(1)
-        self.m.part(node, "Main", lambda p: smax((front(p)[:, 0] - 0.019).abs() - 0.014, knot(front(p)), 0.003),
+        self.m.part(node, "Main", lambda p: smax((front(p)[:, 0] - 0.019).abs() - 0.014, (emblem or knot)(front(p)), 0.003),
                     lambda c: (gilt(c), setattr(c, "glow", (ORANGE * 0.45).expand(len(c.p), 3).clone())), 420, grid=170)
 
     def boots(self):

@@ -399,8 +399,8 @@ class Creature:
 
         def eye(q):  # slanted almonds, pointed at both ends
             z, y = q[:, 2].abs() - 0.054, q[:, 1] - 0.002
-            u, v = z * 0.82 + y * 0.57, y * 0.82 - z * 0.57
-            return v.abs() - 0.0275 * (1 - (u / 0.052) ** 2)
+            u, v = z * 0.78 + y * 0.63, y * 0.78 - z * 0.63
+            return v.abs() - 0.0190 * (1 - (u / 0.058) ** 2)
 
         def face(p):
             q = place(p)

@@ -218,8 +218,8 @@ class Power:
     def shoulder(self, node, s):
         """A big angular pad with a panel in the team's colour, over a dark upper-arm plate."""
         place = at(-0.005, 1.180, s * 0.300, rx=-s * 16)
-        pad = self.plate(node, place, (0.138, 0.098, 0.116), 0.062, (0.26, 0.16), tris=130, groove=0.018)
-        self.inlay(node, pad, lambda p: torch.stack([place(p)[:, 0].abs() - 0.062, (place(p)[:, 1] - 0.045).abs() - 0.062, -s * place(p)[:, 2] - 0.030], 1).amax(1), 90)
+        pad = self.plate(node, place, (0.124, 0.090, 0.104), 0.062, (0.26, 0.16), tris=150, bevel=0.024, groove=0.018)
+        self.inlay(node, pad, lambda p: torch.stack([place(p)[:, 0].abs() - 0.070, (place(p)[:, 1] - 0.035).abs() - 0.066, -s * place(p)[:, 2] - 0.030], 1).amax(1), 90)
         self.plate(node, at(-0.005, 1.070, s * 0.330, rx=-s * 6), (0.086, 0.046, 0.062), 0.032, (-0.15, -0.1), tris=60, colour=GUN)
 
     def arm(self, node, s, elbow, hand):
@@ -289,6 +289,7 @@ def at_region(place, centre, half):
 @sculpture
 def human_vanguard(m):
     """The line soldier: grey-white power armour, a blue visor and a long blade of blue light."""
+    m.scale = 0.96, 1.05, 0.88  # tall and lean
     k = Power(m)
     k.torso()
     k.helmet()
@@ -297,6 +298,6 @@ def human_vanguard(m):
     for node, s, elbow, hand in (("ArmL", -1, (-0.050, 0.910, -0.390), (0.060, 0.715, -0.385)), ("ArmR", 1, (-0.045, 0.910, 0.395), (0.170, 0.780, 0.400))):
         k.shoulder("Body", s)
         k.arm(node, s, elbow, hand)
-    k.blade("ArmR", (0.212, 0.756, 0.400), (0.76, 0.64, 0.06), 1.00, 0.042)
+    k.blade("ArmR", (0.212, 0.756, 0.400), (0.62, -0.66, 0.30), 1.00, 0.042)
     k.leg("LegL", -1, (0.075, 0.450, -0.155), (0.030, -0.185))
     k.leg("LegR", 1, (0.020, 0.450, 0.160), (-0.065, 0.195))
