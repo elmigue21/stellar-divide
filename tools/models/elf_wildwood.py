@@ -17,6 +17,19 @@ def mid(a, b, t=0.5, lift=(0, 0, 0)):
 class Grown(Creature):
     """The parts these are made of."""
 
+    def sinew(self, node, paths, tris, k=0.03, green=0.5, grid=120, density=1.0):
+        """Limbs of light wood, ridged along the grain, with moss in the furrows: more for a stem, little for a giant."""
+        f = tubes(paths, k)
+        ridge = lambda p: noise(f(p, True)[1], 62, 2)
+
+        def paint(c):
+            h = ridge(c.p)
+            painted(c, BARK * 1.45, hexa("33220f"), hexa("d9b680"))
+            moss = step(0.44 + 0.22 * green, 0.30 + 0.22 * green, h + 0.6 * (noise(c.p, 9, 2) - 0.5))
+            over(c, moss * 0.85, painted, GREEN * 0.75, MOSS * 0.7, hexa("9cc048"))
+            c.albedo = c.albedo * (0.50 + 0.85 * step(0.25, 0.6, h))[:, None]
+        self.m.part(node, "Main", f, paint, tris, lambda p: 0.011 * (ridge(p) - 0.5), grid, density)
+
     def heart(self, centre, size=0.036, node="Body"):
         """A green light in the chest, in a gilded setting."""
         x, y, z = centre
@@ -545,7 +558,7 @@ def elf_carnivora(m):
         k.thorns(name, [[(x, 0.080, s * z, 0.020), (x + 0.02, 0.150, s * (z + 0.03), 0.012), (x - 0.01, 0.200, s * (z + 0.04), 0.002)] for x, z in ((0.180, 0.200), (-0.020, 0.340), (-0.300, 0.215))])
     # Neck and head turn together
     m.node("Turret", (-0.110, 0.480, 0))
-    k.sinew("Turret", [spline([(-0.110, 0.440, 0, 0.115), (-0.160, 0.600, 0, 0.105), (-0.130, 0.760, 0, 0.120), (-0.040, 0.880, 0, 0.150)], 3)], 240, 0.03, 0.75)
+    k.sinew("Turret", [spline([(-0.110, 0.440, 0, 0.115), (-0.180, 0.600, 0, 0.100), (-0.225, 0.720, 0, 0.092), (-0.210, 0.800, 0, 0.082)], 3)], 240, 0.03, 0.75)
     head = lambda p: turned(p, (0.060, 0.960, 0), rz=16)
     gape = lambda q: q[:, 0] - 0.030 - 0.92 * q[:, 1].abs() + 0.10 * (q[:, 1] < 0) * q[:, 1].abs()  # above 0 in front of the opening
     outer = lambda q: ellipsoid(q, (0.030, 0, 0), (0.330, 0.330, 0.255))

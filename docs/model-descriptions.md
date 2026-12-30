@@ -1281,3 +1281,13 @@ Not built or changed until the owner says what they should look like:
 | `dwarf_stonebreaker_cannon_mobile` | 7 of 8 | No picture. Low and wide: the legs make it tall |
 | `dwarf_stormhammer_battery_mobile` | 8 of 8 | No picture |
 | `deposit` | 5 of 5 | |
+| `dwarf_rune_berserker` | 7 of 8 | Leaning forwards: he stands nearly upright |
+| `dwarf_mountainbreaker` | 8 of 8 | |
+| `dwarf_thunderer` | 7 of 8 | Knee plates: only straps and boots |
+| `dwarf_longshot` | 7 of 8 | Rifle longer than the dwarf: it is about as long as he is tall |
+| `dwarf_bombardier` | 8 of 8 | |
+| `dwarf_bulwark` | 8 of 8 | |
+| `dwarf_siegebreaker` | 6 of 8 | Gold knee plates: only boots. Leaning back: he stands upright |
+| `dwarf_runewarden` | 7 of 8 | Glowing rune on the tabard: only a small lit clasp |
+| `dwarf_behemoth` | 7 of 8 | Wider than tall: it is about as tall as wide. Much of its yellow is in the team colour |
+| `dwarf_iron_golem` | 8 of 8 | |

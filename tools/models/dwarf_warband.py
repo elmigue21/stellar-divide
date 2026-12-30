@@ -324,6 +324,7 @@ def dwarf_bombardier(m):
 @sculpture
 def dwarf_bulwark(m):
     """The heaviest plate of all behind a shield as tall as its bearer."""
+    m.thrift = 0.88
     d = great(m, 1.36)
     d.torso()
     d.tabard()
@@ -345,6 +346,7 @@ def dwarf_bulwark(m):
 @sculpture
 def dwarf_siegebreaker(m):
     """A dwarf leaning back against the weight of a cannon as thick as himself."""
+    m.thrift = 0.86
     d = great(m, 1.32)
     d.torso()
     d.tabard()
@@ -369,6 +371,7 @@ def dwarf_siegebreaker(m):
 @sculpture
 def dwarf_runewarden(m):
     """An old rune lord, white-bearded and crowned, in a blue cloak, with a staff of ice and bronze."""
+    m.thrift = 0.74
     d = great(m, 1.38)
     d.torso()
     d.tabard()
