@@ -863,129 +863,161 @@ def orc_dreadnought(m):
 
 
 class Walker(Brawler):
-    """A scrap machine with an orc in its collar: slabs of painted iron on piston limbs."""
+    """A scrap machine with an orc in its collar: hunched under slabs of filthy painted iron, its legs bent wide apart."""
 
     def joints(self):
-        self.m.node("ArmL", (0, 1.00, -0.33))
-        self.m.node("ArmR", (0, 1.00, 0.33))
-        self.m.node("LegL", (0, 0.58, -0.15))
-        self.m.node("LegR", (0, 0.58, 0.15))
+        self.m.node("ArmL", (0, 0.92, -0.38))
+        self.m.node("ArmR", (0, 0.92, 0.38))
+        self.m.node("LegL", (0, 0.52, -0.17))
+        self.m.node("LegR", (0, 0.52, 0.17))
+
+    def scrap(self, node, place, half, cut=0.02, taper=(0, 0), colour=RUSTY, rim=0.014, tris=60, team=False, density=1.0, sign=0, lamp=None):
+        """A slab of old iron: paint chipped to rust, bare rims, bolts in the corners, soot in the seams."""
+        def sizes(q):
+            return torch.stack([q[:, 0].abs() + taper[0] * q[:, 1] - half[0], q[:, 1].abs() - half[1], q[:, 2].abs() + taper[1] * q[:, 1] - half[2]], 1)
+        bare = lambda q: step(-rim - 0.004, -rim, sizes(q).topk(2, 1).values[:, 1] + 0.008 * (noise(q, 40, 2) - 0.5))
+        bolts = lambda q: step(0.013, 0.009, sizes(q).topk(3, 1).values[:, 1:].add(rim + 0.020).square().sum(1).sqrt()) if min(sorted(half)[1:]) > 0.07 else torch.zeros(len(q))
+
+        def paint(c):
+            q = place(c.p)
+            self.iron(c, TEAM if team else colour, torch.maximum(bare(q), bolts(q)))
+            c.albedo = c.albedo * (0.55 + 0.75 * noise(q * T(1, 0.35, 1), 13, 3))[:, None]
+            over(c, step(0.68, 0.76, noise(c.p, 24, 3)) * 0.8, weathered, hexa("8a4418"), 0.9)
+            if sign:
+                over(c, skullmark((q[:, 2] if half[0] < half[2] else q[:, 0]) / sign, q[:, 1] / sign), weathered, hexa("d8d0bc"), 0.9, "8a8078")
+            if lamp:
+                over(c, lamp(q), hot, EMBER)
+        self.m.part(node, "Team" if team else "Main", lambda p: block(place(p), half, cut, taper, 0, 0.007), paint, tris, lambda p: 0.007 * bare(place(p)) + 0.009 * bolts(place(p)) + 0.006 * noise(p, 18, 3), 100, density)
 
     def piston(self, node, paths, tris=100):
-        self.m.part(node, "Main", tubes(paths), lambda c: weathered(c, IRON * 0.8, 1.4, "7a4a28"), tris, lambda p: 0.005 * step(0.3, 0.7, torch.sin(p[:, 1] * 120)))
+        self.m.part(node, "Main", tubes(paths), lambda c: weathered(c, IRON * 0.45, 1.4, "7a4a28"), tris, lambda p: 0.006 * step(0.3, 0.7, torch.sin(p[:, 1] * 110)))
 
-    def hull(self):
-        """Pelvis, a furnace of a belly, a chest plate with the sign, the driver's head above it and chimneys behind."""
-        grille = lambda q: step(0.050, 0.046, q[:, 1].abs()) * step(0.095, 0.090, q[:, 2].abs()) * step(-0.2, 0.2, torch.sin(q[:, 2] * 150)) * (q[:, 0] > 0)
-        self.scrap("Body", at(0, 0.590, 0), (0.130, 0.070, 0.165), 0.030, colour=IRON * 0.9, tris=60)
-        self.scrap("Body", at(0.130, 0.560, 0, rz=8), (0.024, 0.090, 0.075), 0.026, (0, -0.1), WARRED, tris=50)
-        self.scrap("Body", at(-0.020, 0.860, 0), (0.205, 0.180, 0.235), 0.070, (0, -0.15), IRON * 0.95, 0.018, 130)
-        self.scrap("Body", at(0.180, 0.725, 0, rz=10), (0.040, 0.075, 0.125), 0.022, colour=IRON * 1.2, tris=70, lamp=grille)
-        self.scrap("Body", at(0.205, 0.905, 0, rz=-9), (0.030, 0.115, 0.170), 0.034, (0, -0.15), WARRED, 0.016, 100, sign=0.092)
-        self.head((0.170, 1.075, 0), 0.90)
-        self.scrap("Body", at(-0.060, 1.130, 0, rz=10), (0.145, 0.075, 0.200), 0.050, (0.5, 0.4), WARRED, 0.020, 100)
+    def hull(self, chest=WARRED):
+        """A furnace of a chest leaning forwards, the driver's head in its collar, chimneys behind."""
+        lean = lambda x, y, z=0.0: at(x, y, z, rz=-12)
+        self.scrap("Body", at(0, 0.540, 0), (0.120, 0.075, 0.160), 0.030, tris=60)
+        self.piston("Body", [[(0, 0.560, 0, 0.130), (0.020, 0.680, 0, 0.120)]], 50)
+        self.scrap("Body", at(0.140, 0.505, 0, rz=8), (0.026, 0.090, 0.085), 0.026, (0, -0.1), AMBERED * 0.8, tris=50)
+        self.scrap("Body", lean(-0.010, 0.800), (0.205, 0.165, 0.250), 0.070, (0, -0.10), RUSTY * 1.1, 0.018, 130)
+        self.scrap("Body", lean(0.215, 0.800), (0.030, 0.130, 0.130), 0.032, (0, -0.10), chest, 0.016, 100, sign=0.090)
+        glow = lambda q: step(0.024, 0.020, q[:, 1].abs()) * step(0.024, 0.020, q[:, 2].abs()) * (q[:, 0] > 0.02)
         for s in (1, -1):
-            self.scrap("Body", at(0.170, 1.025, s * 0.140, rx=-s * 14), (0.070, 0.052, 0.026), 0.018, colour=IRON * 1.2, tris=44)
-            chimney = along((-0.300, 1.260, s * 0.110), (-0.200, 0.830, s * 0.100), (1, 0, 0))
-            self.barrel("Body", chimney, -0.200, 0.220, 0.048, rings=(-0.080, 0.080), light=EMBER, tris=90)
+            for y in (0.860, 0.745):
+                self.scrap("Body", lean(0.215 + 0.15 * (0.8 - y), y, s * 0.195), (0.040, 0.050, 0.048), 0.016, colour=RUSTY * 1.5, rim=0.010, tris=44, lamp=glow)
+        self.scrap("Body", at(0.200, 0.920, 0, rz=-16), (0.075, 0.030, 0.165), 0.018, colour=RUSTY * 1.6, tris=60)
+        self.head((0.225, 1.035, 0), 1.05)
+        self.shell(at(-0.020, 0.930, 0), (0.300, 0.275, 0.290), lambda q: torch.stack([q[:, 0] - 0.190 + 0.35 * q[:, 2].abs(), -q[:, 1] + 0.010, q[:, 2].abs() - 0.245], 1).amax(1), WARRED, tris=220, thick=0.022)
+        for s in (1, -1):
+            chimney = along((-0.340, 1.250, s * 0.110), (-0.230, 0.780, s * 0.105), (1, 0, 0))
+            self.barrel("Body", chimney, -0.220, 0.240, 0.050, rings=(-0.080, 0.100), light=EMBER, tris=90, colour=RUSTY)
 
-    def shoulders(self, team):
-        """Two great boxes, one of them in the team's colour, with spikes and a row of studs."""
+    def shoulders(self, team, size=1.0):
+        """Slabs in three layers, sloping down and out, with horns on top."""
         for s in (1, -1):
             ours = s == team
-            place = at(0.000, 1.075, s * 0.350, rx=-s * 12)
-            self.scrap("Body", place, (0.240, 0.140, 0.140), 0.060, (0.25, 0.25), WARRED, 0.022, 130, ours, sign=0 if ours else 0.090)
-            self.scrap("Body", lambda p, q=place: q(p) + T(0, 0.130, 0), (0.252, 0.026, 0.150), 0.030, colour=IRON * 1.2, rim=0, tris=60)
-            for x, y, z in ((0.105, 0.115, 0.020), (-0.105, 0.115, 0.020), (0.000, 0.110, 0.050)):
-                self.spike("Body", (x, 1.090 + y, s * (0.350 + z)), (x * 1.4, 1.090 + y + 0.130, s * (0.350 + z * 2.2)), 0.040)
+            place = at(0.000, 0.985, s * 0.455, rx=s * 24)
+            self.scrap("Body", lambda p, q=place: q(p) + T(0, 0.120, 0), (0.225 * size, 0.070, 0.150), 0.045, (0.2, 0.2), RUSTY * 1.3, 0.016, 80)
+            self.scrap("Body", place, (0.250 * size, 0.110, 0.170), 0.075, (0.45, 0.40), WARRED, 0.022, 130, ours)
+            face = at(0.000, 0.925, s * 0.625, rx=-s * 8)
+            self.scrap("Body", face, (0.170 * size, 0.115, 0.026), 0.040, (0.15, 0), WARRED * 0.9, 0.018, 90, ours, sign=0 if ours else 0.085)
+            for root, tip, r in (((0.060, 1.085, 0.440), (0.050, 1.330, 0.520), 0.050), ((-0.110, 1.070, 0.440), (-0.190, 1.240, 0.530), 0.040), ((0.080, 0.980, 0.600), (0.130, 1.060, 0.760), 0.036)):
+                self.horn("Body", (root[0], root[1], s * root[2]), (tip[0], tip[1], s * tip[2]), r, 46)
 
-    def limb(self, node, s, elbow, hand):
-        """A piston arm: green muscle at the top, a riveted iron sleeve below."""
-        self.flesh(node, tubes([[(0, 1.000, s * 0.345, 0.100), (*elbow, 0.084)]]), 90)
-        self.piston(node, [[(-0.070, 0.980, s * 0.360, 0.022), (elbow[0] - 0.075, elbow[1], elbow[2], 0.022)]], 40)
-        self.m.part(node, "Main", ellipsoid_of(elbow, (0.105, 0.105, 0.092)), lambda c: weathered(c, IRON * 1.3, 1.3), 70)
-        sleeve = along(hand, elbow, (0, 1, 0))
-        self.scrap(node, lambda p: sleeve(p) - T(0, 0.010, 0), (0.112, 0.112, 0.106), 0.036, (0.1, 0.1), AMBERED if s < 0 else IRON, 0.018, 90)
+    def limb(self, node, s, elbow, hand, colour=RUSTY):
+        """Green muscle at the top, a drum for an elbow and a riveted sleeve below."""
+        self.flesh(node, tubes([[(0, 0.900, s * 0.400, 0.110), (*elbow, 0.090)]]), 100)
+        self.piston(node, [[(-0.080, 0.900, s * 0.420, 0.024), (elbow[0] - 0.085, elbow[1], elbow[2], 0.024)]], 40)
+        self.m.part(node, "Main", ellipsoid_of(elbow, (0.105, 0.105, 0.100)), lambda c: self.iron(c, RUSTY * 1.4, step(0.3, 0.7, torch.sin(c.p[:, 2] * 90)) * 0.6), 70)
+        sleeve = along(hand, elbow, (0, 1, 0) if hand[0] - elbow[0] > 0.12 else (1, 0, 0))
+        long = float(length(T(*hand) - T(*elbow)))
+        self.scrap(node, lambda p: sleeve(p) - T(0, -0.010, 0), (0.108, 0.42 * long, 0.104), 0.034, (0.08, 0.08), colour, 0.018, 90)
+        self.scrap(node, lambda p: sleeve(p) - T(0, 0.30 * long, 0), (0.122, 0.024, 0.118), 0.028, colour=RUSTY * 1.8, rim=0, tris=50)
         return sleeve
 
     def fist(self, node, hand, s):
-        """Three iron fingers and a thumb, half closed."""
+        """Three iron claws and a thumb, hanging half open."""
         x, y, z = hand
-        self.scrap(node, at(x + 0.030, y - 0.020, z, rz=-30), (0.068, 0.066, 0.092), 0.022, colour=IRON * 1.2, tris=60)
-        claws = [[(x + 0.070, y - 0.010, z + d, 0.036), (x + 0.150, y - 0.050, z + 1.2 * d, 0.032), (x + 0.140, y - 0.135, z + d, 0.006)] for d in (-0.058, 0.0, 0.058)] + [
-            [(x + 0.020, y - 0.070, z - s * 0.030, 0.028), (x + 0.065, y - 0.140, z - s * 0.030, 0.006)]]
-        self.m.part(node, "Main", tubes(claws, 0.004), lambda c: weathered(c, IRON * 1.6, 1.2, "6a4a34"), 170)
+        self.scrap(node, at(x + 0.010, y - 0.020, z), (0.075, 0.056, 0.092), 0.022, colour=RUSTY * 1.6, tris=60)
+        claws = [spline([(x + 0.040, y - 0.050, z + d, 0.036), (x + 0.095, y - 0.120, z + 1.2 * d, 0.032), (x + 0.070, y - 0.225, z + d, 0.005)]) for d in (-0.062, 0.0, 0.062)] + [
+            spline([(x - 0.040, y - 0.050, z - s * 0.030, 0.032), (x - 0.070, y - 0.110, z - s * 0.030, 0.026), (x - 0.020, y - 0.190, z - s * 0.030, 0.005)])]
+        self.m.part(node, "Main", tubes(claws, 0.004), lambda c: self.iron(c, RUSTY * 1.8, step(0.10, 0.20, y - c.p[:, 1])), 200)
 
-    def legs(self, shin=WARRED):
-        """Thigh box, a knee like a drum, a stepped shin and a broad toed foot."""
+    def legs(self, knee=WARRED):
+        """Thighs flung wide, a great box over each knee, a stepped shin and a broad toed foot."""
         for name, s in (("LegL", -1), ("LegR", 1)):
-            z = s * 0.225
-            self.piston(name, [[(0, 0.580, s * 0.150, 0.075), (0.060, 0.370, z, 0.060), (-0.020, 0.080, z, 0.060)]])
-            self.piston(name, [[(-0.080, 0.480, z, 0.024), (-0.100, 0.160, z, 0.024)]], 40)
-            self.scrap(name, at(0.040, 0.470, z, rz=12), (0.112, 0.088, 0.112), 0.034, (0.1, 0), AMBERED, 0.014, 70)
-            self.m.part(name, "Main", lambda p, z=z: cylinder(p, (0.065, 0.360, z), (0, 0, 1), 0.078, 0.114, 0.010),
-                        lambda c: (weathered(c, IRON * 1.2, 1.3), over(c, step(0.040, 0.036, length(c.p[:, :2] - T(0.065, 0.360))), weathered, hexa("c98a2a"), 1.2)), 70)
-            self.scrap(name, at(0.060, 0.215, z, rz=-6), (0.118, 0.128, 0.122), 0.040, (0.14, 0.08), shin, 0.018, 100, sign=0.072)
-            self.spike(name, (0.140, 0.360, z), (0.250, 0.410, z), 0.032)
-            self.scrap(name, at(0.040, 0.050, z), (0.185, 0.050, 0.140), 0.034, (0.5, 0.3), IRON * 0.9, 0.012, 80)
-            for d in (-0.062, 0.062):
-                self.scrap(name, at(0.225, 0.034, z + d), (0.056, 0.036, 0.054), 0.020, colour=IRON * 1.3, rim=0, tris=36)
+            x, z = 0.050 * s, s * 0.390
+            self.piston(name, [[(0, 0.520, s * 0.150, 0.090), (0.120 + x, 0.370, z - s * 0.040, 0.085)], [(0.120 + x, 0.370, z - s * 0.020, 0.075), (-0.010 + x, 0.080, z, 0.066)]], 140)
+            self.piston(name, [[(-0.090, 0.480, s * 0.260, 0.026), (-0.110 + x, 0.140, z, 0.026)]], 40)
+            self.scrap(name, at(0.140 + x, 0.365, z, rx=-s * 10, rz=14), (0.120, 0.135, 0.125), 0.045, (-0.18, -0.12), RUSTY * 1.35, 0.020, 110)
+            self.scrap(name, at(0.255 + x, 0.385, z, rx=-s * 10, rz=14), (0.022, 0.100, 0.092), 0.026, (-0.10, -0.12), knee, 0.014, 70, sign=0.064)
+            self.scrap(name, at(0.050 + x, 0.180, z, rz=-14), (0.095, 0.095, 0.105), 0.032, (0.14, 0.08), AMBERED * 0.8, 0.016, 80)
+            self.scrap(name, at(0.030 + x, 0.045, z), (0.180, 0.046, 0.135), 0.034, (0.5, 0.3), RUSTY * 1.1, 0.012, 80)
+            for d in (-0.085, 0.0, 0.085):
+                self.horn(name, (0.170 + x, 0.045, z + d), (0.330 + x - 0.4 * abs(d), 0.012, z + 1.2 * d), 0.042, 40)
 
 
 @sculpture
 def orc_stomper(m):
-    """The War Killa: a furnace on legs with a saw as wide as a cart."""
-    m.thrift = 0.92
-    m.scale = 2.72, 2.72, 2.74
+    """The War Killa: a burning furnace on bent legs, one arm a saw as wide as a cart."""
+    m.thrift = 1.0
+    m.scale = 2.80, 2.80, 2.50
     m.reach = 2.3
     k = Walker(m)
     k.joints()
     k.hull()
     k.shoulders(-1)
-    k.limb("ArmL", -1, (0.000, 0.780, -0.410), (0.140, 0.610, -0.400))
-    k.fist("ArmL", (0.150, 0.590, -0.400), -1)
-    k.limb("ArmR", 1, (0.010, 0.780, 0.420), (0.190, 0.660, 0.410))
-    place = at(0.400, 0.590, 0.410)
-    teeth = 16
+    k.limb("ArmL", -1, (0.010, 0.690, -0.560), (0.110, 0.430, -0.560), AMBERED * 0.8)
+    k.fist("ArmL", (0.115, 0.400, -0.560), -1)
+    k.limb("ArmR", 1, (0.040, 0.700, 0.560), (0.290, 0.560, 0.520))
+    place = at(0.540, 0.450, 0.520)
+    teeth, wide = 20, 0.300
 
     def outline(q):
         turn = torch.atan2(q[:, 1], q[:, 0]) * teeth / (2 * pi)
-        return length(q[:, :2]) - 0.225 * (0.80 + 0.21 * (turn % 1))
+        return length(q[:, :2]) - wide * (0.76 + 0.24 * (turn % 1))
 
     def disc(c):
         q = place(c.p)
         far = length(q[:, :2])
-        weathered(c, IRON * 1.2, 1.4, "7a4a28")
-        over(c, step(0.165, 0.180, far), metal, hexa("c9c6bf"), 0.8, 0.9)
-        over(c, step(0.085, 0.080, far), weathered, WARRED, 1.2)
-        over(c, step(0.040, 0.036, far), weathered, IRON * 1.7, 1.0)
-    m.part("ArmR", "Main", lambda p: smax(outline(place(p)), place(p)[:, 2].abs() - 0.022 + 0.07 * (length(place(p)[:, :2]) - 0.10).clamp(min=0), 0.003) * 0.8, disc, 330,
-           lambda p: 0.010 * step(0.085, 0.080, length(place(p)[:, :2])) + 0.003 * noise(p, 30, 2), 150)
+        k.iron(c, RUSTY * 1.5, bump(far - 0.200, 0.008))
+        over(c, step(0.215, 0.230, far), metal, hexa("c9b8a4"), 0.8, 0.9)
+        over(c, step(0.125, 0.120, far), weathered, hexa("a8501c"), 1.3)
+        over(c, step(0.055, 0.050, far), weathered, BARE, 1.0)
+    m.part("ArmR", "Main", lambda p: smax(outline(place(p)), place(p)[:, 2].abs() - 0.024 + 0.06 * (length(place(p)[:, :2]) - 0.12).clamp(min=0), 0.003) * 0.8, disc, 420,
+           lambda p: 0.012 * step(0.125, 0.120, length(place(p)[:, :2])) + 0.008 * bump(length(place(p)[:, :2]) - 0.200, 0.008) + 0.003 * noise(p, 30, 2), 160)
     for side in (1, -1):  # a fork holds the axle
-        k.scrap("ArmR", lambda p, side=side: turned(p, (0.285, 0.625, 0.410 + side * 0.058), rz=-19), (0.135, 0.034, 0.016), 0.012, colour=IRON * 1.2, rim=0, tris=40)
-    m.part("ArmR", "Main", lambda p: cylinder(p, (0.400, 0.590, 0.410), (0, 0, 1), 0.030, 0.082, 0.006), lambda c: weathered(c, IRON * 1.7, 1.0), 40)
+        k.scrap("ArmR", lambda p, side=side: turned(p, (0.420, 0.505, 0.520 + side * 0.062), rz=-25), (0.165, 0.040, 0.018), 0.014, colour=RUSTY * 1.6, rim=0, tris=44)
+    m.part("ArmR", "Main", lambda p: cylinder(p, (0.540, 0.450, 0.520), (0, 0, 1), 0.040, 0.095, 0.008), lambda c: weathered(c, BARE, 1.0), 44)
+    # The furnace burns behind the driver
+    tongues = tubes([spline([(-0.205 + dx, 1.150, z, 0.050), (-0.215 + dx, 1.120 + 0.45 * high, z * 1.25, 0.046), (-0.190 + dx, 1.120 + high, z * 1.1 + 0.02, 0.002)]) for dx, z, high in ((0, 0.0, 0.330), (0.02, 0.095, 0.240), (0.02, -0.095, 0.260), (-0.05, 0.055, 0.280), (-0.05, -0.050, 0.210))], 0.02)
+
+    def fire(c):
+        up = ((c.p[:, 1] - 1.120) / 0.30 + 0.35 * (noise(c.p, 14, 2) - 0.5)).clamp(0, 1)
+        shine(c, hexa("ffb52e"))
+        for at_, tint in ((0.35, "ff7a14"), (0.75, "c8300a")):
+            over(c, step(at_ - 0.15, at_ + 0.15, up), shine, hexa(tint))
+    m.part("Body", "Main", tongues, fire, 180, lambda p: 0.012 * noise(p * T(1, 0.5, 1), 18, 2))
     k.legs()
 
 
 @sculpture
 def orc_dreadmaw(m):
-    """The Scrapwalker: a hunched gun platform, its right arm a pair of long cannons."""
-    m.thrift = 0.92
-    m.scale = 2.72, 2.72, 2.74
+    """The Scrapwalker: a hunched gun platform under arched red plates, its right arm a pair of long cannons."""
+    m.thrift = 1.0
+    m.scale = 2.75, 2.72, 2.48
     m.reach = 2.3
     k = Walker(m)
     k.joints()
-    k.hull()
-    k.shoulders(-1)
-    k.limb("ArmL", -1, (0.000, 0.780, -0.410), (0.140, 0.610, -0.400))
-    k.fist("ArmL", (0.150, 0.590, -0.400), -1)
-    k.limb("ArmR", 1, (0.000, 0.790, 0.420), (0.160, 0.720, 0.415))
-    gun = along((0.760, 0.705, 0.415), (0.160, 0.720, 0.415), (0, 1, 0))
-    k.scrap("ArmR", lambda p: gun(p) - T(0, -0.180, 0), (0.095, 0.120, 0.105), 0.034, colour=IRON * 1.1, tris=90)
-    k.scrap("ArmR", lambda p: gun(p) - T(0.090, -0.170, 0), (0.026, 0.100, 0.070), 0.016, tris=60, team=True)
-    for z in (-0.050, 0.050):
-        k.barrel("ArmR", gun, -0.080, 0.330, 0.043, 0.0, z, rings=(0.020, 0.160), light=EMBER, tris=120)
-    k.scrap("ArmR", lambda p: gun(p) - T(0, 0.070, 0), (0.060, 0.026, 0.108), 0.018, colour=IRON * 1.4, rim=0, tris=50)
-    k.barrel("ArmR", gun, -0.060, 0.210, 0.022, 0.066, rings=(0.080,), tris=54)
-    m.part("ArmR", "Main", lambda p: cylinder(gun(p), (-0.110, -0.150, 0), (0, 0, 1), 0.085, 0.070, 0.010), lambda c: weathered(c, WARRED, 1.4), 70)
-    k.legs(IRON)
+    k.hull(hexa("b0561c"))
+    k.shoulders(-1, 1.08)
+    k.limb("ArmL", -1, (0.010, 0.690, -0.560), (0.110, 0.430, -0.560), WARRED * 0.8)
+    k.fist("ArmL", (0.115, 0.400, -0.560), -1)
+    k.limb("ArmR", 1, (0.030, 0.700, 0.560), (0.250, 0.650, 0.540))
+    gun = along((0.900, 0.620, 0.520), (0.200, 0.650, 0.540), (0, 1, 0))  # x up, y towards the muzzles
+    k.scrap("ArmR", lambda p: gun(p) - T(0, -0.180, 0), (0.115, 0.150, 0.110), 0.036, colour=RUSTY * 1.4, tris=100)
+    k.scrap("ArmR", lambda p: gun(p) - T(0.112, -0.170, 0), (0.022, 0.110, 0.080), 0.016, tris=50, team=True)
+    k.barrel("ArmR", gun, -0.060, 0.400, 0.062, -0.030, 0.0, rings=(0.060, 0.230), light=EMBER, tris=170, colour=RUSTY * 1.5)
+    k.barrel("ArmR", gun, -0.060, 0.350, 0.042, 0.076, 0.0, rings=(0.040, 0.190), light=EMBER, tris=130, colour=RUSTY * 1.5)
+    k.scrap("ArmR", lambda p: gun(p) - T(0.020, 0.030, 0), (0.105, 0.036, 0.084), 0.022, colour=AMBERED, rim=0.010, tris=60)
+    m.part("ArmR", "Main", lambda p: cylinder(gun(p), (-0.135, -0.150, 0), (0, 0, 1), 0.095, 0.074, 0.010), lambda c: weathered(c, WARRED, 1.4), 70)
+    k.legs(RUSTY * 1.7)
