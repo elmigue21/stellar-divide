@@ -108,7 +108,7 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	_expect(parts.size() - loose <= (MAX_MACHINE_NODES if machine else MAX_NODES), "%d rigid nodes" % (parts.size() - loose))
 	_expect(loose <= MAX_LOOSE, "%d loose nodes" % loose)
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
-	_expect(bounds.position.y > -0.02 and bounds.position.y < 0.05, "doesn't stand on the ground")
+	_expect(bounds.position.y > -0.02 and (bounds.position.y < 0.05 or unit_class == "flyer"), "doesn't stand on the ground")
 	if id == "deposit" or id.begins_with("alien"):
 		_expect(not materials.has("Team"), "neutral, shouldn't have Team")
 	else:
