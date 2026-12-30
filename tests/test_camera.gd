@@ -10,3 +10,19 @@ func test_edges_push_the_camera(t: T) -> void:
 	t.eq(CameraRig.edge_push(Vector2(640, 719), area), Vector2.DOWN, "down, over the console too")
 	t.eq(CameraRig.edge_push(Vector2(1280, 720), area), Vector2.ONE, "corners go both ways")
 	t.eq(CameraRig.edge_push(Vector2(-50, 360), area), Vector2.ZERO, "not from outside the window")
+
+
+func test_saved_places(t: T) -> void:
+	var rig := CameraRig.new()
+	rig.look_at_spot(Vector2(20, 30))
+	rig.recall_spot(2)
+	t.eq(rig.position, Vector3(20, 0, 30), "nothing saved: stays")
+	rig.save_spot(2)
+	rig.look_at_spot(Vector2(70, 70))
+	rig.save_spot(3)
+	rig.recall_spot(2)
+	t.eq(rig.position, Vector3(20, 0, 30), "goes back")
+	rig.recall_spot(3)
+	t.eq(rig.position, Vector3(70, 0, 70), "each has its own")
+	rig.camera.free()
+	rig.free()

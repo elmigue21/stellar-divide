@@ -17,6 +17,8 @@ var revealed := false
 ## Shortcuts from Practice that are switched on, and the money it had before it was unlimited.
 var helps: Dictionary[StringName, bool] = {}
 var own_money := 0.0
+## For the scoreboard: units trained, lost and felled, buildings put up and razed, and minerals gathered.
+var tally: Dictionary[StringName, float] = {trained = 0.0, lost = 0.0, felled = 0.0, built = 0.0, razed = 0.0, mined = 0.0}
 
 
 ## The combined amount of every researched upgrade with this effect.

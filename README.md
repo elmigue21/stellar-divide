@@ -27,13 +27,24 @@ After getting new models, open it in the editor once (or run `godot --headless -
 | Shift + left-click | Add to or remove from the selection |
 | Double-click, or Ctrl + left-click | Select everything of that kind on the screen |
 | Right-click | Move (green marker), attack (red), mine or help build (gold), or set a rally point |
-| A, then left-click | Attack-move |
+| M, A, D, Z, then left-click | Move, attack-move, defend a place, patrol to it and back |
+| G, then left-click a friend | Guard that unit or building |
+| S, X | Stop, hold position |
+| Q W E R T | Skills of the selected units |
+| Q W E R T, A S D F G, Z X C V B | The buttons of the selected building, as they lie on the keyboard |
+| Shift or Ctrl + a training button | Fill the queue |
 | B | Open the page of buildings, with workers selected |
-| F | Use your race's skill: rally flag, healing sprout or drop from the sky |
-| F1 | Go to the next worker with nothing to do |
-| S | Stop |
-| Ctrl + number, number | Save a group, bring it back |
+| Shift + left-click while placing | Place several buildings; the workers put them up one after another |
+| Ctrl + Q | Use your race's skill: rally flag, healing sprout, walking towers or drop from the sky |
+| ~ | Select all your troops |
+| Tab | Let the next kind in the selection lead, for its skills and its queue |
+| I | Go to the next worker with nothing to do |
+| Ctrl + number, Ctrl + Shift + number | Save a group, add to it |
+| Number | Select a group and go there |
+| Ctrl + F1 to F8, F1 to F8 | Save the view, go back to it |
+| Space, Backspace, N | Go to the selection, the next base, the latest alert |
 | Arrow keys, screen edge, minimap | Move the camera |
+| F9, F11, F12 | Objectives, scoreboard, list of shortcuts |
 | Click a unit icon in the group | Pick just that one (Ctrl: all of its kind, Shift: drop it) |
 | Mouse wheel | Zoom |
 | Esc | Cancel placing or leave the page of buildings; otherwise open or close the menu, with surrender (F10 always does) |

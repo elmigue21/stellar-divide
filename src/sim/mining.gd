@@ -22,6 +22,7 @@ static func _work(sim: Sim, e: Entity) -> void:
 			e.halt()
 		elif e.gap_to(hall) <= REACH:
 			sim.sides[e.side].minerals += e.carrying
+			sim.sides[e.side].tally.mined += e.carrying
 			e.carrying = 0.0
 			e.halt()
 		else:

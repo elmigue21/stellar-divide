@@ -239,3 +239,27 @@ func test_computer_takes_over(t: T) -> void:
 	t.ok(wire.sim.structures.any(func(e: Entity) -> bool: return e.side == 1 and e.def.role == "melee"), "and builds")
 	t.ok(not wire.sim.structures.any(func(e: Entity) -> bool: return e.side == 0 and e.def.role == "melee"),
 			"nobody plays for the human")
+
+
+func test_scores(t: T) -> void:
+	var sim := World.make(3, [0, 0, 1])
+	var wire := Wire.new(sim)
+	var mine := sim.spawn(VANGUARD, 0, Vector2(40, 40))
+	var theirs := sim.spawn(VANGUARD, 2, Vector2(41, 40))
+	Combat.hurt(sim, theirs, 10000.0, 0)
+	Combat.hurt(sim, mine, 10000.0, 2)
+	Combat.hurt(sim, sim.spawn(&"human_war_academy", 2, Vector2(60.5, 40.5)), 100000.0, 1)
+	sim.sides[0].minerals = 1000
+	var hall := World.of(sim, 0, &"human_command_nexus")[0]
+	sim.issue(0, {type = &"train", target = hall.id, def = &"human_worker"})
+	hall.queue[0].left = 0.0
+	wire.run(8.0)
+	var scores: Array = wire.clients[0].own.scores
+	t.eq([scores[0].felled, scores[0].lost, scores[0].trained], [1.0, 1.0, 1.0], "my own")
+	t.ok(scores[0].mined > 0, "with what was mined")
+	t.eq(scores[1].razed, 1, "my ally's")
+	t.eq(scores[2], {}, "the enemy's stay secret")
+	t.eq(wire.clients[2].own.scores[2].felled, 1, "they know their own")
+	Victory.defeat(sim, sim.sides[2])
+	wire.run(0.5)
+	t.eq(wire.clients[0].own.scores[2].felled, 1, "all is told when it is over")

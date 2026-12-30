@@ -37,6 +37,7 @@ static func _deliver(sim: Sim, building: Entity, def_id: StringName) -> bool:
 	if best == Vector2.INF:
 		return false
 	var unit := sim.spawn(def_id, building.side, best)
+	sim.sides[building.side].tally.trained += 1.0
 	if unit.def.race == "orc":
 		Drops.launch(unit)
 	if unit.def["class"] == "worker":

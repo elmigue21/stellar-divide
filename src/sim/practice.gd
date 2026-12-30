@@ -25,6 +25,7 @@ static func step(sim: Sim) -> void:
 			e.progress = 1.0
 			e.hp = e.max_hp
 			e.finished = true
+			sim.sides[e.side].tally.built += 1.0
 		if helps.has(&"train"):
 			for job in e.queue:
 				job.left = 0.0

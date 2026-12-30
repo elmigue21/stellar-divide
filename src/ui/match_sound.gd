@@ -42,6 +42,8 @@ var _tools: Dictionary[int, bool] = {}
 var _before: Dictionary[int, Dictionary] = {}
 var _met: Dictionary[int, bool] = {}
 var _growing: Dictionary[int, float] = {}
+## Where the last thing worth knowing happened: an attack, or something finished. INF before the first.
+var alert_at := Vector2.INF
 var _alerted: Dictionary[StringName, float] = {}
 var _picked: Array[int] = []
 var _picking := false
@@ -251,9 +253,11 @@ func _on_shown(id: int) -> void:
 		# What fell from the sky is replaced by the building it brought.
 		Sound.play(&"orc_building_land", e.pos)
 		if e.side == selection.my_side:
+			alert_at = e.pos
 			Sound.play(&"orc_built")
 	elif e.side == selection.my_side and not known and not defs.unit(e.def_id).is_empty() \
 			and not defs.unit(e.def_id).get("hidden", false):
+		alert_at = e.pos
 		Sound.play(StringName("%s_trained" % _race_of(id)))
 
 
@@ -290,6 +294,7 @@ func _scan() -> void:
 		if e.finished and not was.finished:
 			_growing.erase(id)
 			if mine:
+				alert_at = e.pos
 				Sound.play(StringName("%s_built" % _race_of(id)))
 		if was.airborne and not e.airborne:
 			Sound.play(&"orc_pod_land", e.pos)
@@ -323,6 +328,7 @@ func _hear_growing(id: int) -> void:
 
 ## Warns of an attack the player can't see happening, but not over and over.
 func _warn(id: int) -> void:
+	alert_at = state.entities[id].pos
 	if rig.camera.is_position_in_frustum(views[id].position + Vector3.UP):
 		return
 	var alarm := &"under_attack" if defs.building(state.entities[id].def_id).is_empty() else &"base_attack"
@@ -397,7 +403,7 @@ func ordered(order: Dictionary, problem: String) -> void:
 			Sound.play(&"ui_rally")
 		&"paratroop":
 			Sound.play(&"paratroop")
-		&"move", &"gather", &"join":
+		&"move", &"gather", &"join", &"defend", &"patrol", &"guard":
 			_acknowledge(order.units, &"move")
 		&"attack", &"attack_move":
 			_acknowledge(order.units, &"attack")

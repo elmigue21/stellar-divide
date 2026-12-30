@@ -6,7 +6,7 @@ extends Node
 
 ## Not the usual port, so a real game can stay open meanwhile.
 var port := 7790
-const LIMIT_MSEC := 80000
+const LIMIT_MSEC := 110000
 ## What must have been heard by the end of each run.
 const HEARD := {
 	&"human": [&"ui_click", &"ui_start", &"dig", &"human_build", &"human_built",
@@ -111,6 +111,7 @@ func _play() -> void:
 		print("%d failed" % failures)
 		_finish(1 if failures > 0 else 0)
 		return
+	await _shortcuts(game, sim)
 	await _controls(game, sim)
 	await _battle(game, sim)
 	_check_sounds()
@@ -223,7 +224,7 @@ func _build_everything(game: Node, sim: Sim) -> void:
 		if def.role == "melee":
 			await _shot("3a_build_page")
 		await _press("%s (%d)" % [def.name, def.cost])
-		check(game.hud._commands.get_children().any(func(b: CommandButton) -> bool: return b.label == "Build (B)" or race == &"orc"), "the page closes again")
+		check(game.hud._commands.get_children().any(func(b: Control) -> bool: return b is CommandButton and (b.label == "Build (B)" or race == &"orc")), "the page closes again")
 		if def.role == "melee":
 			await _mouse(game.rig.camera.unproject_position(Vector3(spot.x, 0, spot.y)), MOUSE_BUTTON_LEFT, false)
 			await _frames(3)
@@ -274,7 +275,7 @@ func _try_dwarf(game: Node, sim: Sim) -> void:
 	await _until(func() -> bool: return tower.pos.distance_to(from) > 2.0, "and walks")
 	await _shot("6_walking_tower")
 	await _key(KEY_S)
-	await _press("Anchor")
+	await _key(KEY_Q, true)
 	await _until(func() -> bool: return tower.kind == Entity.Kind.BUILDING, "and settles down again")
 	await _frames(20)
 	await _shot("7_anchored")
@@ -287,7 +288,7 @@ func _try_orc(game: Node, sim: Sim) -> void:
 	var at := _open_ground(game, sim)
 	game.selection.pick([])
 	await _frames(3)
-	await _press("Death from Above (100)")
+	await _key(KEY_Q, true)
 	await _click(game.rig.camera.unproject_position(Vector3(at.x, 0, at.y)))
 	await _until(func() -> bool: return squad.any(func(e: Entity) -> bool: return e.airborne), "dropped")
 	await get_tree().create_timer(1.8).timeout
@@ -295,6 +296,87 @@ func _try_orc(game: Node, sim: Sim) -> void:
 	await _until(func() -> bool: return squad.all(func(e: Entity) -> bool: return not e.airborne), "landed")
 	await _frames(20)
 	await _shot("7_landed")
+
+
+## The keys from the shortcuts document, through the real window.
+func _shortcuts(game: Node, sim: Sim) -> void:
+	Engine.time_scale = 1.0
+	var army: Array = sim.units.filter(func(e: Entity) -> bool: return e.side == 0 and e.def["class"] != "worker")
+	var ordered := func(type: StringName) -> Callable:
+		return func() -> bool: return army.all(func(e: Entity) -> bool: return e.order.get("type") == type)
+	await _click(Vector2(1000, 60))
+	await _key(KEY_QUOTELEFT)
+	check(game.selection.ids.size() == army.size(), "~ selects the whole army")
+	await _shot("k1_orders")
+	var goal := _open_ground(game, sim)
+	var there: Vector2 = game.rig.camera.unproject_position(Vector3(goal.x, 0, goal.y))
+	for pair: Array in [[KEY_M, &"move"], [KEY_D, &"defend"], [KEY_Z, &"patrol"]]:
+		await _key(pair[0])
+		check(game._mode == pair[1], "%s asks for a spot" % pair[1])
+		await _click(there)
+		await _until(func() -> bool: return army.any(func(e: Entity) -> bool: return e.order.get("type") == pair[1]), "%s by key" % pair[1])
+	await _key(KEY_X)
+	await _until(ordered.call(&"hold"), "X holds")
+	var hall: Entity = _own(sim, &"human_command_nexus")[0]
+	await _key(KEY_G)
+	await _click(there)
+	check(game._mode == &"guard", "open ground can't be guarded, so it goes on asking")
+	game.rig.look_at_spot(hall.pos)
+	await _frames(3)
+	await _click(game._on_screen(hall.id))
+	await _until(ordered.call(&"guard"), "G guards the town hall")
+	await _key(KEY_S)
+	var lead: int = game.selection.lead()
+	await _key(KEY_TAB)
+	check(sim.entities[game.selection.lead()].def_id != sim.entities[lead].def_id, "Tab goes on to the next kind")
+	await _shot("k2_next_kind")
+	await _key(KEY_2, true)
+	game.selection.pick([hall.id])
+	await _key(KEY_2, true, true)
+	game.rig.look_at_spot(Vector2(80, 80))
+	await _key(KEY_2)
+	check(game.selection.ids.size() == army.size() + 1, "Ctrl+Shift+2 adds to the group")
+	check(Vector2(game.rig.position.x, game.rig.position.z).distance_to(Vector2(80, 80)) > 5.0, "and 2 goes there")
+	var view: Vector3 = game.rig.position
+	await _key(KEY_F3, true)
+	game.rig.look_at_spot(Vector2(80, 80))
+	await _key(KEY_F3)
+	check(game.rig.position == view, "F3 goes back to a saved view")
+	game.rig.look_at_spot(Vector2(80, 80))
+	await _key(KEY_BACKSPACE)
+	check(Vector2(game.rig.position.x, game.rig.position.z).distance_to(hall.pos) < 0.5, "Backspace goes to the base")
+	game.rig.look_at_spot(Vector2(80, 80))
+	await _key(KEY_SPACE)
+	check(Vector2(game.rig.position.x, game.rig.position.z).distance_to(Vector2(80, 80)) > 5.0, "Space goes to the selection")
+	game.rig.look_at_spot(Vector2(80, 80))
+	await _key(KEY_N)
+	check(Vector2(game.rig.position.x, game.rig.position.z).distance_to(Vector2(80, 80)) > 5.0, "N goes to the latest alert")
+	var academy: Entity = _own(sim, &"human_war_academy")[0]
+	game.selection.pick([academy.id])
+	await _frames(2)
+	await _key(KEY_Q)
+	await _until(func() -> bool: return academy.queue.size() == 1, "Q trains the first unit")
+	await _key(KEY_Q, false, true)
+	await _until(func() -> bool: return academy.queue.size() == Production.QUEUE_LIMIT, "Shift+Q fills the queue")
+	await _shot("k3_grid")
+	for i in Production.QUEUE_LIMIT:
+		sim.issue(0, {type = &"cancel", target = academy.id})
+	for pair: Array in [[KEY_F9, "k4_goals"], [KEY_F11, "k5_scores"], [KEY_F12, "k6_help"]]:
+		await _key(pair[0])
+		check(game.hud._screens.visible, "%s opens" % pair[1])
+		await _frames(3)
+		var panel: Control = game.hud._screens.get_child(0)
+		check(get_viewport().get_visible_rect().encloses(panel.get_global_rect()), "%s fits: %s" % [pair[1], panel.get_global_rect()])
+		await _shot(pair[1])
+	await _key(KEY_ESCAPE)
+	check(not game.hud.menu_open(), "Escape closes them")
+	await _key(KEY_Q, true)
+	check(game._mode == &"flag", "Ctrl+Q is the race's own")
+	await _key(KEY_ESCAPE)
+	await _click(Vector2(1000, 60))
+	game.rig.look_at_spot(hall.pos.lerp(sim.map.deposits[0], 0.7))
+	await _frames(3)
+	Engine.time_scale = 5.0
 
 
 func _controls(game: Node, sim: Sim) -> void:
@@ -520,10 +602,11 @@ func _feed(event: InputEventMouse) -> void:
 	Input.flush_buffered_events()
 
 
-func _key(code: Key, ctrl := false) -> void:
+func _key(code: Key, ctrl := false, shift := false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
 	event.ctrl_pressed = ctrl
+	event.shift_pressed = shift
 	event.pressed = true
 	get_viewport().push_input(event, true)
 	await _frames(2)

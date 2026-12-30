@@ -10,7 +10,7 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 	if not (type is StringName or type is String):
 		return "Unknown order."
 	match StringName(type):
-		&"move", &"attack_move":
+		&"move", &"attack_move", &"defend", &"patrol":
 			return _move(sim, side_id, order)
 		&"attack":
 			return _attack(sim, side_id, order)
@@ -19,6 +19,10 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 			return ""
 		&"stop":
 			return _stop(sim, side_id, order)
+		&"hold":
+			return _hold(sim, side_id, order)
+		&"guard":
+			return _guard(sim, side_id, order)
 		&"build":
 			return _build(sim, side_id, order)
 		&"gather":
@@ -59,12 +63,19 @@ static func _move(sim: Sim, side_id: int, order: Dictionary) -> String:
 	group = group.filter(func(e: Entity) -> bool: return e.can_act() and not e.anchored)
 	if group.is_empty():
 		return "It can't move right now."
+	var type := StringName(order.type)
+	if type in [&"defend", &"patrol"]:
+		group = _fighters(group)
+		if group.is_empty():
+			return "Workers can't do that."
 	if not _has_pos(sim, order):
 		return "That is not on the map."
 	for e in group:
 		e.go_idle()
 		e.mines_id = -1
-		e.order = {type = StringName(order.type), pos = order.pos}
+		e.order = {type = type, pos = order.pos, spot = order.pos}
+		if type == &"patrol":
+			e.order.back = e.pos
 	Movement.send_group(sim, group, order.pos)
 	return ""
 
@@ -97,6 +108,29 @@ static func _stop(sim: Sim, side_id: int, order: Dictionary) -> String:
 	return ""
 
 
+## Stands its ground: hits what comes within reach, but follows nobody.
+static func _hold(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var refused := _stop(sim, side_id, order)
+	if refused == "":
+		for e in _fighters(_units(sim, side_id, order)):
+			e.order = {type = &"hold"}
+	return refused
+
+
+static func _guard(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var ward := _target(sim, order)
+	if ward == null or ward.team != sim.sides[side_id].team or not ward.kind in [Entity.Kind.UNIT, Entity.Kind.BUILDING]:
+		return "That can't be guarded."
+	var group := _fighters(_units(sim, side_id, order)).filter(func(e: Entity) -> bool:
+		return e != ward and e.can_act() and not e.anchored)
+	if group.is_empty():
+		return "Nothing there can do that."
+	for e in group:
+		e.go_idle()
+		e.order = {type = &"guard", target = ward.id, at = ward.pos}
+	return ""
+
+
 static func _build(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var def_id := _def_id(order)
 	if not _has_pos(sim, order):
@@ -110,7 +144,7 @@ static func _build(sim: Sim, side_id: int, order: Dictionary) -> String:
 		return refused
 	var site := Construction.place(sim, side_id, def_id, order.pos)
 	site.self_building = emergency
-	_assign(crew, site)
+	_assign(crew, site, order.get("queued") is bool and order.queued)
 	return ""
 
 
@@ -141,8 +175,12 @@ static func _join(sim: Sim, side_id: int, order: Dictionary) -> String:
 	return ""
 
 
-static func _assign(crew: Array[Entity], site: Entity) -> void:
+## Puts workers on a site. `queued` lets those already building something finish that first.
+static func _assign(crew: Array[Entity], site: Entity, queued := false) -> void:
 	for e in crew:
+		if queued and e.order.get("type") == &"build":
+			e.order.get_or_add("later", []).append(site.id)
+			continue
 		e.go_idle()
 		e.order = {type = &"build", target = site.id}
 
@@ -232,6 +270,10 @@ static func _def_id(order: Dictionary) -> StringName:
 
 static func _workers(sim: Sim, side_id: int, order: Dictionary) -> Array[Entity]:
 	return _units(sim, side_id, order).filter(func(e: Entity) -> bool: return e.def["class"] == "worker")
+
+
+static func _fighters(group: Array[Entity]) -> Array[Entity]:
+	return group.filter(func(e: Entity) -> bool: return e.def["class"] != "worker")
 
 
 ## The living units in the order that belong to this side. Anything else is dropped.

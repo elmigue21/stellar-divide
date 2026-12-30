@@ -60,6 +60,7 @@ static func _land(sim: Sim, drop: Entity) -> void:
 			Combat.hurt(sim, e, CRUSH_DAMAGE, drop.side)
 	var building := sim.spawn(drop.def_id, drop.side, drop.pos)
 	building.hp = building.max_hp * LANDED_HEALTH
+	sim.sides[drop.side].tally.built += 1.0
 	Construction.clear_ground(sim)
 
 

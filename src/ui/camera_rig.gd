@@ -14,6 +14,7 @@ var edge_pan := true
 ## Keeps the mouse in the window during play, so it stops at the edge instead of slipping out.
 var hold_mouse := true
 var _distance := 34.0
+var _spots: Dictionary[int, Vector2] = {}
 
 
 func _ready() -> void:
@@ -50,6 +51,15 @@ static func edge_push(mouse: Vector2, area: Vector2) -> Vector2:
 
 func look_at_spot(spot: Vector2) -> void:
 	position = Vector3(clampf(spot.x, 0, map_size), 0, clampf(spot.y, 0, map_size))
+
+
+func save_spot(number: int) -> void:
+	_spots[number] = Vector2(position.x, position.z)
+
+
+func recall_spot(number: int) -> void:
+	if _spots.has(number):
+		look_at_spot(_spots[number])
 
 
 func zoom(steps: float) -> void:

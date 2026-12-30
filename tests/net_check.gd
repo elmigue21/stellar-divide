@@ -21,7 +21,7 @@ func _initialize() -> void:
 	if OS.get_cmdline_user_args().size() > 1:
 		session.port = int(OS.get_cmdline_user_args()[1])
 	# The window test's guest has to outlast that test.
-	var limit := 90.0 if OS.get_cmdline_user_args().has("guest") else LIMIT_SECONDS
+	var limit := 130.0 if OS.get_cmdline_user_args().has("guest") else LIMIT_SECONDS
 	create_timer(limit).timeout.connect(func() -> void:
 		print("FAIL %s: ran out of time" % role)
 		quit(1))

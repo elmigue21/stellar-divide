@@ -53,18 +53,20 @@ static func _pay_income(sim: Sim) -> void:
 			if side.race == &"human":
 				bonus = clampf(CONQUER_BONUS * (working[side.id] - 1), 0.0, CONQUER_LIMIT)
 			var base := BASE_INCOME + (ORC_SALVAGE if side.race == &"orc" else 0.0)
-			side.minerals += base * Sim.DT + mined[side.id] * (1.0 + bonus)
+			var gained := base * Sim.DT + mined[side.id] * (1.0 + bonus)
+			side.minerals += gained
+			side.tally.mined += gained
 
 
 ## Counts a worker towards its site if it is close enough, else keeps it walking there.
 static func _tend(sim: Sim, worker: Entity, crews: Dictionary[int, int]) -> void:
 	var site: Entity = sim.entities.get(worker.order.target)
 	if site == null or site.finished:
-		Mining.resume(sim, worker)
+		_next_site(sim, worker)
 	elif worker.gap_to(site) <= WORK_REACH and worker.def.race == "elf":
 		# Planted. The vine does the rest.
 		site.self_building = true
-		Mining.resume(sim, worker)
+		_next_site(sim, worker)
 	elif worker.gap_to(site) <= (HAUL_REACH if worker.def.race == "dwarf" else WORK_REACH):
 		if worker.def.race == "dwarf" and _backs_off(sim, worker, site):
 			crews[site.id] = crews.get(site.id, 0) + 1
@@ -75,6 +77,18 @@ static func _tend(sim: Sim, worker: Entity, crews: Dictionary[int, int]) -> void
 		crews[site.id] = crews.get(site.id, 0) + 1
 	elif worker.path.is_empty():
 		Movement.send(worker, site.pos)
+
+
+## Goes on to the next site it was given, or back to what it did before.
+static func _next_site(sim: Sim, worker: Entity) -> void:
+	var later: Array = worker.order.get("later", [])
+	while not later.is_empty():
+		var id: int = later.pop_front()
+		if sim.entities.has(id) and not sim.entities[id].finished and not sim.entities[id].self_building:
+			worker.go_idle()
+			worker.order = {type = &"build", target = id, later = later}
+			return
+	Mining.resume(sim, worker)
 
 
 ## Sends a dwarf who stands too close back a few steps, once. Returns whether it is still going.
@@ -99,6 +113,7 @@ static func _raise(sim: Sim, site: Entity, crew: int) -> void:
 	if site.progress >= 0.99999:
 		site.progress = 1.0
 		site.finished = true
+		sim.sides[site.side].tally.built += 1.0
 
 
 ## Why this can't be built here, or "" if it can.

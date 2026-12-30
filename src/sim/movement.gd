@@ -129,8 +129,19 @@ static func _check_stuck(e: Entity) -> void:
 
 static func _arrive(e: Entity) -> void:
 	e.halt()
-	if e.target_id < 0 and e.order.get("type") in [&"move", &"attack_move"]:
-		e.go_idle()
+	if e.target_id >= 0:
+		return
+	match e.order.get("type"):
+		&"move", &"attack_move":
+			e.go_idle()
+		&"defend":
+			e.order.spot = e.pos
+		&"patrol" when e.order.spot.distance_to(e.order.back) < 1.0:
+			e.go_idle()
+		&"patrol":
+			var reached: Vector2 = e.order.spot
+			e.order.spot = e.order.back
+			e.order.back = reached
 
 
 ## Moves without entering blocked cells, sliding along their edges instead.

@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## Everything drawn flat over the battlefield: numbers, buttons, queue, minimap, messages.
 
-## The player pressed a button that needs a spot on the ground: build, flag, sprout, paratroop or attack_move.
+## The player pressed a button that needs a spot on the ground: build, flag, sprout, paratroop or an order.
 signal wants_spot(mode: StringName, def_id: StringName)
 signal order(order: Dictionary)
 signal leave
@@ -10,7 +10,6 @@ signal leave
 signal page_turned(open: bool)
 
 const MESSAGE_SECONDS := 4.0
-const COLUMNS := 5
 const BUTTON := 62
 const SKILL := 78
 ## The console: its size, and where its openings are. tools/console_art.py paints it to match.
@@ -19,6 +18,16 @@ const LOW := 72.0
 const LEFT := 400.0
 const RIGHT := 380.0
 ## The order that plants each race's special.
+## Orders on the command card: name, icon and what they do.
+const ORDERS := {
+	&"move": ["Move (M)", "move", "Goes somewhere without stopping to fight."],
+	&"attack_move": ["Attack-move (A)", "attack", "Goes somewhere and fights whatever is on the way."],
+	&"stop": ["Stop (S)", "stop", ""],
+	&"defend": ["Defend (D)", "defend", "Goes to a place and stays there. Fights whoever comes near it, then returns."],
+	&"hold": ["Hold (X)", "hold", "Stands still. Fights only what comes within reach."],
+	&"patrol": ["Patrol (Z)", "patrol", "Walks back and forth between here and another place, and fights whatever it meets."],
+	&"guard": ["Guard (G)", "guard", "Follows one of your units, or stays beside a building, and fights whoever comes near it."],
+}
 const PLANTS := {&"human_rally_flag": &"flag", &"elf_lifebloom": &"sprout"}
 
 var overlay := Control.new()
@@ -47,17 +56,20 @@ var _tip_name := Style.heading("", 18)
 var _tip_text := Label.new()
 var _tip_reason := Label.new()
 var _menu := PanelContainer.new()
+var _screens: Screens
 ## Only there when nobody else is playing.
 var _dummy := Button.new()
 var _helps: Dictionary[StringName, Button] = {}
 var _commands := GridContainer.new()
-## The one thing only this race can do: a flag, a sprout or a drop. Dwarves have none.
+## The one thing only this race can do: a flag, a sprout, a drop, or towers that walk.
 var _skill: CommandButton
 var _ending := PanelContainer.new()
 var _ending_text := Style.heading("", 40)
 ## [button, def_id] for buttons that depend on money and requirements.
 var _priced: Array[Array] = []
 var _asking := false
+## Whether the key that presses a button right now asks for a whole queue.
+var _many := false
 ## Whether the command card shows the buildings to choose from.
 var _building := false
 var _idle := Button.new()
@@ -88,6 +100,8 @@ func _ready() -> void:
 	_make_idle(screen)
 	_make_skill(screen)
 	_make_menu(screen)
+	_screens = Screens.new(_selection)
+	screen.add_child(_screens)
 	_make_ending()
 	_selection.changed.connect(func() -> void:
 		_building = false
@@ -128,9 +142,14 @@ func _refresh() -> void:
 	for item in _priced:
 		_allow(item[0], _selection.why_not(item[1]))
 	if _skill != null:
-		var drops := _race() == &"orc"
-		_allow(_skill, _selection.why_not_drop() if drops else _selection.why_not(_plant()))
-		_skill.wait = ceili(_state.own.get("drop_wait", 0.0)) if drops else 0
+		match _race():
+			&"orc":
+				_allow(_skill, _selection.why_not_drop())
+				_skill.wait = ceili(_state.own.get("drop_wait", 0.0))
+			&"dwarf":
+				_allow(_skill, "Select a tower or an Iron Golem first." if _selection.fortress_order().is_empty() else "")
+			_:
+				_allow(_skill, _selection.why_not(_plant()))
 
 
 ## Greys a button out when there is a reason it can't be used, and keeps the reason for its box.
@@ -139,17 +158,8 @@ func _allow(button: CommandButton, reason: String) -> void:
 	button.set_meta("reason", reason)
 
 
-## The selected thing worth showing first: the costliest.
-func _lead() -> int:
-	var best := -1
-	for id in _selection.ids:
-		if best < 0 or _def(_state.entities[id].def_id).get("cost", 0) > _def(_state.entities[best].def_id).get("cost", 0):
-			best = id
-	return best
-
-
 func _show_details() -> void:
-	var lead := _lead()
+	var lead := _selection.lead()
 	_single.visible = _selection.ids.size() == 1
 	_group.visible = _selection.ids.size() > 1
 	_health.visible = lead >= 0
@@ -226,6 +236,7 @@ func _show_group() -> void:
 			_tiles[id] = tile
 	for id in _tiles:
 		_tiles[id].health = _state.entities[id].hp
+		_tiles[id].modulate.a = 1.0 if _selection.kind in [&"", _state.entities[id].def_id] else 0.45
 
 
 func _pick_tile(id: int) -> void:
@@ -276,8 +287,12 @@ func _show_queue() -> void:
 func _producer() -> int:
 	var best := -1
 	var least := INF
-	for id: int in _selection.my_buildings():
-		if _state.entities[id].finished and _state.entities[id].def_id == _state.entities[_selection.my_buildings()[0]].def_id:
+	var buildings := _selection.my_buildings()
+	var kind := _selection.kind
+	if kind == &"" and not buildings.is_empty():
+		kind = _state.entities[buildings[0]].def_id
+	for id: int in buildings:
+		if _state.entities[id].finished and _state.entities[id].def_id == kind:
 			var waiting: int = _state.own.get("buildings", {}).get(id, {}).get("queue", []).size()
 			if waiting < least:
 				least = waiting
@@ -293,8 +308,10 @@ func _what_to_offer() -> Array:
 		return offer
 	var units := _selection.my_units()
 	if not units.is_empty():
-		offer.append([&"stop"])
-		offer.append([&"attack_move"])
+		var fighters := not units.all(_selection.is_worker)
+		for id: StringName in ORDERS:
+			if fighters or id in [&"move", &"attack_move", &"stop"]:
+				offer.append([id])
 		if units.any(_selection.is_worker):
 			offer.append([&"open_build"])
 	else:
@@ -339,24 +356,28 @@ func _make_buttons(offer: Array) -> void:
 		child.queue_free()
 	_priced.clear()
 	_tip.hide()
-	for item: Array in offer:
+	for laid in Shortcuts.lay_out(offer, not _building and not _selection.my_units().is_empty()):
+		while _commands.get_child_count() < laid.slot:
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2.ONE * BUTTON
+			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_commands.add_child(gap)
+		var item: Array = laid.item
 		var button := CommandButton.new()
+		button.key = laid.key
 		_commands.add_child(button)
 		button.mouse_entered.connect(_show_tip.bind(button))
 		button.mouse_exited.connect(_tip.hide)
 		match item[0]:
-			&"stop":
-				button.set_up("Stop (S)", Style.icon("stop"))
-				button.key = "S"
-				button.pressed.connect(func() -> void: order.emit({type = &"stop", units = _selection.my_units()}))
-			&"attack_move":
-				button.set_up("Attack-move (A)", Style.icon("attack"))
-				button.key = "A"
-				button.about = "Goes somewhere and fights whatever is on the way."
-				button.pressed.connect(func() -> void: wants_spot.emit(&"attack_move", &""))
+			&"move", &"attack_move", &"stop", &"defend", &"hold", &"patrol", &"guard":
+				button.set_up(ORDERS[item[0]][0], Style.icon(ORDERS[item[0]][1]))
+				button.about = ORDERS[item[0]][2]
+				if item[0] in [&"stop", &"hold"]:
+					button.pressed.connect(func() -> void: order.emit({type = item[0], units = _selection.my_units()}))
+				else:
+					button.pressed.connect(func() -> void: wants_spot.emit(item[0], &""))
 			&"open_build":
 				button.set_up("Build (B)", Style.icon("build"))
-				button.key = "B"
 				button.about = "Shows every building you can put up."
 				button.pressed.connect(open_build)
 			&"back":
@@ -376,13 +397,32 @@ func _make_buttons(offer: Array) -> void:
 				button.set_up("%s (%d)" % [def.name, def.cost], Style.icon_for(def), def.cost, Style.tier_of(def))
 				button.about = _describe(def)
 				_priced.append([button, item[1]])
+				if item[0] == &"train":
+					button.about += "\nShift or Ctrl fills the queue."
 				if item[0] in [&"train", &"research"]:
 					button.pressed.connect(func() -> void:
-						order.emit({type = item[0], target = _producer(), def = item[1]}))
+						var many := _many or Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL)
+						var building := _producer()
+						for i in _selection.how_many(building, item[1]) if many and item[0] == &"train" else 1:
+							order.emit({type = item[0], target = building, def = item[1]}))
 				else:
 					button.pressed.connect(func() -> void:
 						close_build()
 						wants_spot.emit(item[0], item[1]))
+
+
+## Does what the button with this key does. `many` fills a training queue. Returns whether there is such a button.
+func press_key(key: String, many := false) -> bool:
+	for button in _commands.get_children():
+		if button is CommandButton and button.key == key:
+			if button.disabled:
+				say(button.get_meta("reason", ""))
+			else:
+				_many = many
+				button.pressed.emit()
+				_many = false
+			return true
+	return false
 
 
 func _show_tip(button: CommandButton) -> void:
@@ -500,7 +540,7 @@ func _make_console(screen: Control) -> void:
 	_group.add_theme_constant_override("v_separation", 1)
 	about.add_child(_group)
 
-	_commands.columns = COLUMNS
+	_commands.columns = Shortcuts.COLUMNS
 	_commands.add_theme_constant_override("h_separation", 4)
 	_commands.add_theme_constant_override("v_separation", 4)
 	_slot(console, Rect2(-344, 31, 326, 194), true).add_child(_commands)
@@ -599,6 +639,13 @@ func _make_menu(screen: Control) -> void:
 			order.emit({type = &"help", what = what, on = not _state.own.get("helps", []).has(what)}))
 		_helps[what] = help
 		box.add_child(help)
+	for which: Array in [["Scoreboard (F11)", &"scores"], ["Shortcuts (F12)", &"help"]]:
+		var open := Button.new()
+		open.text = which[0]
+		open.pressed.connect(func() -> void:
+			_menu.hide()
+			_screens.toggle(which[1]))
+		box.add_child(open)
 	_state.own_changed.connect(_show_helps)
 	_show_helps()
 	box.add_child(VolumeSliders.new())
@@ -641,7 +688,7 @@ func next_idle() -> void:
 func _make_idle(screen: Control) -> void:
 	_idle.focus_mode = Control.FOCUS_NONE
 	_idle.icon = Style.icon("worker")
-	_idle.tooltip_text = "Workers with nothing to do (F1)"
+	_idle.tooltip_text = "Workers with nothing to do (I)"
 	_idle.add_theme_constant_override("icon_max_width", 28)
 	_idle.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_idle.offset_left = 8.0
@@ -663,11 +710,12 @@ func _plant() -> StringName:
 ## The race's own skill, always at hand beside the command card.
 func _make_skill(screen: Control) -> void:
 	var plant := _plant()
-	if plant == &"" and _race() != &"orc":
-		return
 	_skill = CommandButton.new()
-	_skill.key = "F"
-	if plant == &"":
+	_skill.key = "Ctrl Q"
+	if _race() == &"dwarf":
+		_skill.set_up("Fortress Protocol", Style.icon("detach"))
+		_skill.about = "The selected towers get up and walk. Used again, they dig in where they stand, and so does an Iron Golem."
+	elif plant == &"":
 		_skill.set_up("Death from Above (%d)" % Drops.SQUAD_COST, Style.icon("drop"), int(Drops.SQUAD_COST))
 		_skill.about = "Drops up to %d infantry on any spot you have explored: the selected ones, or those waiting beside a Warlord's Landing." % Drops.SQUAD
 	else:
@@ -686,12 +734,13 @@ func _make_skill(screen: Control) -> void:
 
 
 func use_skill() -> void:
-	if _skill == null:
-		return
 	if _skill.disabled:
 		say(_skill.get_meta("reason", ""))
 		return
 	close_build()
+	if _race() == &"dwarf":
+		order.emit(_selection.fortress_order())
+		return
 	var plant := _plant()
 	wants_spot.emit(&"paratroop" if plant == &"" else PLANTS[plant], plant)
 
@@ -705,12 +754,26 @@ func _show_helps() -> void:
 
 
 func toggle_menu() -> void:
+	_screens.hide()
 	_menu.visible = not _menu.visible
 
 
 ## Whether something is open that needs the mouse to be free. The battle goes on meanwhile.
 func menu_open() -> bool:
-	return _menu.visible or _ending.visible or _asking
+	return _menu.visible or _ending.visible or _asking or _screens.visible
+
+
+## Opens or closes the objectives, the scores or the help.
+func toggle_screen(which: StringName) -> void:
+	_menu.hide()
+	_screens.toggle(which)
+
+
+## Returns false if none was open.
+func close_screen() -> bool:
+	var was := _screens.visible
+	_screens.hide()
+	return was
 
 
 func _confirm_surrender() -> void:

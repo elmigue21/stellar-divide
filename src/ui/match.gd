@@ -31,6 +31,8 @@ var _ropes := Ropes.new()
 var _soils: Array[ShaderMaterial] = []
 var _map: MapData
 var _drag_from := Vector2.INF
+## Whether Shift has already placed a building since the current one was chosen, so the last one waits its turn too.
+var _chained := false
 
 
 func _ready() -> void:
@@ -162,30 +164,66 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 
 
 func _on_key(event: InputEventKey) -> void:
+	if event.alt_pressed or event.meta_pressed:
+		return
+	var number := event.keycode - KEY_0
+	if number >= 0 and number <= 9:
+		if event.ctrl_pressed and event.shift_pressed:
+			selection.grow_group(number)
+		elif event.ctrl_pressed:
+			selection.save_group(number)
+		elif selection.recall_group(number):
+			rig.look_at_spot(selection.middle())
+		return
+	if event.keycode >= KEY_F1 and event.keycode <= KEY_F8:
+		if event.ctrl_pressed:
+			rig.save_spot(event.keycode - KEY_F1)
+			hud.say("View saved. F%d brings you back." % (event.keycode - KEY_F1 + 1))
+		else:
+			rig.recall_spot(event.keycode - KEY_F1)
+		return
+	# Ctrl with the top row is for what a whole race can do. There is one of those so far.
+	if event.ctrl_pressed and event.keycode in [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T]:
+		if event.keycode == KEY_Q:
+			hud.use_skill()
+		return
+	if event.keycode >= KEY_A and event.keycode <= KEY_Z \
+			and hud.press_key(OS.get_keycode_string(event.keycode), event.shift_pressed or event.ctrl_pressed):
+		return
 	match event.keycode:
 		KEY_ESCAPE:
 			if _mode != &"":
 				_end_mode()
+			elif hud.close_screen():
+				pass
 			elif hud.menu_open() or not hud.close_build():
 				hud.toggle_menu()
-		KEY_F1:
+		KEY_I:
 			hud.next_idle()
-		KEY_B:
-			hud.open_build()
-		KEY_F:
-			hud.use_skill()
+		KEY_QUOTELEFT, KEY_ASCIITILDE:
+			selection.pick_army()
+		KEY_TAB:
+			selection.next_kind()
+		KEY_SPACE:
+			_look_at(selection.middle())
+		KEY_BACKSPACE:
+			_look_at(selection.next_base())
+		KEY_N:
+			_look_at(_sound.alert_at)
+		KEY_F9:
+			hud.toggle_screen(&"goals")
 		KEY_F10:
 			hud.toggle_menu()
-		KEY_A when not selection.my_units().is_empty():
-			_begin(&"attack_move", &"")
-		KEY_S when not selection.my_units().is_empty():
-			Session.send_order({type = &"stop", units = selection.my_units()})
-		_:
-			if event.keycode >= KEY_0 and event.keycode <= KEY_9:
-				if event.ctrl_pressed:
-					selection.save_group(event.keycode - KEY_0)
-				else:
-					selection.recall_group(event.keycode - KEY_0)
+		KEY_F11:
+			hud.toggle_screen(&"scores")
+		KEY_F12:
+			hud.toggle_screen(&"help")
+
+
+## Moves the camera, unless there is nowhere to go.
+func _look_at(spot: Vector2) -> void:
+	if spot != Vector2.INF:
+		rig.look_at_spot(spot)
 
 
 func _finish_select(to: Vector2, adding: bool) -> void:
@@ -242,13 +280,16 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 	_end_mode()
 	_mode = mode
 	_mode_def = def_id
+	_chained = false
 	if mode == &"build":
 		_ghost = Placement.new(def_id, defs, Session.my_side())
 		add_child(_ghost)
 	_roots.show_reach(mode in [&"build", &"sprout"])
 	var what := {&"build": "Choose where to build.", &"flag": "Choose where to plant the flag.",
 			&"sprout": "Choose where to plant the sprout.", &"paratroop": "Choose where to drop them.",
-			&"attack_move": "Choose where to attack.", &"dummy": "Choose where to put the dummy."}
+			&"attack_move": "Choose where to attack.", &"move": "Choose where to go.",
+			&"defend": "Choose what place to defend.", &"patrol": "Choose where to patrol to.",
+			&"guard": "Choose whom to guard.", &"dummy": "Choose where to put the dummy."}
 	hud.say(what[mode] + " Esc cancels.")
 
 
@@ -265,7 +306,9 @@ func _use_spot(screen: Vector2, again: bool) -> void:
 	var order := {}
 	match _mode:
 		&"build":
-			order = {type = &"build", units = selection.my_units(), def = _mode_def, pos = _snap(pos)}
+			order = {type = &"build", units = selection.my_units(), def = _mode_def, pos = _snap(pos),
+					queued = _chained or again}
+			_chained = _chained or again
 		&"dummy":
 			order = {type = &"dummy", pos = pos}
 		&"flag":
@@ -274,6 +317,14 @@ func _use_spot(screen: Vector2, again: bool) -> void:
 			order = {type = &"sprout", pos = pos}
 		&"paratroop":
 			order = {type = &"paratroop", units = selection.can_drop(), pos = pos}
+		&"move", &"defend", &"patrol":
+			order = {type = _mode, units = selection.my_units(), pos = pos}
+		&"guard":
+			var ward := entity_at(screen)
+			if not selection.can_guard(ward):
+				hud.say("Choose one of your own or an ally's.")
+				return
+			order = {type = &"guard", units = selection.my_units(), target = ward}
 		&"attack_move":
 			var target := entity_at(screen)
 			if target >= 0 and selection.is_enemy(target):
@@ -304,7 +355,7 @@ func _show_order(order: Dictionary, target := -1) -> void:
 	_sound.ordered(order, _ghost_problem)
 	var color := ClickMarker.WORK
 	match order.type:
-		&"move":
+		&"move", &"defend", &"patrol", &"guard":
 			color = ClickMarker.MOVE
 		&"attack", &"attack_move":
 			color = ClickMarker.ATTACK

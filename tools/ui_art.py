@@ -377,6 +377,39 @@ def icons(only=None):
         line(c, [(.3, .5), (.8, .5)], .05)
     icon('back', back)
 
+    def move(d, c):
+        for x in (.1, .4):
+            d.polygon(poly((x, .14), (x + .2, .14), (x + .48, .5), (x + .2, .86), (x, .86), (x + .28, .5)), fill=255)
+        line(c, [(.56, .26), (.76, .5), (.56, .74)], .03)
+    icon('move', move)
+
+    def defend(d, c):
+        d.ellipse((.04 * S, .64 * S, .96 * S, .96 * S), outline=255, width=26)
+        d.polygon(curve((.5, .05), (.76, .13), (.74, .47), (.5, .8), (.26, .47), (.24, .13)), fill=255)
+        c.polygon(poly((.5, .18), (.6, .38), (.5, .6), (.4, .38)), fill=255)
+    icon('defend', defend)
+
+    def hold(d, c):
+        line(d, [(.5, .1), (.5, .3)], .055); dot(d, .5, .08, .05); line(d, [(.28, .3), (.72, .3)], .065)
+        d.polygon(poly((.42, .32), (.58, .32), (.57, .78), (.43, .78)), fill=255)
+        d.polygon(poly((.1, .92), (.24, .76), (.76, .76), (.9, .92)), fill=255)
+        line(c, [(.5, .4), (.5, .7)], .022)
+    icon('hold', hold)
+
+    def patrol(d, c):
+        d.polygon(poly((.06, .3), (.32, .06), (.32, .22), (.92, .22), (.92, .38), (.32, .38), (.32, .54)), fill=255)
+        d.polygon(poly((.94, .7), (.68, .46), (.68, .62), (.08, .62), (.08, .78), (.68, .78), (.68, .94)), fill=255)
+        line(c, [(.36, .3), (.8, .3)], .025); line(c, [(.2, .7), (.64, .7)], .025)
+    icon('patrol', patrol)
+
+    def guard(d, c):
+        dot(d, .3, .22, .13)
+        d.polygon(curve((.3, .38), (.48, .46), (.5, .92), (.1, .92), (.12, .46)), fill=255)
+        d.polygon(curve((.68, .3), (.94, .38), (.92, .66), (.68, .95), (.44, .66), (.42, .38)), fill=0)
+        d.polygon(curve((.68, .35), (.9, .42), (.88, .65), (.68, .9), (.48, .65), (.46, .42)), fill=255)
+        c.polygon(poly((.68, .48), (.76, .61), (.68, .77), (.6, .61)), fill=255)
+    icon('guard', guard)
+
 
 # --- The menu picture: a world split by a rift, over an old kingdom with new machines ---
 

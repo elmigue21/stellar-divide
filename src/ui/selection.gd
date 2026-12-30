@@ -9,7 +9,10 @@ var defs: Defs
 var sides: Array
 var my_side: int
 var ids: Array[int] = []
+## The one kind that leads after cycling through them, or "" while the costliest does.
+var kind: StringName = &""
 var _groups: Dictionary[int, Array] = {}
+var _last_base := -1
 
 
 func _init(state_: ClientState, defs_: Defs, sides_: Array, my_side_: int) -> void:
@@ -22,6 +25,7 @@ func _init(state_: ClientState, defs_: Defs, sides_: Array, my_side_: int) -> vo
 
 func pick(list: Array) -> void:
 	ids.assign(list)
+	kind = &""
 	changed.emit()
 
 
@@ -45,9 +49,79 @@ func save_group(number: int) -> void:
 	_groups[number] = ids.duplicate()
 
 
-func recall_group(number: int) -> void:
-	if not _groups.get(number, []).is_empty():
-		pick(_groups[number])
+## Adds the selection to a group.
+func grow_group(number: int) -> void:
+	var group: Array = _groups.get_or_add(number, [])
+	group.append_array(ids.filter(func(id: int) -> bool: return not group.has(id)))
+
+
+## Returns whether there was anyone in it.
+func recall_group(number: int) -> bool:
+	if _groups.get(number, []).is_empty():
+		return false
+	pick(_groups[number])
+	return true
+
+
+## Selects every fighter the player has.
+func pick_army() -> void:
+	pick(state.entities.keys().filter(func(id: int) -> bool: return is_mine(id) and is_unit(id) and not is_worker(id)))
+
+
+## The selected thing worth showing first: the costliest, unless another kind has been cycled to.
+func lead() -> int:
+	var best := -1
+	for id in ids:
+		if _leads(id) and (best < 0 or _cost(id) > _cost(best)):
+			best = id
+	return best
+
+
+## Lets the next kind in the selection lead, from the costliest down.
+func next_kind() -> void:
+	var kinds: Array[StringName] = []
+	var costs: Dictionary[StringName, float] = {}
+	for id in ids:
+		costs[state.entities[id].def_id] = _cost(id)
+	kinds.assign(costs.keys())
+	if kinds.size() < 2:
+		return
+	kinds.sort_custom(func(a: StringName, b: StringName) -> bool:
+		return String(a) < String(b) if costs[a] == costs[b] else costs[a] > costs[b])
+	kind = kinds[(kinds.find(state.entities[lead()].def_id) + 1) % kinds.size()]
+	changed.emit()
+
+
+func _leads(id: int) -> bool:
+	return kind == &"" or state.entities[id].def_id == kind
+
+
+func _cost(id: int) -> float:
+	var def_id := state.entities[id].def_id
+	return defs.unit(def_id).get("cost", defs.building(def_id).get("cost", 0))
+
+
+## Where the selection is: at whoever stands nearest to the middle of it, or INF when nothing is selected.
+func middle() -> Vector2:
+	var average := Vector2.ZERO
+	for id in ids:
+		average += state.entities[id].pos / ids.size()
+	var best := Vector2.INF
+	for id in ids:
+		if best == Vector2.INF or state.entities[id].pos.distance_to(average) < best.distance_to(average):
+			best = state.entities[id].pos
+	return best
+
+
+## Where the next of the player's town halls stands, or INF if there is none.
+func next_base() -> Vector2:
+	var halls := state.entities.keys().filter(func(id: int) -> bool:
+		return is_mine(id) and defs.building(state.entities[id].def_id).get("role") == "town_hall")
+	if halls.is_empty():
+		return Vector2.INF
+	halls.sort()
+	_last_base = halls[(halls.find(_last_base) + 1) % halls.size()]
+	return state.entities[_last_base].pos
 
 
 func is_mine(id: int) -> bool:
@@ -73,6 +147,14 @@ func is_enemy(id: int) -> bool:
 	if defs.unit(state.entities[id].def_id).get("race") == "alien":
 		return true
 	return side >= 0 and sides[side].team != sides[my_side].team
+
+
+## Units and buildings of the player's own team.
+func can_guard(id: int) -> bool:
+	if not state.entities.has(id) or not (is_unit(id) or is_building(id)):
+		return false
+	var side := state.entities[id].side
+	return side >= 0 and sides[side].team == sides[my_side].team
 
 
 func my_units() -> Array:
@@ -139,18 +221,37 @@ func why_not(def_id: StringName) -> String:
 	return ""
 
 
+## How many of a unit to queue at once: as many as fit in the queue and can be paid for, but always one.
+func how_many(building: int, def_id: StringName) -> int:
+	var def := defs.unit(def_id)
+	var room: int = Production.QUEUE_LIMIT - state.own.get("buildings", {}).get(building, {}).get("queue", []).size()
+	var paid := int(state.own.get("minerals", 0.0) / maxf(def.cost, 1.0))
+	var places: int = Production.WORKER_CAP - state.own.get("workers", 0) if def.pop == 0 \
+			else (Production.ARMY_CAP - state.own.get("army", 0)) / int(def.pop)
+	return maxi(1, mini(room, mini(paid, places)))
+
+
 func _forget(id: int, _died: bool) -> void:
 	for number in _groups:
 		_groups[number].erase(id)
 	if ids.has(id):
 		ids.erase(id)
+		if not ids.any(_leads):
+			kind = &""
 		changed.emit()
+
+
+## What the dwarves' Fortress Protocol does with the selection: towers get up, walkers dig in. Empty if nobody can.
+func fortress_order() -> Dictionary:
+	if not can_detach().is_empty():
+		return {type = &"detach", units = can_detach()}
+	return {} if can_anchor().is_empty() else {type = &"anchor", units = can_anchor()}
 
 
 ## Standing towers that can get up, and anything dug in.
 func can_detach() -> Array:
 	return ids.filter(func(id: int) -> bool:
-		if not is_mine(id):
+		if not is_mine(id) or not _leads(id):
 			return false
 		var e := state.entities[id]
 		return not e.changing and e.finished and (e.anchored or defs.building(e.def_id).has("mobile")))
@@ -160,7 +261,7 @@ func can_detach() -> Array:
 func can_anchor() -> Array:
 	return my_units().filter(func(id: int) -> bool:
 		var e := state.entities[id]
-		return not e.changing and not e.anchored and defs.unit(e.def_id).get("anchors", false))
+		return _leads(id) and not e.changing and not e.anchored and defs.unit(e.def_id).get("anchors", false))
 
 
 ## Who goes on a Death from Above drop: selected infantry, or else those nearest to a Warlord's Landing.
