@@ -1302,3 +1302,14 @@ Not built or changed until the owner says what they should look like:
 | `human_incinerator` | 7 of 8 | Scorched white plates: they are plain grey steel |
 | `human_atlas` | 8 of 8 | |
 | `human_paladin` | 7 of 8 | Clear barrier: it is lit but not see-through |
+| `elf_sylvan_stalker` | 8 of 8 | |
+| `elf_vineweaver` | 7 of 8 | Trailing leaves behind: only the skirt trails |
+| `elf_bloomcaster` | 7 of 8 | Violet and ivory robe: it is violet, green and the team colour |
+| `elf_briar_guardian` | 8 of 8 | |
+| `elf_rootbound` | 8 of 8 | |
+| `elf_ironbark` | 8 of 8 | |
+| `elf_treant_colossus` | 8 of 8 | |
+| `elf_sporeling` | 7 of 8 | Cap glowing beneath: the underside is hardly lit |
+| `elf_spore_titan` | 7 of 8 | Caps lit from beneath: the underside is hardly lit |
+| `elf_carnivora` | 8 of 8 | |
+| `elf_worker` | 7 of 8 | Pointed nose with a feeler: a nose, no feeler |
