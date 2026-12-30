@@ -153,7 +153,7 @@ def dwarf_rune_berserker(m):
     way = way / length(way)
     haft = along(tuple((hand + way * 0.46).tolist()), tuple((hand - way * 0.20).tolist()), (-0.62, -0.78, 0))
     m.part("ArmR", "Main", lambda p: cylinder(haft(p), (0, 0, 0), (0, 1, 0), 0.024, 0.33, 0.008), lambda c: (leather(c, LEATHER * 1.2), over(c, step(0.27, 0.275, haft(c.p)[:, 1].abs()), gilt)), 70)
-    top = lambda p: haft(p) - T(0, 0.205, 0)
+    top = lambda p: turned(haft(p) - T(0, 0.190, 0), (0, 0, 0), ry=-28) / 1.38  # turned a little, so that its face shows
 
     def outline(q):
         x, y = q[:, 0], q[:, 1]
@@ -165,8 +165,10 @@ def dwarf_rune_berserker(m):
         weathered(c, hexa("6a7484"), 0.7, "c4ccd2")
         over(c, step(0.040, 0.036, q[:, 0].abs()), gilt)
         over(c, marks(q[:, 1] + 0.025, q[:, 0] - 0.085, 0.05), gilt)
-        over(c, step(-0.062, -0.054, outline(q)) * step(0.075, 0.095, q[:, 0]), shine, ICE)
-    m.part("ArmR", "Main", lambda p: smax(top(p)[:, 2].abs() - 0.030 + 0.105 * top(p)[:, 0].abs(), outline(top(p)), 0.003) * 0.9, paint, 220, grid=130, density=1.2)
+        lit = step(-0.100, -0.085, outline(q)) * step(0.050, 0.070, q[:, 0])
+        over(c, lit, shine, hexa("2a8cf0"))
+        c.glow = c.glow + (hexa("8fd4ff") * 0.6 * (lit * step(-0.040, -0.004, outline(q)))[:, None])
+    m.part("ArmR", "Main", lambda p: smax(top(p)[:, 2].abs() - 0.030 + 0.105 * top(p)[:, 0].abs(), outline(top(p)), 0.003) * 1.2, paint, 220, grid=130, density=1.2)
     # A broad short blade in the other hand
     hand = T(0.210, 0.545, -0.470)
     blade = along(tuple((hand + way * 0.44).tolist()), tuple((hand - way * 0.10).tolist()), (-0.62, -0.78, 0))

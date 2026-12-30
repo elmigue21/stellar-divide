@@ -158,7 +158,7 @@ class Power:
         self.m.part(node, "Main", f, lambda c: (metal(c, UNDER, 0.3, 0.4), setattr(c, "albedo", c.albedo * (1 - 0.22 * slats(c.p[:, 1], rib))[:, None])), tris,
                     lambda p: -0.0015 * slats(p[:, 1], rib))
 
-    def helmet(self, node="Body", y=0.0, size=0.90):
+    def helmet(self, node="Body", y=0.0, size=0.90, visor=BLUE):
         """A faceted steel helmet: swept crown, brow ledge over a lit visor, cut cheeks and a grilled chin."""
         near = lambda p: (p - T(0.006, 1.268 + y, 0)) / size + T(0, 1.300, 0)
 
@@ -179,7 +179,7 @@ class Power:
             over(c, step(0.007, 0.003, slot(q)), metal, UNDER, 0.2, 0.2)
         self.m.part(node, "Main", lambda p: smax(dome(near(p)), -slot(near(p)), 0.003) * size, painted, 330, lambda p: -0.003 * grill(near(p)), 140, 1.6)
         self.m.part(node, "Main", lambda p: ellipsoid(near(p), (-0.004, 1.412, 0), (0.096, 0.050, 0.083)) * size,
-                    lambda c: (shine(c, BLUE), over(c, step(1.418, 1.424, near(c.p)[:, 1]) * 0.75, shine, hexa("bfe6ff"))), 80, density=1.4)
+                    lambda c: (shine(c, visor), over(c, step(1.418, 1.424, near(c.p)[:, 1]) * 0.75, shine, visor * 0.35 + 0.62)), 80, density=1.4)
         ridge = lambda q: torch.maximum(q[:, 2].abs() - 0.030 - 0.10 * (0.05 - q[:, 0]).clamp(min=0), torch.maximum(1.466 - q[:, 1], q[:, 0] - 0.085))
         self.inlay(node, lambda p: dome(near(p)) * size, lambda p: ridge(near(p)) * size, 90)
         for s in (1, -1):
