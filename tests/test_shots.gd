@@ -98,3 +98,11 @@ func test_a_flamethrower_sweeps_while_it_burns(t: T) -> void:
 		twist.append(view.motion.torso.x)
 	t.ok(twist.max() > 0.12 and twist.min() < -0.12, "from side to side, %.2f to %.2f" % [twist.min(), twist.max()])
 	view.free()
+
+
+## The models follow the owner's pictures, and what they fire follows the models.
+func test_orcs_fire_what_they_carry(t: T) -> void:
+	var defs := Defs.load_all()
+	t.eq(defs.weapon(&"orc_deadeye").shot, "bolt", "a lightning gun")
+	t.eq(defs.weapon(&"orc_boomshoota").shot, "rocket", "a rocket on the shoulder")
+	t.eq(defs.weapon(&"orc_bombardier").shot, "rocket", "a rocket under the arm")

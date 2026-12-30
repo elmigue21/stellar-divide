@@ -15,8 +15,8 @@ const SINK := 1.4
 
 ## Poses are [arm raise, arm sweep, twist, lean, push, crouch, other arm]; push and crouch are
 ## shares of the leg. Each attack is a wind-up pose and a strike pose. An eighth number rolls the
-## wrist of an arm with a blade, so that a sideways blow leads with the edge.
-const CHOP := [[2.5, -0.25, -0.55, 0.22, -0.16, 0.1, -0.5, 0.7], [0.25, 0.3, 0.5, -0.42, 0.42, 0.24, 0.45, -0.1]]
+## wrist of an arm with a blade, so that the edge leads: a lot for a sideways blow, hardly for one from above.
+const CHOP := [[2.5, -0.25, -0.55, 0.22, -0.16, 0.1, -0.5, 0.28], [0.25, 0.3, 0.5, -0.42, 0.42, 0.24, 0.45, -0.04]]
 const SLASH := [[1.35, -1.25, -0.75, 0.08, -0.1, 0.12, 0.5, 0.9], [1.15, 1.0, 0.75, -0.24, 0.36, 0.18, -0.55, 1.0]]
 const THRUST := [[-0.75, -0.1, -0.6, 0.1, -0.2, 0.16, 0.6], [1.35, 0.15, 0.65, -0.32, 0.48, 0.16, -0.4]]
 const BITE := [[0.35, 0.0, 0.0, 0.34, -0.34, 0.16, 0.35], [-0.3, 0.0, 0.0, -0.5, 0.62, 0.05, -0.3]]
@@ -99,7 +99,7 @@ var _pair := false
 var _main_arm := 1
 ## Holds its weapon in the right hand only.
 var _armed := false
-## How far its wrist turns for the edge to lead: more for a blade that points down.
+## How far its wrist turns for the edge to lead a slash: more for a blade that points down.
 var _wrist := 1.0
 ## Mesh of an arm -> its far end.
 static var _tips := {}
@@ -349,7 +349,7 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 			var mine := i == _main_arm or _arms[_main_arm] == null
 			var raise: float = (pose[0] if mine else pose[6]) + late * sign + breath * 0.035 * idle - _lean.y * 0.03
 			var sweep: float = pose[1] * sign if mine else 0.0
-			var roll: float = pose[7] * _wrist * sign if mine and (i == 1 or _pair) else 0.0
+			var roll: float = pose[7] * (_wrist if _attack == SLASH else 1.0) * sign if mine and (i == 1 or _pair) else 0.0
 			_place(_arms[i], upper, Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, raise) * Basis(Vector3.DOWN, roll))
 	if _turret != null:
 		var kick := Vector3((pose[4] * 0.6 if not melee else 0.0) * _leg, 0, 0)

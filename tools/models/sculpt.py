@@ -994,6 +994,61 @@ def shine(c, colour, strength=1.0):
     made_of(c, None)
 
 
+def eye(m, centre, radius, gaze, iris, lid, s, slit=False, scowl=0.45, above=0.34, below=0.42, white="d9c79a", node="Body", tris=1.0):
+    """An eye: a wet ball with a streaked iris, a pupil and a spark of light, between two lids.
+
+    s is the side it's on, 1 or -1. lid paints the eyelids. scowl drops the upper lid towards the nose; above and below
+    say how far the lids are open, out of 1."""
+    middle, ahead = T(*centre), T(*gaze) / length(T(*gaze))
+    nose = torch.linalg.cross(T(0, 1, 0), ahead)
+    nose = nose / length(nose) * (1 if float(nose[2]) * s < 0 else -1)
+    top = torch.linalg.cross(ahead, nose)
+    top = top * (1 if float(top[1]) > 0 else -1)
+
+    def frame(p):
+        q = (p - middle) / radius
+        return q @ ahead, q @ nose, q @ top
+
+    def ball(c):
+        f, u, v = frame(c.p)
+        size = length(torch.stack([f, u, v], 1)).clamp(min=1e-6)
+        f, u, v = f / size, u / size, v / size
+        out = torch.stack([u, v], 1)
+        r, turn = length(out), torch.atan2(v, u)
+        streak = 0.5 + 0.5 * torch.sin(turn * 17 + 3 * torch.sin(turn * 5)) * torch.sin(turn * 11 + 1)
+        c.albedo = hexa(white) * (1 - 0.65 * step(0.50, 1.0, r))[:, None]
+        veins = bump(torch.sin(turn * 6 + 9 * r) * 0.2, 0.035) * step(0.55, 0.80, r)
+        c.albedo = mix(c.albedo, hexa("7a2418").expand(len(c.p), 3), veins * 0.7)
+        inside = step(0.56, 0.52, r) * (f > 0)
+        glow = iris * (0.45 + 0.75 * step(0.50, 0.20, r) + 0.45 * (streak - 0.5))[:, None]
+        c.albedo = mix(c.albedo, glow.clamp(0, 1), inside)
+        rim = bump(r - 0.53, 0.055) * (f > 0)
+        c.albedo = c.albedo * (1 - 0.90 * rim)[:, None]
+        pupil = step(1.10, 0.90, torch.maximum(u.abs() / (0.115 * (1 - (v / 0.46) ** 2).clamp(min=0.02)), v.abs() / 0.46) if slit else r / 0.22) * (f > 0)
+        c.albedo = c.albedo * (1 - 0.97 * pupil)[:, None]
+        # The lid's shadow falls on the ball; the spark stays in the same corner of both eyes
+        c.albedo = c.albedo * (1 - 0.55 * step(above - 0.22, above + 0.02, v + scowl * u))[:, None]
+        spark = step(0.105, 0.075, length(torch.stack([u * -s - 0.20, v - 0.16], 1))) * (f > 0)
+        c.albedo = mix(c.albedo, torch.ones(len(c.p), 3), spark)
+        c.glow = c.albedo * (0.55 * inside * (1 - pupil) + 0.9 * spark)[:, None]
+        c.rough, c.metal = torch.full((len(c.p),), 0.12), torch.zeros(len(c.p))
+        made_of(c, None)
+    m.part(node, "Main", lambda p: length(p - middle) - radius, ball, round(90 * tris), None, 70, 4.0)
+
+    def lids(p):
+        f, u, v = frame(p)
+        gap = torch.maximum(v + scowl * u - above, -below - v + 0.35 * u ** 2) * radius  # below 0 between the lids
+        shell = length(p - middle) - radius * (1.17 + 0.07 * step(0.20, 0.02, gap / radius))
+        return smax(smax(shell, -gap, 0.10 * radius), -(f + 0.55) * radius, 0.05 * radius)
+
+    def skin_of(c):
+        lid(c)
+        f, u, v = frame(c.p)
+        gap = torch.maximum(v + scowl * u - above, -below - v + 0.35 * u ** 2)
+        c.albedo = c.albedo * (1 - 0.70 * step(0.16, 0.0, gap))[:, None]  # a dark, wet edge
+    m.part(node, "Main", lids, skin_of, round(110 * tris), None, 80, 2.5)
+
+
 class Placed:
     """Adds parts to a model as if they were made somewhere else: moved, turned, resized or mirrored.
 

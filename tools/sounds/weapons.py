@@ -344,10 +344,10 @@ def orc_boomshoota(r, take):
 
 @sound
 def orc_deadeye(r, take):
-    """An elephant gun: one enormous, filthy crack."""
+    """A lightning gun made of scrap: a deep thump as it lets go, and the arc snapping over it."""
     k = vary(r)
-    return room(r, mix((powder(r, 0.7, 68 * k, 6500, 0.24), 1.0), (drive(unit(high(noise(r, count(0.08)), 900) * decay(count(0.08), 0.015)), 3), 0.6, 0.01),
-                       (struck(r, 0.5, 610 * k, PLATE, 0.08, 0.85, 0.06), 0.3, 0.015), (struck(r, 0.2, 900, PLATE, 0.03, 0.9, 0.08), 0.2, 0.4)), 1.1, 0.3, 3200)
+    snaps = [(high(lightning(r, 0.12), 900), r.uniform(0.3, 0.5), 0.05 + i * 0.055 * vary(r, 0.3)) for i in range(4)]
+    return room(r, mix((thump(0.5, 120 * k, 40 * k, 0.16), 1.0), (blast(r, 0.4, 66 * k, 3200, 0.13, 0.9, 4.0), 0.8), (lightning(r, 0.5), 0.6, 0.004), *snaps), 0.4, 0.12, 3600)
 
 
 @sound

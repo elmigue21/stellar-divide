@@ -1159,3 +1159,18 @@ Not built or changed until the owner says what they should look like:
 
 | Model | Points met | Not met |
 |---|---|---|
+| `orc_warbrute` | 7 of 8 | As wide as tall: seen whole, with its legs, it is taller than wide |
+| `orc_bombardier` | 7 of 8 | Head low, about to charge: it stands upright on straight legs |
+| `orc_gretchin_raider` | 8 of 8 | |
+| `orc_scrapshot` | 8 of 8 | |
+| `orc_crusher` | 8 of 8 | |
+| `orc_dreadnought` | 8 of 8 | |
+| `orc_gorefang` | 7 of 8 | Leaning into a run: it stands upright |
+| `orc_boomshoota` | 7 of 8 | One hand up on the tube, one at the belt: both are close by, not touching |
+| `orc_deadeye` | 7 of 8 | Mouth open: it is closed |
+| `orc_stomper` | 7 of 8 | Flames and smoke behind the head: there are flames, no smoke |
+| `orc_dreadmaw` | 7 of 8 | Wider than tall: seen whole, with its legs, it is about as tall as wide |
+| `human_vanguard` | 8 of 8 | |
+| `human_worker` | 8 of 8 | |
+| `elf_thornling` | 8 of 8 | |
+| `dwarf_ironguard` | 7 of 8 | Pistol: the game gives this unit a hammer |
