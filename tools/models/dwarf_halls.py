@@ -180,7 +180,7 @@ def beards(p):
 @sculpture
 def dwarf_worldforge_citadel(m):
     """A fortress carved as a giant dwarf's head: a helmet for a roof and a burning gate in his beard."""
-    k = Hall(m, 4.0, 0.475)
+    k = Hall(m, 3.95, 0.475)
     k.ground(0.05, 0.16)
     # The head
     brow = tubes([[(0.268, 0.672, s * 0.018, 0.030), (0.262, 0.702, s * 0.085, 0.034), (0.190, 0.682, s * 0.165, 0.020)] for s in (1, -1)], 0.02)
@@ -334,7 +334,7 @@ def dwarf_runebound_hall(m):
 @sculpture
 def dwarf_thunderforge_arsenal(m):
     """A gun like a giant's crossbow bolt on a stone tower, over a lodge with a burning arch."""
-    k = Hall(m, 3.0, 0.4667)
+    k = Hall(m, 2.93, 0.4667)
     k.ground(0.045, 0.14)
     k.rock(at(-0.110, 0.130, -0.030), (0.270, 0.095, 0.330), 0.050, (0.15, 0.12), 100)
     # Tower
@@ -418,15 +418,16 @@ def dwarf_grand_anvil(m):
 @sculpture
 def dwarf_ironclad_bastion(m):
     """A forge like a horned mask of stone, molten metal pouring from between its eyes."""
-    k = Hall(m, 3.0, 0.4667)
+    k = Hall(m, 2.90, 0.4667)
     k.ground(0.045, 0.14)
     k.rock(at(-0.120, 0.250, 0), (0.260, 0.215, 0.260), 0.070, (0.12, 0.10), 110)
+    k.rock(at(0.150, 0.395, 0), (0.078, 0.110, 0.165), 0.050, tris=60)
     # Helmet of the mask, with a painted crown
     dome = lambda p: smax(ellipsoid(p, (0.020, 0.460, 0), (0.240, 0.180, 0.185)), 0.440 - p[:, 1], 0.012)
     m.part("Body", "Main", dome, hewn, 200, lambda p: 0.005 * noise(p, 26, 3))
     m.part("Body", "Team", lambda p: smax(dome(p) - 0.014, torch.minimum(p[:, 2].abs() - 0.045, (p[:, 2].abs() - 0.125).abs() - 0.026), 0.004), lambda c: weathered(c, TEAM * 0.85, 1.0, "9a9a9a"), 230)
     for s in (1, -1):
-        brow = tubes([[(0.285, 0.440, s * 0.012, 0.030), (0.262, 0.492, s * 0.090, 0.032), (0.190, 0.545, s * 0.185, 0.018)]])
+        brow = tubes([[(0.272, 0.445, s * 0.008, 0.040), (0.248, 0.488, s * 0.090, 0.042), (0.175, 0.535, s * 0.180, 0.030)]])
         m.part("Body", "Main", brow, lambda c: (hewn(c, SLATE * 1.1)), 110)
         m.part("Body", "Main", lambda p, s=s: block(turned(p, (0.232, 0.425, s * 0.098), rx=-s * 24), (0.018, 0.015, 0.050), 0.008), lambda c: (shine(c, HOT)), 40)
         m.part("Body", "Main", lambda p, s=s: ellipsoid(p, (0.180, 0.385, s * 0.120), (0.085, 0.090, 0.070)), hewn, 80)
@@ -468,7 +469,8 @@ def dwarf_titanforge(m):
     k.curve(at(-0.060, 0, 0), [(0.372, 0.050, 0.082), (0.372, 0.260, 0.080), (0.366, 0.470, 0.086), (0.275, 0.680, 0.088), (0.110, 0.790, 0.066), (0, 0.808, 0.060), (-0.110, 0.790, 0.066), (-0.275, 0.680, 0.088), (-0.366, 0.470, 0.086), (-0.372, 0.260, 0.080), (-0.372, 0.050, 0.082)], 1.35, 620, size=0.085)
     for s in (1, -1):
         k.rock(at(-0.060, 0.500, s * 0.372), (0.135, 0.075, 0.096), 0.034, tris=70)
-        k.painted(at(-0.060, 0.690, s * 0.318, rx=s * 48), (0.128, 0.018, 0.098), 0.014, tris=60)
+        k.painted(at(-0.060, 0.700, s * 0.330, rx=s * 48), (0.128, 0.020, 0.110), 0.014, tris=60)
+        k.painted(at(-0.060, 0.330, s * 0.456), (0.090, 0.110, 0.012), 0.012, tris=50)
         k.rock(at(-0.060, 0.095, s * 0.372), (0.155, 0.055, 0.098), 0.026, (0.2, 0.1), 60)
         k.plaque(at(0.064, 0.265, s * 0.372), 0.120, 0.038, 0.066)
         k.plaque(at(0.080, 0.500, s * 0.372), 0.036, 0.040, 0.058)
@@ -496,7 +498,7 @@ def foundation(k, size=1.0):
 @sculpture
 def dwarf_stonebreaker_cannon(m):
     """One huge gun with fire in its rings, on a bastion of stepped stone."""
-    k = Hall(m, 2.2, 0.409)
+    k = Hall(m, 2.17, 0.409)
     foundation(k)
     for sx in (1, -1):
         for sz in (1, -1):
@@ -504,7 +506,7 @@ def dwarf_stonebreaker_cannon(m):
             corner = lambda p, sx=sx, sz=sz: turned(turned(p, (sx * 0.300, 0.125, sz * 0.300), ry=-sx * sz * 45 + (180 if sx < 0 else 0)), (0.078, 0, 0), rz=10)
             shield = lambda q: torch.maximum(torch.maximum(q[:, 1] - 0.075, q[:, 2].abs() - 0.056), (-q[:, 1] + 0.9 * q[:, 2].abs() - 0.090) * 0.75)
             m.part("Body", "Team", lambda p, f=corner: smax(shield(f(p)), f(p)[:, 0].abs() - 0.016, 0.004), lambda c, f=corner: (weathered(c, TEAM * 0.9, 1.0, "9a9a9a"), over(c, step(-0.012, -0.009, shield(f(c.p))) + marks(f(c.p)[:, 2] / 1.8 + 0.017, f(c.p)[:, 1] / 1.8, 0.034), weathered, TEAM * 0.38)), 60)
-    k.gate(at(0.300, 0.050, 0), 0.075, 0.175, 0.050, 0.036, 140)
+    k.gate(at(0.338, 0.050, 0), 0.075, 0.150, 0.034, 0.030, 140)
     k.plaque(at(0.262, 0.250, 0), 0.020, 0.070, 0.036, rows=1)
     for s in (1, -1):
         k.plaque(lambda p, s=s: turned(turned(p, (0, 0.125, 0), ry=-s * 90), (0.318, 0, 0), rz=6), 0.026, 0.110, 0.044, rows=1)
@@ -549,10 +551,11 @@ def dwarf_stormhammer_battery(m):
         k.curve(at(-0.020, 0, 0), [(s * 0.290, 0.050, 0.070), (s * 0.296, 0.300, 0.062), (s * 0.268, 0.520, 0.046), (s * 0.190, 0.710, 0.006)], 1.15, 240, size=0.056)
         k.rock(at(-0.020, 0.105, s * 0.285), (0.115, 0.060, 0.078), 0.026, (0.15, 0.1), 60)
         k.plaque(at(0.064, 0.240, s * 0.290, rz=3), 0.100, 0.028, 0.050)
-        k.painted(at(-0.020, 0.330, s * 0.352, rx=-s * 2), (0.052, 0.140, 0.010), 0.010, tris=50)
+        k.painted(at(-0.020, 0.310, s * 0.358, rx=-s * 2), (0.064, 0.165, 0.012), 0.010, tris=50)
+        k.painted(at(-0.302, 0.120, s * 0.150, rz=6), (0.012, 0.050, 0.095), 0.012, tris=50)
         k.rock(at(0.270, 0.090, s * 0.200), (0.060, 0.055, 0.060), 0.020, (0.15, 0.15), 50)
         k.painted(at(0.300, 0.128, s * 0.200, rz=-30), (0.044, 0.010, 0.046), 0.008, tris=40)
-    k.gate(at(0.278, 0.050, 0), 0.048, 0.150, 0.040, 0.030, 110)
+    k.gate(at(0.312, 0.050, 0), 0.052, 0.140, 0.032, 0.026, 110)
     twin_guns(k, 0.310)
 
 
