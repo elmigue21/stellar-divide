@@ -8,7 +8,7 @@ import torch
 
 from .sculpt import (T, bump, cells, ellipsoid, hanging, hexa, length, mix, noise, over, sculpture, shine, smax, smin, spline, step, tubes, turned)
 
-CRYSTAL = hexa("5fd2ff")
+CRYSTAL = hexa("2f7dff")
 SHELL, UNDER, SAC = hexa("4a2b5e"), hexa("b98a93"), hexa("c8ff3a")
 
 
@@ -57,7 +57,7 @@ def deposit(m):
             t = (q[:, 1] / high).clamp(0, 1)
             first, second, tone = cells(q * T(1, 0.32, 1), 15)
             vein = step(0.10, 0.02, second - first)
-            c.albedo = mix(hexa("1f6fb0").expand(len(c.p), 3), hexa("bff2ff").expand(len(c.p), 3), 0.65 * t + 0.35 * tone)
+            c.albedo = mix(hexa("1648c8").expand(len(c.p), 3), hexa("8cc4ff").expand(len(c.p), 3), 0.65 * t + 0.35 * tone)
             c.albedo = mix(c.albedo, hexa("ffffff").expand(len(c.p), 3), step(0.2, 0.6, c.edge) * 0.6)
             c.rough = 0.12 + 0.25 * noise(c.p, 40, 2)
             c.glow = CRYSTAL * (0.10 + 0.45 * (1 - t) ** 2 + 0.55 * vein + 0.12 * tone)[:, None]

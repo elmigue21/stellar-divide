@@ -1280,3 +1280,4 @@ Not built or changed until the owner says what they should look like:
 | `dwarf_stormhammer_battery` | 8 of 8 | |
 | `dwarf_stonebreaker_cannon_mobile` | 7 of 8 | No picture. Low and wide: the legs make it tall |
 | `dwarf_stormhammer_battery_mobile` | 8 of 8 | No picture |
+| `deposit` | 5 of 5 | |
