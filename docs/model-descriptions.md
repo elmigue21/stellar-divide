@@ -1133,6 +1133,47 @@ A massive rock beast with a crystal-studded mossy back and great tusks.
 7. Grey cracked stone hide
 8. Front higher than the back
 
+### `alien_wraith`, Nexus Wraith
+
+A legless splinter of dark crystal with one burning violet eye, adrift among its own shards.
+
+1. Floating crystal creature, no legs
+2. One round violet eye, white in the middle, in a thick ring
+3. Body a jagged splinter tapering to a point below
+4. Crest of sharp blades above the eye
+5. Two arms spread wide, each ending in a long sickle
+6. Loose blades hanging in the air round it, touching nothing
+7. Two big dark shards side by side underneath, points down
+8. Dark glassy violet, bright along the edges
+
+### `alien_hive`, Hive Swarm
+
+A hunched insect on blade-like legs with sacs of glowing amber in its sides.
+
+1. Hunched spider-like insect
+2. Overlapping armour plates on the back
+3. Thorns swept back from the plates
+4. Amber sacs in a dark net, bulging from flanks and back
+5. Legs bent high and ending in long blades
+6. Low wedge of a head with two slanting amber eyes
+7. Hooked mandibles
+8. Dark brown shell, orange along the worn edges
+
+The eggs on the ground in the picture are left out: they would slide along with the walking creature.
+
+### `alien_ray`, Aether Ray
+
+A huge violet ray with a domed back, lit teal from below, trailing long ribbons.
+
+1. Floating ray, no legs
+2. Broad mantle, domed in the middle
+3. Wings drooping to sharp tips
+4. Glossy violet above with bright veins
+5. Teal light under the body
+6. Dark head under the front edge, a teal eye each side
+7. Long thin ribbons swept backwards
+8. Ribbons and rim lit teal
+
 ### `deposit`, crystals in `Workers.png`
 
 A cluster of tall blue crystals growing out of rock.
@@ -1148,12 +1189,51 @@ A cluster of tall blue crystals growing out of rock.
 
 ## Without a picture of their own
 
+Described from the style of their race, since the pictures don't show them.
+
+### `orc_drop_pod`
+
+An iron tooth full of orcs, thrown at the ground.
+
+1. Upright pod, fat in the middle, narrow at the foot
+2. Eight-sided hull of riveted plates between iron bands
+3. Four hatches with fire behind their slits
+4. Four big ivory claws holding it up
+5. Fins near the top
+6. Engine pipes on top, glowing inside
+7. Spikes round the crown
+8. Rusty and black with soot below
+
+### `dwarf_stonebreaker_cannon_mobile`
+
+The gun house of the Stonebreaker Cannon, walking on two iron legs.
+
+1. Cannon on legs
+2. The same gun as the standing tower
+3. Two thick armoured legs on square boots
+4. Engine room of dark stone and iron between them
+5. Rune plate glowing on its front
+6. Fire in the barrel's slots
+7. Bronze bands
+8. Low and wide
+
+### `dwarf_stormhammer_battery_mobile`
+
+The twin guns of the Stormhammer Battery, walking on two iron legs.
+
+1. Twin guns on legs
+2. The same guns as the standing tower, raised at the sky
+3. Two thick armoured legs on square boots
+4. Engine room of dark stone and iron between them
+5. Rune plate glowing on its front
+6. Fire inside both barrels
+7. Bronze bands
+8. Compact, guns the highest part
+
 Not built or changed until the owner says what they should look like:
 
 - `elf_lifebloom`
 - `human_rally_flag` (the navy flags in `Human - Units.png` come closest)
-- `orc_drop_pod`
-- `dwarf_stonebreaker_cannon_mobile` and `dwarf_stormhammer_battery_mobile`: the pictures show only the standing versions
 
 ## Scores
 
@@ -1174,3 +1254,30 @@ Not built or changed until the owner says what they should look like:
 | `human_worker` | 8 of 8 | |
 | `elf_thornling` | 8 of 8 | |
 | `dwarf_ironguard` | 7 of 8 | Pistol: the game gives this unit a hammer |
+| `alien_small` | 7 of 8 | Head low: it is carried a little above the back |
+| `alien_large` | 8 of 8 | |
+| `alien_wraith` | 7 of 8 | Jagged body: it is rounded, with cracks painted on |
+| `alien_hive` | 7 of 8 | Overlapping plates on the back: the spikes hide them |
+| `alien_ray` | 7 of 8 | Dark head with teal eyes: the mantle hides most of it |
+| `orc_scrap_harvester` | 7 of 8 | Spikes: only a few small ones |
+| `orc_bloodpit` | 7 of 8 | Wide and low: the round roof makes it taller |
+| `orc_ravagers_den` | 8 of 8 | |
+| `orc_warboss_foundry` | 7 of 8 | Crates and junk: only a few crates |
+| `orc_scrapworks` | 7 of 8 | Mech brown and hunched: it is the Scrapwalker, with red plates and an orc driver |
+| `orc_skullbreaker_turret` | 8 of 8 | |
+| `orc_skymauler_flak_tower` | 7 of 8 | Fire-lit gaps: only the door is lit |
+| `orc_drop_pod` | 8 of 8 | No picture; made in the style of the race |
+| `orc_warlords_landing` | 7 of 8 | Tent cloth at the side: only two small awnings. The skull is too round |
+| `orc_warcrusher_depot` | 8 of 8 | |
+| `dwarf_worldforge_citadel` | 7 of 8 | Rock towers leaning in: they stand nearly straight. Banners are in the team colour |
+| `dwarf_deepcore_extractor` | 8 of 8 | |
+| `dwarf_runebound_hall` | 7 of 8 | Gold bands on the horns: gold tips and lit runes instead |
+| `dwarf_thunderforge_arsenal` | 8 of 8 | |
+| `dwarf_grand_anvil` | 8 of 8 | |
+| `dwarf_ironclad_bastion` | 7 of 8 | Wide and low: it is nearly as tall as wide. The mask is plainer than the picture |
+| `dwarf_titanforge` | 7 of 8 | Mech grey and gold: its plates are in the team colour, and it is slimmer |
+| `dwarf_stonebreaker_cannon` | 8 of 8 | |
+| `dwarf_stormhammer_battery` | 8 of 8 | |
+| `dwarf_stonebreaker_cannon_mobile` | 7 of 8 | No picture. Low and wide: the legs make it tall |
+| `dwarf_stormhammer_battery_mobile` | 8 of 8 | No picture |
+| `deposit` | 5 of 5 | |

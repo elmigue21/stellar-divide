@@ -264,6 +264,10 @@ func _try_elf(game: Node, sim: Sim) -> void:
 
 
 func _try_dwarf(game: Node, sim: Sim) -> void:
+	var golem: Entity = _own(sim, &"dwarf_iron_golem")[0]
+	var goal := _open_ground(game, sim, golem.pos)
+	Session.send_order({type = &"move", units = [golem.id], pos = goal})
+	await _until(func() -> bool: return Sound.heard.has(&"dwarf_iron_golem_step"), "the golem is heard walking")
 	var tower: Entity = _own(sim, &"dwarf_stonebreaker_cannon")[0]
 	await _click(game._on_screen(tower.id))
 	await _press("Detach")

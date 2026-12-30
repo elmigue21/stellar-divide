@@ -10,7 +10,7 @@ const EXTRAS := {
 	"elf": ["elf_lifebloom"],
 	"dwarf": [],
 	"orc": ["orc_drop_pod"],
-	"alien": ["alien_small", "alien_large"],
+	"alien": ["alien_small", "alien_large", "alien_wraith", "alien_hive", "alien_ray"],
 }
 
 var races: Array[String] = []

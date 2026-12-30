@@ -19,9 +19,11 @@ const GRID := 160
 const CLASSES := {
 	"worker": [0.7, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
 	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
+	"flyer": [1.6, 2.4, 1.0],
 }
 const EXTRA_CLASS := {
 	"elf_lifebloom": "sprout", "orc_drop_pod": "pod", "alien_small": "light", "alien_large": "heavy",
+	"alien_wraith": "heavy", "alien_hive": "heavy", "alien_ray": "flyer",
 	"dwarf_stonebreaker_cannon_mobile": "walking_tower", "dwarf_stormhammer_battery_mobile": "walking_tower",
 }
 
@@ -106,7 +108,7 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	_expect(parts.size() - loose <= (MAX_MACHINE_NODES if machine else MAX_NODES), "%d rigid nodes" % (parts.size() - loose))
 	_expect(loose <= MAX_LOOSE, "%d loose nodes" % loose)
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
-	_expect(bounds.position.y > -0.02 and bounds.position.y < 0.05, "doesn't stand on the ground")
+	_expect(bounds.position.y > -0.02 and (bounds.position.y < 0.05 or unit_class == "flyer"), "doesn't stand on the ground")
 	if id == "deposit" or id.begins_with("alien"):
 		_expect(not materials.has("Team"), "neutral, shouldn't have Team")
 	else:
