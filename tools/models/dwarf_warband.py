@@ -148,12 +148,11 @@ def dwarf_rune_berserker(m):
     m.part("Body", "Main", furs, lambda c: hair(c, hexa("6e5238"), furs(c.p, True)[1]), 330, lambda p: 0.007 * noise(furs(p, True)[1], 140, 2))
     d.bare_arm("ArmL", -1, (0.02, 0.68, -0.480), (0.190, 0.545, -0.470))
     d.bare_arm("ArmR", 1, (0.0, 0.68, 0.485), (0.180, 0.545, 0.480))
-    # Axe: the edge runs down and forwards
-    hand, way = T(0.205, 0.545, 0.480), T(0.78, -0.62, 0.0)
-    way = way / length(way)
-    haft = along(tuple((hand + way * 0.46).tolist()), tuple((hand - way * 0.20).tolist()), (-0.62, -0.78, 0))
+    # Axe: held up before him, the edge forwards and down so that it leads every blow
+    hand, way = T(0.205, 0.545, 0.480), T(0.643, 0.766, 0.0)
+    haft = along(tuple((hand + way * 0.46).tolist()), tuple((hand - way * 0.20).tolist()), (0.766, -0.643, 0))
     m.part("ArmR", "Main", lambda p: cylinder(haft(p), (0, 0, 0), (0, 1, 0), 0.024, 0.33, 0.008), lambda c: (leather(c, LEATHER * 1.2), over(c, step(0.27, 0.275, haft(c.p)[:, 1].abs()), gilt)), 70)
-    top = lambda p: turned(haft(p) - T(0, 0.190, 0), (0, 0, 0), ry=-28) / 1.38  # turned a little, so that its face shows
+    top = lambda p: turned(haft(p) - T(0, 0.190, 0), (0, 0, 0), ry=14) / 1.38
 
     def outline(q):
         x, y = q[:, 0], q[:, 1]
@@ -170,8 +169,8 @@ def dwarf_rune_berserker(m):
         c.glow = c.glow + (hexa("8fd4ff") * 0.6 * (lit * step(-0.040, -0.004, outline(q)))[:, None])
     m.part("ArmR", "Main", lambda p: smax(top(p)[:, 2].abs() - 0.030 + 0.105 * top(p)[:, 0].abs(), outline(top(p)), 0.003) * 1.2, paint, 220, grid=130, density=1.2)
     # A broad short blade in the other hand
-    hand = T(0.210, 0.545, -0.470)
-    blade = along(tuple((hand + way * 0.44).tolist()), tuple((hand - way * 0.10).tolist()), (-0.62, -0.78, 0))
+    hand, way = T(0.210, 0.545, -0.470), T(0.966, 0.259, 0.0)
+    blade = along(tuple((hand + way * 0.44).tolist()), tuple((hand - way * 0.10).tolist()), (0.259, -0.966, 0))
     m.part("ArmL", "Main", lambda p: cylinder(blade(p), (0, -0.18, 0), (0, 1, 0), 0.022, 0.095, 0.008), lambda c: leather(c, LEATHER), 50)
 
     def edge(q):
@@ -253,7 +252,7 @@ def dwarf_thunderer(m):
     d.box("ArmR", f, (0.108, -0.060, 0), (0.024, 0.130, 0.024), 0.010, tris=50)
     d.pipe("ArmR", f, 0.024, 0, 0.26, 0.50, 0.036, 0.62, (0.30, 0.475), tris=130)
     d.pipe("ArmR", f, -0.036, 0, 0.26, 0.44, 0.026, 0.60, (0.420,), tris=90)
-    d.boots()
+    d.boots(1.6, 0.108, 0.05)
 
 
 @sculpture

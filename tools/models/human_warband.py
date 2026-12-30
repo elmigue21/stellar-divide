@@ -340,6 +340,7 @@ def human_demolisher(m):
     k.helmet("Body", 0.0, 0.88)
     k.shoulder("Body", -1)
     k.slab("Body", at(-0.005, 1.130, 0.310, rx=-14), (0.110, 0.055, 0.095), 0.040, (0.2, 0.14), colour=tan, tris=100)
+    k.slab("Body", at(0.006, 1.092, 0.420, rx=-52), (0.090, 0.014, 0.062), 0.016, tris=44, team=True)
     m.node("Turret", (0, 1.22, 0.16))
     for s, elbow, hand in ((1, (0.130, 1.040, 0.470), (0.200, 1.262, 0.330)), (-1, (0.260, 1.060, -0.170), (0.430, 1.285, 0.200))):
         k.arm("Turret", s, elbow, hand)
@@ -353,7 +354,7 @@ def human_demolisher(m):
     k.box("Turret", f, (0.085, -0.020, 0), (0.030, 0.110, 0.034), 0.012, tan, 60)
     k.box("Turret", f, (0.060, 0.060, -0.090), (0.036, 0.070, 0.024), 0.010, UNDER * 1.9)
     k.box("Turret", f, (-0.090, -0.150, 0), (0.030, 0.090, 0.060), 0.014, GUN)
-    k.slab("Turret", lambda p: f(p) - T(0, -0.110, 0.074), (0.048, 0.160, 0.014), 0.012, tris=40, team=True)
+    k.slab("Turret", lambda p: f(p) - T(0, -0.110, 0.074), (0.052, 0.200, 0.016), 0.012, tris=40, team=True)
     for yaw in (60, 95, 130, -60, -95, -130):  # grenades at the belt
         spot = 0.190 * cos(yaw * pi / 180), 0.800, 0.215 * sin(yaw * pi / 180)
         m.part("Body", "Main", lambda p, c=spot: smin(ellipsoid(p, c, (0.034, 0.046, 0.034)), cylinder(p, (c[0], c[1] + 0.050, c[2]), (0, 1, 0), 0.014, 0.016, 0.004), 0.008),

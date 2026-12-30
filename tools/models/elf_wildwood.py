@@ -214,9 +214,9 @@ def elf_sylvan_stalker(m):
 def elf_vineweaver(m):
     """An archer at full draw, with a living bow of twisted vine."""
     m.scale = 1.0, 0.97, 1.0
-    m.thrift = 0.88
+    m.thrift = 0.92
     k = Lady(m)
-    k.figure(ORCHID, (GREEN, ORCHID), 0.12)
+    k.figure(ORCHID, (GREEN, ORCHID), 0.11)
     k.slim_arm("ArmL", -1, (0.230, 1.120, -0.205), (0.440, 1.150, -0.150))
     k.slim_arm("ArmR", 1, (-0.160, 1.170, 0.265), (0.055, 1.205, 0.120))
     # The bow stands in the left hand; both halves twist round each other and end in curls
@@ -550,7 +550,7 @@ def elf_spore_titan(m):
 @sculpture
 def elf_carnivora(m):
     """A flytrap on a neck of green stem: the mouth gapes wider than the rest of it is thick."""
-    m.scale, m.reach = (1.30, 1.24, 1.30), 1.3
+    m.scale, m.reach = (1.32, 1.37, 1.32), 1.3
     m.thrift = 0.80
     k = Grown(m)
     k.sinew("Body", [[(-0.060, 0.130, 0, 0.190), (-0.080, 0.300, 0, 0.140), (-0.110, 0.480, 0, 0.105)]], 220, 0.04, 0.6)
@@ -655,7 +655,7 @@ def elf_worker(m):
     m.node("Bed", (-0.045, 0.760, 0))
     m.node("Siphon", (0.480, 0.440, 0))
     # Fins: up and out from the hull, then sweeping down to a point
-    for name, root, knee, tip, wide in (("1", (0.170, 0.590, 0.110), (0.330, 0.630, 0.330), (0.560, 0.030, 0.480), 0.075), ("2", (-0.130, 0.600, 0.130), (-0.200, 0.745, 0.420), (-0.330, 0.030, 0.740), 0.115)):
+    for name, root, knee, tip, wide in (("1", (0.170, 0.590, 0.110), (0.330, 0.630, 0.330), (0.560, 0.200, 0.480), 0.075), ("2", (-0.130, 0.600, 0.130), (-0.200, 0.745, 0.420), (-0.330, 0.240, 0.740), 0.115)):
         for side, s in (("L", -1), ("R", 1)):
             a, b, c_ = ((x, y, s * z) for x, y, z in (root, knee, tip))
             node = f"Fin_{side}{name}"
