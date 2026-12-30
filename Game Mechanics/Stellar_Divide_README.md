@@ -306,35 +306,27 @@ clean futuristic human civilization.
 
 ### Buildings
 
-  -----------------------------------------------------------------------
-  Building                            Purpose
-  ----------------------------------- -----------------------------------
-  Worldforge Citadel                  Main headquarters.
+The finalized Ironhold building roster is based on the Ironhold Clans
+building showcase. It contains the original twelve buildings, plus the
+later additions **Aeroforge** and **Forgeheart Reactor**.
 
-  Deepcore Extractor                  Extracts ordinary planetary
-                                      resources.
+| # | Building | Purpose |
+|---:|---|---|
+| 1 | **Clan Stronghold** | Main headquarters that governs operations, unit production, and research. |
+| 2 | **Ore Harvestery** | Extracts and refines planetary ores. |
+| 3 | **Worldstone Bore** | Drills into the planet's core to extract Corepower. |
+| 4 | **Supply Cavern** | Increases population capacity and manages resource storage and distribution. |
+| 5 | **Warrior Lodge** | Produces melee infantry: Ironguard, Rune Berserker, and Mountainbreaker. |
+| 6 | **Marksmith Lodge** | Produces ranged infantry: Thunderer, Longshot, and Bombardier. |
+| 7 | **Iron Bulwark Forge** | Produces heavy infantry: Bulwark, Siegebreaker, and Runewarden; supports armor upgrades. |
+| 8 | **Runemechanic Yard** | Constructs and maintains mechanized units: Behemoth and Iron Golem. |
+| 9 | **Skyforge Hangar** | Maintains air units and supports aerial upgrades. |
+| 10 | **Stone Bastion** | Ground-defense structure that automatically fires on enemy ground units. |
+| 11 | **Aerostone Battery** | Anti-air defense that targets and destroys enemy aircraft. |
+| 12 | **Rune Scriptorium** | Researches runic technologies, unit upgrades, and advanced structures. |
+| 13 | **Aeroforge** | Produces Ironhold air units. |
+| 14 | **Forgeheart Reactor** | Provides additional population capacity and industrial power. |
 
-  Forgeheart Reactor                  Increases population capacity and
-                                      provides industrial power.
-
-  Runebound Hall                      Produces melee infantry.
-
-  Thunderforge Arsenal                Produces ranged infantry.
-
-  Ironclad Bastion                    Produces heavy infantry.
-
-  Titanforge                          Produces mechs.
-
-  Stonebreaker Cannon                 Ground defense.
-
-  Stormhammer Battery                 Air defense.
-
-  Grand Anvil                         Research and upgrades.
-
-  Worldforge Bore                     Extracts Corepower.
-
-  Aeroforge                           Produces air units.
-  -----------------------------------------------------------------------
 
 ### Units
 
