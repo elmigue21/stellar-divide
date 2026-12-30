@@ -9,17 +9,17 @@ from .dwarf_buildings import Keep
 from .dwarf_ironguard import FIRE, TEAM, gilt, marks
 from .dwarf_units import HOT, at, furnace
 from .dwarf_warband import GUN, dwarf_behemoth, strokes
-from .sculpt import (Placed, T, along, block, bump, cloth, cylinder, ellipsoid, hexa, length, mix, noise, over, scatter, sculpture, shine, smax, smin,
+from .sculpt import (Placed, T, along, block, bump, cloth, cylinder, ellipsoid, hexa, length, made_of, mix, noise, over, scatter, sculpture, shine, smax, smin,
                      spline, step, tubes, turned, weathered)
 
-SLATE, MOSS, EMBER = hexa("6f717a"), hexa("5c7038"), hexa("ff6a24")
+SLATE, MOSS, EMBER = hexa("4b4d56"), hexa("5c7038"), hexa("ff4a10")
 
 
 def hewn(c, colour=SLATE):
     """Dark stone with chipped pale edges, stains, and a little moss near the ground."""
     c.albedo = colour * (0.46 + 0.62 * noise(c.p, 17, 4))[:, None]
     c.albedo = mix(c.albedo, colour * 0.8 + 0.30, step(0.15, 0.6, c.edge) * 0.65)
-    c.albedo = c.albedo * (1 - 0.45 * bump(noise(c.p, 9, 2) - 0.5, 0.012))[:, None]
+    c.albedo = c.albedo * (1 - 0.18 * bump(noise(c.p, 9, 2) - 0.5, 0.012))[:, None]
     c.albedo = mix(c.albedo, MOSS * (0.5 + 0.7 * noise(c.p, 60, 2))[:, None], step(0.52, 0.66, noise(c.p, 7, 3)) * step(0.16, 0.02, c.p[:, 1]) * (c.n[:, 1] > 0.3) * 0.8)
     c.rough = torch.full((len(c.p),), 0.92)
 
@@ -51,7 +51,19 @@ def ribbon(u, v, points):
 
 class Hall(Keep):
     def rock(self, place, half, cut=0.04, taper=(0, 0), tris=80, colour=SLATE, node="Body"):
-        self.m.part(node, "Main", lambda p: block(place(p), half, cut, taper, bevel=0.012), lambda c: hewn(c, colour), tris, lambda p: 0.006 * noise(p, 26, 3))
+        """A cut block of dark stone: hard edges worn bright, courses scored across the tall ones."""
+        def sides(p):
+            q = place(p)
+            x, y, z = q[:, 0].abs() + taper[0] * q[:, 1] - half[0], q[:, 1].abs() - half[1], q[:, 2].abs() + taper[1] * q[:, 1] - half[2]
+            two = torch.stack([x, y, z, (x + z + cut) * 0.7071, (y + z + cut) * 0.7071, (x + y + cut) * 0.7071], 1).topk(2, 1).values
+            return two[:, 0] - two[:, 1]
+        course = lambda p: step(0.0045, 0.002, ((place(p)[:, 1] + half[1]) % 0.125 - 0.0625).abs()) if half[1] > 0.10 else torch.zeros(len(p))
+
+        def paint(c):
+            hewn(c, colour)
+            c.albedo = mix(c.albedo, colour * 0.7 + 0.33, step(0.010, 0.003, sides(c.p) + 0.006 * (noise(c.p, 40, 2) - 0.5)) * 0.55)
+            c.albedo = c.albedo * (1 - 0.6 * course(c.p))[:, None]
+        self.m.part(node, "Main", lambda p: block(place(p), half, cut, taper, bevel=0.003), paint, tris, lambda p: 0.004 * noise(p, 26, 3) - 0.005 * course(p))
 
     def ground(self, high=0.045, corner=0.14):
         h = self.half
@@ -108,8 +120,10 @@ class Hall(Keep):
 
         def paint(c):
             q = place(c.p)
-            cloth(c, TEAM, 0.8)
-            over(c, torch.maximum(step(-0.013, -0.010, cut(q)), step(0.003, 0.0, knot(q))), cloth, TEAM * 0.42)
+            cloth(c, TEAM, 0)
+            made_of(c, None)  # no weave: from afar it would shimmer
+            c.albedo = TEAM * (0.62 + 0.45 * noise(c.p, 8, 3) + 0.12 * c.n[:, 1])[:, None]
+            c.albedo = c.albedo * (1 - 0.62 * torch.maximum(step(-0.013, -0.010, cut(q)), step(0.003, 0.0, knot(q))))[:, None]
         self.m.part("Body", "Team", lambda p: smax(cut(place(p)), wave(place(p)).abs() - 0.006, 0.002) * 0.85, paint, 90)
 
     def painted(self, place, half, cut=0.02, taper=(0, 0), tris=60, node="Body"):
@@ -154,7 +168,7 @@ class Hall(Keep):
             def paint(c, gem=gem, tall=tall):
                 q = gem(c.p)
                 shine(c, EMBER)
-                c.glow = mix((EMBER * 0.50).expand(len(c.p), 3), HOT.expand(len(c.p), 3) * 0.95, step(0.4, 0.8, noise(c.p, 26, 2)) * 0.55 + 0.45 * step(tall * 0.5, 0, q[:, 1]))
+                c.glow = mix((EMBER * 0.50).expand(len(c.p), 3), HOT.expand(len(c.p), 3) * 0.95, step(0.4, 0.8, noise(c.p, 26, 2)) * 0.25 + 0.45 * step(tall * 0.5, 0, q[:, 1]))
                 c.glow = c.glow * (0.70 + 0.45 * (c.n @ T(0.45, 0.75, 0.5)).clamp(0, 1))[:, None]
             self.m.part(node, "Main", shard, paint, tris if k == 0 else round(tris * 0.65))
 
@@ -183,7 +197,7 @@ def dwarf_worldforge_citadel(m):
         c.albedo = c.albedo * (0.72 + 0.40 * c.light)[:, None]
     m.part("Body", "Main", face, carved, 620, lambda p: 0.004 * noise(p, 34, 3), 150, 1.2)
     for s in (1, -1):
-        m.part("Body", "Main", lambda p, s=s: ellipsoid(p, (0.226, 0.640, s * 0.078), (0.026, 0.015, 0.034)), lambda c: (shine(c, FIRE), setattr(c, "glow", mix(FIRE.expand(len(c.p), 3), HOT.expand(len(c.p), 3), 0.5))), 40, density=1.2)
+        m.part("Body", "Main", lambda p, s=s: ellipsoid(p, (0.226, 0.640, s * 0.078), (0.026, 0.015, 0.034)), lambda c: (shine(c, FIRE), setattr(c, "glow", mix(FIRE.expand(len(c.p), 3), HOT.expand(len(c.p), 3), torch.full((len(c.p),), 0.5)))), 40, density=1.2)
         m.part("Body", "Main", lambda p, s=s: smax(ellipsoid(p, (0.055, 0.620, s * 0.200), (0.045, 0.062, 0.030)), -ellipsoid(p, (0.072, 0.620, s * 0.226), (0.026, 0.040, 0.022)), 0.006), carved, 60)
     # Beard and moustache, parted round the gate
     locks = []
@@ -211,13 +225,13 @@ def dwarf_worldforge_citadel(m):
     # Leaning towers of rock
     for s in (1, -1):
         k.rock(at(-0.010, 0.400, s * 0.285, rx=s * 6, rz=4), (0.130, 0.385, 0.078), 0.050, (0.12, 0.06), 100)
-        k.painted(at(-0.012, 0.790, s * 0.246, rx=s * 6, rz=4), (0.095, 0.030, 0.062), 0.026, (0.3, 0.3))
+        k.painted(lambda p, f=at(-0.010, 0.400, s * 0.285, rx=s * 6, rz=4): f(p) - T(0, 0.388, 0), (0.078, 0.018, 0.048), 0.014, (0.3, 0.3))
         k.rock(at(0.020, 0.270, s * 0.390, rx=s * 9), (0.120, 0.260, 0.062), 0.040, (0.10, 0.05), 90)
         k.curve(at(0.165, 0, s * 0.372), [(0, 0.040, 0.050), (0, 0.250, 0.048), (-s * 0.060, 0.380, 0.044), (-s * 0.110, 0.480, 0.040)], 0.9, 120, size=0.050)
         k.rock(at(-0.250, 0.300, s * 0.220, rz=-8, rx=s * 5), (0.120, 0.290, 0.130), 0.060, (0.15, 0.12), 90)
         k.banner(0.400, s * 0.265, 0.400, 0.062, 0.235)
     k.rock(at(-0.270, 0.420, 0, rz=-7), (0.120, 0.400, 0.130), 0.060, (0.15, 0.15), 100)
-    k.painted(at(-0.215, 0.835, 0, rz=-7), (0.080, 0.028, 0.095), 0.024, (0.4, 0.3))
+    k.painted(lambda p, f=at(-0.270, 0.420, 0, rz=-7): f(p) - T(0, 0.402, 0), (0.056, 0.018, 0.066), 0.014, (0.4, 0.3))
     k.gate(at(0.375, 0.085, 0), 0.080, 0.300, 0.046, 0.044, 150)
     k.stairs(at(0.472, 0.030, 0), 0.130, 3, 0.019, 0.022)
     for s in (1, -1):
