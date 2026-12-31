@@ -536,3 +536,45 @@ def elf_sporewatch(m):
     for n in range(4):
         a = 2 * pi * n / 4 + 0.78
         k.horn([(0.050 * cos(a), 0.650, 0.050 * sin(a), 0.018), (0.098 * cos(a), 0.770, 0.098 * sin(a), 0.014), (0.030 * cos(a), 0.920, 0.030 * sin(a), 0.002)], GOLD, WOOD, None, 60, "Turret")
+
+
+@sculpture
+def elf_lifebloom(m):
+    """The Verdant Spreader of the concept picture as a sapling: a pale lily with a heart of light, on a stem that glows green
+    and roots that run out over the ground."""
+    k = Hall(m, 1.0, 0.300)
+    ring = lambda n, start=0.0: [(2 * pi * i / n + start, i) for i in range(n)]
+    # Roots: they come down from the stem and wander off
+    k.roots([[(0.034 * cos(a), 0.235, 0.034 * sin(a), 0.018), (0.055 * cos(a + 0.5), 0.150, 0.055 * sin(a + 0.5), 0.028), (0.140 * cos(a + 0.7), 0.075, 0.140 * sin(a + 0.7), 0.030),
+              (0.235 * cos(a + 0.55), 0.034, 0.235 * sin(a + 0.55), 0.021), ((0.330 - 0.04 * (i % 2)) * cos(a + 0.85), 0.008, (0.330 - 0.04 * (i % 2)) * sin(a + 0.85), 0.006)] for a, i in ring(7)], 760, colour=WOOD * 1.1, mossy=0.7)
+    k.roots([[(0.110 * cos(a), 0.070, 0.110 * sin(a), 0.016), (0.200 * cos(a - 0.4), 0.040, 0.200 * sin(a - 0.4), 0.012), (0.290 * cos(a - 0.25), 0.006, 0.290 * sin(a - 0.25), 0.004)] for a, i in ring(6, 0.9)], 300, colour=hexa("8fae3c"), mossy=0.2)
+    # The stem opens under the flower, with light running up between its strands
+    m.part("Body", "Main", tubes([[(0, 0.140, 0, 0.040), (0, 0.320, 0, 0.034), (0, 0.480, 0, 0.052)]]), lambda c: (shine(c, hexa("3fe08a")), setattr(c, "glow", mix(hexa("17a06a").expand(len(c.p), 3), hexa("a8ff7a").expand(len(c.p), 3), step(0.15, 0.48, c.p[:, 1])))), 90)
+    k.roots([[(0.050 * cos(a), 0.200, 0.050 * sin(a), 0.017), (0.040 * cos(a + 0.7), 0.340, 0.040 * sin(a + 0.7), 0.013), (0.074 * cos(a + 1.2), 0.480, 0.074 * sin(a + 1.2), 0.012), (0.110 * cos(a + 1.4), 0.545, 0.110 * sin(a + 1.4), 0.004)] for a, i in ring(5, 0.3)], 360, colour=hexa("7d9a3a"), mossy=0.3, k=0.008)
+    # The flower: a wide ring, a steeper one and a few that still close round the heart
+    pearl, blush = hexa("f1e6fb"), hexa("c99bea")
+
+    def petal(a, foot, out, high, wide, curl, colour, tris):
+        k.frond("Body", (foot * cos(a), 0.500, foot * sin(a)), (out * cos(a), high, out * sin(a)), wide, colour, (-cos(a) * 0.7, 1, -sin(a) * 0.7), tris, curl, 2.6, 0.007, PALE)
+        part, plain = m.parts[-1], m.parts[-1].paint
+
+        def paint(c):
+            plain(c)
+            r = length(c.p[:, [0, 2]])
+            c.albedo = c.albedo * 0.38 + colour * 0.62
+            c.albedo = mix(c.albedo, hexa("8a45c8").expand(len(c.p), 3), step(0.120, 0.030, r) * 0.75)
+            c.glow = mix(hexa("b070f0").expand(len(c.p), 3), hexa("f0e2ff").expand(len(c.p), 3), step(0.05, out, r)) * 0.42
+        part.paint = paint
+    for a, i in ring(7, 0.2):
+        petal(a, 0.035, 0.345, 0.590 + 0.030 * (i % 2), 0.076, -0.55, blush, 84)
+    for a, i in ring(6, 0.65):
+        petal(a, 0.030, 0.270, 0.720, 0.074, -0.35, pearl, 84)
+    for a, i in ring(4, 0.1):
+        petal(a, 0.024, 0.140, 0.860, 0.048, -0.1, pearl, 60)
+    m.part("Body", "Main", lambda p: ellipsoid(p, (0, 0.640, 0), (0.060, 0.120, 0.060)), lambda c: k.light(c, (0.0, 0.600, 0), 0.130), 110)
+    for a, i in ring(6, 0.5):  # stamens with drops of light
+        tip = (0.135 * cos(a), 0.735 + 0.03 * (i % 2), 0.135 * sin(a))
+        m.part("Body", "Main", tubes([spline([(0.02 * cos(a), 0.540, 0.02 * sin(a), 0.005), (0.075 * cos(a), 0.680, 0.075 * sin(a), 0.004), (*tip, 0.003)], 3)]), gilded, 24)
+        m.part("Body", "Main", lambda p, t=tip: length(p - T(*t)) - 0.013, lambda c: shine(c, SUN), 20)
+    for a, i in ring(6, 0.45):  # leaves of the team's colour round its foot
+        k.frond("Body", (0.060 * cos(a), 0.150, 0.060 * sin(a)), (0.325 * cos(a), 0.215 - 0.05 * (i % 2), 0.325 * sin(a)), 0.105, CLOTH, (-cos(a) * 0.3, 1, -sin(a) * 0.3), 80, -0.9, 2.0, 0.008)

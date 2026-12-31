@@ -6,7 +6,7 @@ import torch
 
 from .human_units import FLAME, Kit, strip, vent
 from .human_vanguard import FRAME, GOLD, STEEL, TEAM, WHITE, at, slats
-from .sculpt import Placed, T, along, block, bump, cylinder, hanging, hexa, length, metal, over, sculpture, shine, smax, step, tubes, turned, weathered
+from .sculpt import Placed, T, along, block, bump, cylinder, hexa, length, metal, over, sculpture, shine, smax, step, tubes, turned, weathered
 
 STONE = hexa("8b8c86")
 SKY = hexa("fff2b8")
@@ -398,35 +398,3 @@ def human_skywatch_battery(m):
     a("Turret", STEEL, at(-0.135, 0.665, 0, rz=12), (0.016, 0.110, 0.016), 0.008, tris=30)
     a("Turret", TEAM, at(-0.155, 0.810, 0, rz=16), (0.014, 0.060, 0.200), 0.010, (0, -0.25), tris=60, size=0.05, slots=lambda q: slats(q[:, 2], 0.030) * (q[:, 1].abs() < 0.04) * (q[:, 0] > 0))
     m.part("Turret", "Main", lambda p: block(p - T(-0.095, 0.815, 0), (0.026, 0.016, 0.016), 0.010), lambda c: shine(c, k.light), 30)
-
-
-@sculpture
-def human_rally_flag(m):
-    """A beacon with a waving banner."""
-    m.scale = 1.6, 1.6, 1.6
-    k = Kit(m)
-    a = k.armour
-    a("Body", STEEL, at(0, 0.05, 0), (0.150, 0.050, 0.150), 0.035, (0.5, 0.5), tris=70, extra=lambda q: (q[:, 0].abs() + q[:, 2].abs() - 0.22) * 0.7071, stripes=lambda q: step(-0.015, -0.019, q[:, 1]))
-    for turn in (60, 180, 300):
-        a("Body", WHITE, lambda p, t=turn: turned(turned(p, (0, 0, 0), ry=t), (0.185, 0.045, 0), rz=-18), (0.075, 0.028, 0.036), 0.016, tris=40)
-    m.part("Body", "Main", lambda p: cylinder(p, (0, 0.125, 0), (0, 1, 0), 0.075, 0.022, 0.006), lambda c: shine(c, k.light), 60)
-    a("Body", STEEL, at(0, 0.85, 0), (0.020, 0.72, 0.020), 0.010, tris=60, size=0.12, lamp=lambda q: step(0.004, 0.003, q[:, 0].abs()) * (torch.sin(q[:, 1] * 40) > 0.3))
-    a("Body", GOLD, at(0, 1.62, 0), (0.030, 0.070, 0.030), 0.022, (0.35, 0.35), tris=40)
-    a("Body", GOLD, at(0.10, 1.50, 0), (0.125, 0.012, 0.012), 0.006, tris=30)
-
-    def banner(p):
-        x, y = p[:, 0], p[:, 1] - 1.21 + 0.06 * p[:, 0]
-        wave = 0.030 * torch.sin(x * 7.5) * step(0.0, 0.25, x)
-        edge = torch.stack([0.02 - x, y.abs() - 0.27, x - 0.80 + 0.5 * (0.27 - y.abs())], 1).amax(1)
-        return smax(((p[:, 2] - wave).abs() - 0.009) * 0.85, edge, 0.004)
-
-    def woven(c):
-        x, y = c.p[:, 0], (c.p[:, 1] - 1.21 + 0.06 * c.p[:, 0]).abs()
-        weathered(c, TEAM, 0.7)
-        c.albedo = c.albedo * (0.90 + 0.10 * torch.sin(c.p[:, 1] * 900) * torch.sin(x * 900))[:, None]
-        chevron = (x - 0.20 - 0.8 * y) % 0.11 - 0.055
-        marks = step(0.028, 0.024, chevron.abs()) * step(0.16, 0.156, y) * step(0.24, 0.0, (x - 0.31 - 0.8 * y).abs() - 0.0) * ((x - 0.31 - 0.8 * y).abs() < 0.11)
-        over(c, (step(0.215, 0.219, y) * step(0.25, 0.246, y) + step(0.1, 0.3, marks)).clamp(max=1), weathered, TEAM * 0.4)
-    m.hang("Loose_Banner_1", (0.02, 1.21, 0))
-    m.part("Loose_Banner_1", "Team", banner, woven, 360, lambda p: 0.003 * torch.sin(p[:, 0] * 60 + p[:, 1] * 8), 130,
-           sway=hanging((0.026, 1.21, 0), (0.80, 1.16, 0), (0, 1, 0), 0.60))

@@ -257,7 +257,9 @@ PLATE, GILT, ORANGE = hexa("4a5364"), hexa("c8802a"), hexa("e8791c")
 class Clansman(Dwarf):
     """Dwarves in clan armour: thick smooth plates of dark steel, every rim bound in bronze, over a dark quilted suit."""
 
-    def plate(self, node, place, half, cut=0.03, taper=(0, 0), colour=PLATE, trim=0.016, sides=None, tris=80, bevel=0.010, density=1.0, lamp=None):
+    steel = PLATE  # each clansman's own metal, to be told apart by from above
+
+    def plate(self, node, place, half, cut=0.03, taper=(0, 0), colour=None, trim=0.016, sides=None, tris=80, bevel=0.010, density=1.0, lamp=None):
         """sides(q) limits where the bronze binding goes. Gives its shape back, for inlays."""
         shape = lambda p: block(place(p), half, cut, taper, 0.0, bevel)
 
@@ -269,7 +271,7 @@ class Clansman(Dwarf):
 
         def paint(c):
             q = place(c.p)
-            weathered(c, colour, 0.6, "9aa0a6")
+            weathered(c, self.steel if colour is None else colour, 0.6, "9aa0a6")
             c.albedo = c.albedo * (1 - 0.55 * bump(bound(q) - 0.5, 0.25))[:, None]
             over(c, bound(q), gilt)
             if lamp:
@@ -293,11 +295,11 @@ class Clansman(Dwarf):
             self.plate("Body", lambda p, s=s: turned(p, (0.225, 0.600, s * 0.140), 0, -s * 32, 6), (0.050, 0.060, 0.125), 0.030, (0, -0.10), trim=0.010, tris=70)
         self.plate("Body", lambda p: turned(p, (-0.190, 0.800, 0), rz=6), (0.070, 0.160, 0.220), 0.060, (0, -0.10), tris=90)
         ring = lambda p: smax((length((p[:, [0, 2]] - T(0.01, 0)) / T(0.165, 0.185)) - 1).abs() * 0.16 - 0.018, (p[:, 1] - 0.968).abs() - 0.034, 0.008)
-        self.m.part("Body", "Main", ring, lambda c: (weathered(c, PLATE, 0.6, "9aa0a6"), over(c, step(0.984, 0.987, c.p[:, 1]), gilt)), 160)
+        self.m.part("Body", "Main", ring, lambda c: (weathered(c, self.steel, 0.6, "9aa0a6"), over(c, step(0.984, 0.987, c.p[:, 1]), gilt)), 160)
         # Belt with a square bronze buckle, and pouches
         self.m.part("Body", "Main", lambda p: smax(barrel(p) - 0.022, (p[:, 1] - 0.490).abs() - 0.040, 0.012), lambda c: leather(c, LEATHER), 180, lambda p: 0.004 * bump((p[:, 1] - 0.490).abs() - 0.032, 0.004))
         eye = lambda q: step(0.026, 0.022, length(q[:, 1:])) * (q[:, 0] > 0.01)
-        self.plate("Body", lambda p: turned(p, (0.292, 0.490, 0)), (0.026, 0.066, 0.072), 0.022, colour=PLATE * 0.7, trim=0.018, tris=80, lamp=eye)
+        self.plate("Body", lambda p: turned(p, (0.292, 0.490, 0)), (0.026, 0.066, 0.072), 0.022, colour=self.steel * 0.7, trim=0.018, tris=80, lamp=eye)
         for s in (1, -1):
             self.plate("Body", lambda p, s=s: turned(p, (0.170, 0.475, s * 0.245), 0, -s * 55, 0), (0.030, 0.055, 0.050), 0.016, colour=LEATHER, trim=0, tris=44)
             # Hip plates
@@ -320,7 +322,7 @@ class Clansman(Dwarf):
             place = lambda p, s=s: turned(p, (-0.005, 0.915, s * 0.395), rx=-s * 14)
             dome = lambda p, f=place: smax(ellipsoid(f(p), (0, -0.045, 0), (0.185, 0.175, 0.150)), -0.060 - f(p)[:, 1], 0.012)
             rim = lambda q: torch.maximum(step(-0.022, -0.026, q[:, 1]), step(0.012, 0.009, (q[:, 0].abs() - 0.112 + 0.2 * q[:, 1]).abs()) * 0)
-            self.m.part("Body", "Main", dome, lambda c, f=place: (weathered(c, PLATE, 0.6, "9aa0a6"), over(c, rim(f(c.p)), gilt)), 230, lambda p, f=place: 0.007 * rim(f(p)))
+            self.m.part("Body", "Main", dome, lambda c, f=place: (weathered(c, self.steel, 0.6, "9aa0a6"), over(c, rim(f(c.p)), gilt)), 230, lambda p, f=place: 0.007 * rim(f(p)))
             self.inlay("Body", dome, lambda p, f=place: torch.stack([f(p)[:, 0].abs() - 0.082, (f(p)[:, 1] - 0.050).abs() - 0.056], 1).amax(1), 110, 0.007, 1.0)
             for x in (0.098, -0.098):
                 self.m.part("Body", "Main", lambda p, f=place, x=x: smax(dome(p, f) - 0.012, torch.maximum((f(p)[:, 0] - x).abs() - 0.016, -0.026 - f(p)[:, 1]), 0.004), gilt, 60)
@@ -332,14 +334,20 @@ class Clansman(Dwarf):
         self.face(colour, hexa("ffb84a"))
         dome = lambda p: smax(ellipsoid(p, (0.012, 1.098, 0), (0.154, 0.150, 0.142)), 1.098 - p[:, 1] - 0.10 * (0.06 - p[:, 0]).clamp(min=0), 0.012)
         bands = lambda p: torch.maximum(step(0.031, 0.027, p[:, 2].abs()), step(0.024, 0.020, (p[:, 1] - 1.124).abs()))
-        self.m.part("Body", "Main", dome, lambda c: (weathered(c, PLATE * 1.2, 0.5, "9aa0a6"), over(c, bands(c.p), gilt), over(c, step(0.011, 0.008, c.p[:, 2].abs()) * (c.p[:, 1] > 1.15), weathered, PLATE * 0.6)), 280,
+        self.m.part("Body", "Main", dome, lambda c: (weathered(c, self.steel * 1.2, 0.5, "9aa0a6"), over(c, bands(c.p), gilt), over(c, step(0.011, 0.008, c.p[:, 2].abs()) * (c.p[:, 1] > 1.15), weathered, self.steel * 0.6)), 280,
                     lambda p: 0.007 * bands(p) + 0.006 * rivets(torch.atan2(p[:, 2], p[:, 0]) * 0.145, p[:, 1] - 1.124, 0.055), density=1.3)
         peak = tubes([[(0.120, 1.112, -0.112, 0.013), (0.176, 1.112, -0.050, 0.016), (0.186, 1.100, 0, 0.019), (0.176, 1.112, 0.050, 0.016), (0.120, 1.112, 0.112, 0.013)]], 0.01)
-        self.m.part("Body", "Main", peak, lambda c: weathered(c, PLATE * 1.1, 0.5, "9aa0a6"), 80)
+        self.m.part("Body", "Main", peak, lambda c: weathered(c, self.steel * 1.1, 0.5, "9aa0a6"), 80)
         for s in (1, -1):
             hub = lambda p, s=s: cylinder(p, (0.010, 1.065, s * 0.138), (0, 0, 1), 0.054, 0.022, 0.010)
-            self.m.part("Body", "Main", hub, lambda c: (weathered(c, PLATE * 1.1, 0.5, "9aa0a6"), over(c, step(0.032, 0.029, length(c.p[:, :2] - T(0.010, 1.065))), gilt)), 80)
-            self.plate("Body", lambda p, s=s: turned(p, (0.060, 0.995, s * 0.122), rx=s * 8, rz=-8), (0.040, 0.062, 0.018), 0.024, (0.15, 0), trim=0, tris=44, colour=PLATE * 1.1)
+            self.m.part("Body", "Main", hub, lambda c: (weathered(c, self.steel * 1.1, 0.5, "9aa0a6"), over(c, step(0.032, 0.029, length(c.p[:, :2] - T(0.010, 1.065))), gilt)), 80)
+            self.plate("Body", lambda p, s=s: turned(p, (0.060, 0.995, s * 0.122), rx=s * 8, rz=-8), (0.040, 0.062, 0.018), 0.024, (0.15, 0), trim=0, tris=44, colour=self.steel * 1.1)
+
+    def wings(self):
+        """Tall gilded feathers on either side of the helmet."""
+        for s in (1, -1):
+            quills = tubes([[(0.030 - 0.055 * k, 1.110, s * 0.150, 0.020), (-0.010 - 0.095 * k, 1.230 - 0.022 * k, s * (0.215 + 0.012 * k), 0.034), (-0.090 - 0.120 * k, 1.420 - 0.075 * k, s * (0.250 + 0.022 * k), 0.004)] for k in range(3)], 0.006)
+            self.m.part("Body", "Main", quills, gilt, 110)
 
     def mane(self, colour=ORANGE):
         # A great orange beard in one mass, drawn to a point over the belt, and a sweeping moustache
@@ -364,7 +372,7 @@ class Clansman(Dwarf):
         fore = along(elbow, hand)
         cuff = lambda p: smax(length(fore(p)[:, [0, 2]]) - 0.106 - 0.10 * fore(p)[:, 1], fore(p)[:, 1].abs() - 0.094, 0.012) * 0.95
         ends = lambda c: step(0.064, 0.068, fore(c)[:, 1].abs())
-        self.m.part(node, "Main", cuff, lambda c: (weathered(c, PLATE, 0.6, "9aa0a6"), over(c, ends(c.p), gilt)), 150, lambda p: 0.006 * ends(p))
+        self.m.part(node, "Main", cuff, lambda c: (weathered(c, self.steel, 0.6, "9aa0a6"), over(c, ends(c.p), gilt)), 150, lambda p: 0.006 * ends(p))
         self.plate(node, lambda p: fore(p) - T(-0.070, 0.105, 0), (0.044, 0.044, 0.062), 0.026, tris=50, trim=0.010)
         fist = [[(hand[0] + 0.020, hand[1], hand[2] - 0.02, 0.050), (hand[0] + 0.020, hand[1], hand[2] + 0.02, 0.050)]] + [
             [(hand[0] + 0.045, hand[1] + 0.034, hand[2] + z, 0.022), (hand[0] + 0.078, hand[1] + 0.002, hand[2] + z, 0.021), (hand[0] + 0.048, hand[1] - 0.034, hand[2] + z, 0.020)] for z in (-0.045, -0.015, 0.015, 0.045)]
@@ -378,7 +386,7 @@ class Clansman(Dwarf):
         studs = lambda q: rivets(q[:, 1], q[:, 2].abs() - 0.248, 0.10, 0.012) * (q[:, 1] > -0.32) * (q[:, 1] < 0.37)
         slab = lambda p: smax(front(p)[:, 0].abs() - 0.030, edge(front(p)), 0.012) * 0.9
         self.m.part(node, "Main", lambda p: smax(slab(p), -smax(edge(front(p)) + 0.052, 0.012 - front(p)[:, 0], 0.003), 0.003),
-                    lambda c: (weathered(c, PLATE * 1.15, 0.7, "9aa0a6"), over(c, trim(front(c.p)) * (front(c.p)[:, 0] > 0), gilt)), 260,
+                    lambda c: (weathered(c, self.steel * 1.15, 0.7, "9aa0a6"), over(c, trim(front(c.p)) * (front(c.p)[:, 0] > 0), gilt)), 260,
                     lambda p: 0.006 * trim(front(p)) + 0.007 * studs(front(p)))
         field = lambda p: smax((front(p)[:, 0] - 0.012).abs() - 0.006, edge(front(p)) + 0.050, 0.002)
 
@@ -404,11 +412,11 @@ class Clansman(Dwarf):
             x, z = 0.045 * s, s * 0.185
             self.quilt(name, tubes([[(0, 0.42, s * 0.15, 0.118), (x, 0.20, z, 0.098)]]), int(90 * fine))
             thigh = self.plate(name, lambda p, x=x, z=z, s=s: turned(p, (0.070 + x * 0.6, 0.325, z + s * 0.010), rz=10), (0.060, 0.070, 0.090), 0.034, (0, 0.10), tris=80, trim=0.012)
-            self.plate(name, lambda p, x=x, z=z: turned(p, (0.120 + x, 0.235, z), rz=4), (0.030, 0.052, 0.062), 0.030, (0, 0.1), tris=int(70 * fine), colour=PLATE * 1.15, trim=0.012)
+            self.plate(name, lambda p, x=x, z=z: turned(p, (0.120 + x, 0.235, z), rz=4), (0.030, 0.052, 0.062), 0.030, (0, 0.1), tris=int(70 * fine), colour=self.steel * 1.15, trim=0.012)
             shin = lambda p, x=x, z=z: smax(length((p - T(x, 0, z))[:, [0, 2]]) - shaft - flare * (0.14 - p[:, 1]), (p[:, 1] - 0.130).abs() - 0.068, 0.012) * 0.95
-            self.m.part(name, "Main", shin, lambda c: (weathered(c, PLATE, 0.7, "9aa0a6"), over(c, step(0.050, 0.053, (c.p[:, 1] - 0.130).abs()), gilt)), int(130 * fine), lambda p: 0.005 * step(0.050, 0.053, (p[:, 1] - 0.130).abs()))
+            self.m.part(name, "Main", shin, lambda c: (weathered(c, self.steel, 0.7, "9aa0a6"), over(c, step(0.050, 0.053, (c.p[:, 1] - 0.130).abs()), gilt)), int(130 * fine), lambda p: 0.005 * step(0.050, 0.053, (p[:, 1] - 0.130).abs()))
             foot = lambda p, x=x, z=z: smax(ellipsoid(p, (0.075 + x, 0.028, z), (0.200, 0.108, 0.122)), -p[:, 1], 0.008)
-            self.m.part(name, "Main", foot, lambda c, x=x: (weathered(c, PLATE * 0.9, 0.8, "9aa0a6"), over(c, step(0.010, 0.007, (c.p[:, 0] - 0.165 - x).abs()), gilt), over(c, step(0.026, 0.022, c.p[:, 1]), leather, LEATHER * 0.7)), 170,
+            self.m.part(name, "Main", foot, lambda c, x=x: (weathered(c, self.steel * 0.9, 0.8, "9aa0a6"), over(c, step(0.010, 0.007, (c.p[:, 0] - 0.165 - x).abs()), gilt), over(c, step(0.026, 0.022, c.p[:, 1]), leather, LEATHER * 0.7)), 170,
                         lambda p, x=x: 0.005 * step(0.010, 0.007, (p[:, 0] - 0.165 - x).abs()))
 
 
@@ -420,14 +428,15 @@ def gilt(c):
 
 @sculpture
 def dwarf_ironguard(m):
-    """The clans' wall: a broad dwarf in dark steel and bronze behind a six-sided rune shield."""
-    m.thrift = 0.86
+    """The clans' wall: a broad dwarf in dark steel and bronze and a winged helmet, behind a six-sided rune shield."""
+    m.thrift = 0.82
     m.scale = 0.92, 0.84, 0.92  # a head shorter than anyone else
     d = Clansman(m)
     d.torso()
     d.tabard()
     d.pauldrons()
     d.head()
+    d.wings()
     d.mane()
     d.arm("ArmL", -1, (0.03, 0.68, -0.46), (0.215, 0.60, -0.42))
     d.arm("ArmR", 1, (0.0, 0.68, 0.475), (0.215, 0.62, 0.455))

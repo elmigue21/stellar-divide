@@ -9,7 +9,7 @@ import torch
 
 from .elf_elderheart import BARK, MOSS, STONE, card, leaf_sheet, on_crown
 from .elf_thornling import CLOTH, GLOW, GOLD, HAIR, IVY, LEATHER, SILVER, SKIN, WOOD, Elf, big, filigree, gilded, near, painted, tresses
-from .sculpt import T, along, bump, cells, cylinder, ellipsoid, hanging, hexa, leaf, length, mix, noise, over, sculpture, shine, smax, smin, spline, step, tubes, turned, veins
+from .sculpt import T, along, bump, cells, cylinder, ellipsoid, hanging, hexa, length, mix, noise, over, sculpture, shine, smax, smin, spline, step, tubes, turned, veins
 
 ROSE, VIOLET, CREAM, POISON = hexa("e85a9a"), hexa("9a6be0"), hexa("fff0cf"), hexa("c8ff4a")
 
@@ -565,17 +565,3 @@ def elf_spore_titan(m):
     for s in (1, -1):
         e.woody("Turret", [spline([(0.02, 1.00, s * 0.13, 0.055), (0.02, 0.90, s * 0.29, 0.046), (0.13, 0.74, s * 0.34, 0.046), (0.24, 0.66, s * 0.29, 0.052)])] + fist(0.24, 0.66, s * 0.29, 0.046, 3, 0.12), 380, 0.025, sap=0.3)
     e.root_legs(0.17, 0.090, 0.60, 560, 5, 0.03, 0.35)
-
-
-@sculpture
-def elf_lifebloom(m):
-    """A sapling of light in a cradle of leaves."""
-    m.scale = 1.0, 1.0, 1.0
-    e = Grove(m)
-    e.woody("Body", [spline([(0.19 * cos(a), 0.012, 0.19 * sin(a), 0.010), (0.10 * cos(a + 0.4), 0.06, 0.10 * sin(a + 0.4), 0.034), (0.04 * cos(a + 1.2), 0.22, 0.04 * sin(a + 1.2), 0.036), (0.035 * cos(a + 2.4), 0.46, 0.035 * sin(a + 2.4), 0.026)]) for a in ring(6, 0, 2 * pi)], 620, 0.02, hexa("8fbf5a"), 0.4, 1.5, moss=0.2, cut=lambda p: -p[:, 1])
-    e.mantle("Body", (0, 0.07, 0), 6, 0.24, 0.085, 74, 30, out=0.05, colour=IVY, tris=60)
-    e.mantle("Loose_Petal_1", (0, 0.46, 0), 6, 0.34, 0.120, 66, 0, tris=90)
-    e.mantle("Loose_Petal_1", (0, 0.47, 0), 5, 0.36, 0.115, 32, 20, tris=90)
-    e.gem("Body", (0, 0.68, 0), (0.095, 0.150, 0.095), tris=160)
-    hold = tubes([spline([(0.02 * cos(a), 0.46, 0.02 * sin(a), 0.014), (0.115 * cos(a), 0.62, 0.115 * sin(a), 0.012), (0.085 * cos(a + 0.5), 0.80, 0.085 * sin(a + 0.5), 0.010), (0.02 * cos(a + 1), 0.92, 0.02 * sin(a + 1), 0.002)]) for a in ring(3, 0.4, 2 * pi)], 0.01)
-    m.part("Body", "Main", hold, gilded, 260)

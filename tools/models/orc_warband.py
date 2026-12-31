@@ -200,11 +200,14 @@ class Raider:
             [(hand[0] + 0.040, hand[1] + 0.040, hand[2] + z, 0.023), (hand[0] + 0.080, hand[1] + 0.012, hand[2] + z, 0.023), (hand[0] + 0.062, hand[1] - 0.034, hand[2] + z, 0.021)] for z in (-0.050, -0.017, 0.017, 0.050)]
         self.flesh(node, tubes(fingers, 0.007), 170)
 
+    #: What a weapon is part of: the arm, or a great hammer of its own
+    weapon = "ArmR"
+
     def haft(self, foot, head, radius=0.028):
         """A wooden shaft bound in hide. Gives its frame: x towards the cutting edge, forwards and down, y towards the head."""
         frame = along(head, foot, (0.5, -0.85, 0))
         half = float(length(T(*head) - T(*foot))) / 2
-        self.m.part("ArmR", "Main", lambda p: cylinder(frame(p), (0, 0, 0), (0, 1, 0), radius, half, 0.008),
+        self.m.part(self.weapon, "Main", lambda p: cylinder(frame(p), (0, 0, 0), (0, 1, 0), radius, half, 0.008),
                     lambda c: (leather(c, WOODEN), over(c, step(0.0, 0.3, torch.sin(frame(c.p)[:, 1] * 75)) * (frame(c.p)[:, 1].abs() < 0.17), leather, HIDE * 0.8)), 90,
                     lambda p: 0.005 * torch.sin(frame(p)[:, 1] * 150))
         return frame
@@ -216,7 +219,7 @@ class Raider:
             weathered(c, IRON * 1.35, 1.4, "5a4a40")
             over(c, step(0.055, 0.045, edge(q)), metal, hexa("c9c6bf"), 0.8, 0.9)
             over(c, step(0.60, 0.66, noise(c.p, 15, 4)) * step(0.055, 0.075, edge(q)), weathered, WARRED * 0.9, 1.2)
-        self.m.part("ArmR", "Main", lambda p: smax(outline(place(p)) * 0.85, place(p)[:, 2].abs() - thick + 0.30 * (0.055 - edge(place(p))).clamp(min=0) * thick / 0.021, 0.003) * 0.9,
+        self.m.part(self.weapon, "Main", lambda p: smax(outline(place(p)) * 0.85, place(p)[:, 2].abs() - thick + 0.30 * (0.055 - edge(place(p))).clamp(min=0) * thick / 0.021, 0.003) * 0.9,
                     steel, tris, lambda p: 0.004 * noise(p, 24, 3) * step(0.045, 0.060, edge(place(p))), 170)
 
     def cleaver(self):
@@ -292,21 +295,24 @@ class Raider:
 
 OLIVE, RUSTY, BARE, HORN = hexa("62661c"), hexa("4b3b32"), hexa("a08c7a"), hexa("d9c6a8")
 RUST = hexa("a8441a")  # the orange-red of the gunners' plates
+BONEWHITE, SOOT, SULPHUR, COPPER = hexa("dccfa8"), hexa("2c2a2d"), hexa("d29a16"), hexa("b8622a")  # each boy's own paint, to be told apart by from above
 
 
-def olive(c):
-    """Dark olive hide: yellow where the light falls, nearly black in the creases."""
-    skin(c, OLIVE, hexa("4a4414"), 190)
+def olive(c, hue=None):
+    """Dark olive hide, or another hue: yellow where the light falls, nearly black in the creases."""
+    skin(c, OLIVE if hue is None else hue, hexa("4a4414") if hue is None else hue * 0.6, 190)
     c.albedo = c.albedo * (0.60 + 0.52 * noise(c.p, 12, 3))[:, None]
-    c.albedo = mix(c.albedo, hexa("a9a138").expand(len(c.p), 3), step(0.35, 1.0, c.n[:, 1]) * 0.45)
+    c.albedo = mix(c.albedo, (hexa("a9a138") if hue is None else hue * 1.5).expand(len(c.p), 3), step(0.35, 1.0, c.n[:, 1]) * 0.45)
     c.albedo = mix(c.albedo, hexa("191b08").expand(len(c.p), 3), (step(0.85, 0.30, c.light) * 0.85).clamp(0, 1))
 
 
 class Brawler(Raider):
     """The horde as drawn: as wide as tall, a small scowling head sunk under layered plates, forearms like barrels."""
 
+    hue = None  # the colour of the hide, where it isn't olive
+
     def flesh(self, node, shape, tris, grid=130, density=1.0):
-        self.m.part(node, "Main", shape, olive, tris, lambda p: 0.004 * noise(p, 14, 2) + 0.0012 * noise(p, 90, 2), grid, density)
+        self.m.part(node, "Main", shape, lambda c: olive(c, self.hue), tris, lambda p: 0.004 * noise(p, 14, 2) + 0.0012 * noise(p, 90, 2), grid, density)
 
     def joints(self):
         self.m.node("ArmL", (0.00, 0.93, -0.33))
@@ -405,11 +411,11 @@ class Brawler(Raider):
 
         def paint(c):
             q = up(c.p)
-            olive(c)
+            olive(c, self.hue)
             dark = torch.maximum(torch.maximum(step(0.008, 0.0, mouth(q)), step(0.010, 0.0, sockets(q))), 0.7 * lines(q))
             c.albedo = mix(c.albedo, hexa("120f07").expand(len(c.p), 3), dark * 0.92)
         self.m.part("Body", "Main", lambda p: whole(up(p)) * size, paint, 520, lambda p: 0.003 * noise(p, 26, 2) - 0.005 * lines(up(p)), 150, 1.8)
-        shaded = lambda c: (olive(c), setattr(c, "albedo", c.albedo * 0.62))
+        shaded = lambda c: (olive(c, self.hue), setattr(c, "albedo", c.albedo * 0.62))
         for s in (1, -1):
             eye(self.m, (T(*centre) + T(0.088, 0.008, s * 0.045) * size).tolist(), 0.0225 * size, (1, -0.10, s * 0.12), hexa("ffae24"), shaded, s, above=0.30, below=0.46, white="a98d4e")
         teeth = [spline([(0.108, -0.086, s * 0.052, 0.0190), (0.127, -0.060, s * 0.057, 0.0165), (0.131, -0.024, s * 0.059, 0.002)]) for s in (1, -1)] + [
@@ -487,8 +493,8 @@ class Brawler(Raider):
 
 @sculpture
 def orc_gretchin_raider(m):
-    """The Raider: a stooping green brute in red scrap with a square cleaver on a long haft."""
-    m.thrift = 0.9
+    """The Raider: a stooping green brute in red scrap, a ragged war flag on the back, with a square cleaver on a long haft."""
+    m.thrift = 0.88
     m.scale = 1.12, 1.12, 1.14
     k = Brawler(m)
     k.joints()
@@ -497,6 +503,12 @@ def orc_gretchin_raider(m):
     k.shoulder(1, size=0.92)
     k.shoulder(-1, True, 0.88, 2)
     k.nape()
+    # The flag, on a pole strapped to the back
+    pole = tubes([[(-0.215, 0.680, -0.120, 0.022), (-0.330, 1.520, -0.150, 0.017)]])
+    m.part("Body", "Main", pole, lambda c: leather(c, WOODEN), 50)
+    k.horn("Body", (-0.330, 1.500, -0.150), (-0.345, 1.610, -0.154), 0.026, 30)
+    rag = lambda p: torch.stack([(p[:, 0] + 0.325 + 0.13 * (1.50 - p[:, 1]) * -1 - 0.030 * torch.sin(p[:, 2] * 16)).abs() - 0.011, (p[:, 1] - 1.300).abs() - 0.175 + 0.030 * torch.sin(p[:, 2] * 43).abs(), (p[:, 2] - 0.090).abs() - 0.235 + 0.050 * torch.sin(p[:, 1] * 40).abs()], 1).amax(1) * 0.7
+    m.part("Body", "Team", rag, lambda c: (cloth(c, TEAM, 1.0), over(c, skullmark((c.p[:, 2] - 0.090) / 0.120, (c.p[:, 1] - 1.300) / 0.120), cloth, hexa("17120f"))), 190, grid=130)
     k.belt()
     k.rags()
     k.arm("ArmL", -1, (0.000, 0.670, -0.480), (0.230, 0.520, -0.390), 0.92, False)
@@ -507,26 +519,33 @@ def orc_gretchin_raider(m):
 
 @sculpture
 def orc_gorefang(m):
-    """The Boneslasher: leaning into a run, spiked plates trailing down its back and a crescent axe held low."""
+    """The Boneslasher: armoured in bleached bone, leaning into a run, spiked plates trailing down its back and a crescent axe held low."""
     m.thrift = 0.8
     m.scale = 1.20, 1.18, 1.20
     k = Brawler(m)
+    k.hue = hexa("8f8767")
     k.joints()
     k.torso()
     k.head((0.330, 0.975, 0), 1.08)
     # A strapped red crest behind the head
-    k.scrap("Body", at(0.060, 1.110, 0, rz=16), (0.130, 0.040, 0.130), 0.036, (0.5, 0.6), WARRED, 0.016, 80)
+    k.scrap("Body", at(0.060, 1.110, 0, rz=16), (0.130, 0.040, 0.130), 0.036, (0.5, 0.6), BONEWHITE, 0.016, 80)
     for root, tip, r in (((0.030, 1.130, 0.0), (-0.050, 1.400, 0.0), 0.046), ((0.060, 1.125, 0.085), (0.040, 1.270, 0.145), 0.030), ((0.060, 1.125, -0.085), (0.040, 1.270, -0.145), 0.030), ((-0.060, 1.100, 0.0), (-0.200, 1.260, 0.0), 0.036)):
         k.horn("Body", root, tip, r, 40)
-    k.shoulder(1, size=0.86, spikes=2)
+    k.shoulder(1, size=0.86, spikes=2, colour=BONEWHITE)
     k.shoulder(-1, True, 0.86, 2)
     # Plates down the spine and over the right hip, each with its spikes
-    for x, y, z, rz, half, paint in ((-0.215, 0.880, 0.0, 14, (0.040, 0.130, 0.190), WARRED), (-0.265, 0.680, 0.030, 20, (0.034, 0.125, 0.170), None), (-0.320, 0.480, 0.060, 26, (0.032, 0.125, 0.140), WARRED), (-0.390, 0.300, 0.080, 32, (0.028, 0.115, 0.100), RUSTY)):
+    for x, y, z, rz, half, paint in ((-0.215, 0.880, 0.0, 14, (0.040, 0.130, 0.190), None), (-0.265, 0.680, 0.030, 20, (0.034, 0.125, 0.170), None), (-0.320, 0.480, 0.060, 26, (0.032, 0.125, 0.140), None), (-0.390, 0.300, 0.080, 32, (0.028, 0.115, 0.100), RUSTY)):
         k.scrap("Body", at(x, y, z, rz=-rz), half, 0.030, (0, -0.16), RUSTY if paint is None else paint, 0.016, 60, paint is None)
         for d in (0.085, -0.085) if half[2] > 0.15 else (0.0,):
             k.horn("Body", (x - 0.015, y + 0.020, z + d), (x - 0.220, y + 0.120, z + 1.8 * d), 0.042, 44)
-    k.scrap("Body", at(-0.060, 0.390, 0.330, rx=-24, rz=-8), (0.130, 0.130, 0.030), 0.040, (-0.2, 0), WARRED, 0.018, 60)
+    k.scrap("Body", at(-0.060, 0.390, 0.330, rx=-24, rz=-8), (0.130, 0.130, 0.030), 0.040, (-0.2, 0), BONEWHITE, 0.018, 60)
     k.horn("Body", (-0.080, 0.390, 0.350), (-0.210, 0.330, 0.520), 0.040, 40)
+    # A beast's skull worn as a helmet, its teeth over the brow
+    lid = lambda p: smin(ellipsoid(p, (0.310, 1.045, 0), (0.170, 0.105, 0.135)), ellipsoid(p, (0.455, 1.035, 0), (0.110, 0.060, 0.080)), 0.03)
+    holes = lambda p: torch.minimum(ellipsoid(p, (0.420, 1.085, 0.075), (0.050, 0.040, 0.036)), ellipsoid(p, (0.420, 1.085, -0.075), (0.050, 0.040, 0.036)))
+    m.part("Body", "Main", lambda p: smax(smax(lid(p), 1.028 - p[:, 1], 0.008), -holes(p), 0.006), lambda c: (painted_bone(c), over(c, step(0.012, 0.004, holes(c.p)), weathered, hexa("1c1510"))), 170, lambda p: 0.004 * noise(p, 30, 2))
+    for s in (1, -1):
+        k.horn("Body", (0.280, 1.090, s * 0.110), (0.260, 1.270, s * 0.330), 0.046, 44)
     k.belt()
     k.rags(False)
     k.arm("ArmL", -1, (-0.020, 0.670, -0.480), (0.170, 0.500, -0.420), 0.92, False)
@@ -545,49 +564,58 @@ def orc_gorefang(m):
 
 @sculpture
 def orc_warbrute(m):
-    """The Brute: a wall of meat under layered red plates and horns, with a saw-toothed maul as long as its arm."""
+    """The Brute: a wall of meat under layered black iron plates and horns, with a saw-toothed maul as long as its arm."""
     m.thrift = 0.83
-    m.scale = 1.24, 1.20, 1.18
+    m.scale = 1.27, 1.20, 1.30
     k = Brawler(m)
+    k.hue = hexa("3c4428")
     k.joints()
-    k.torso(1.05)
+    k.torso(1.15)
     k.head((0.300, 0.935, 0), 0.98)
-    k.hood()
-    k.shoulder(1)
+    k.hood(SOOT)
+    k.shoulder(1, size=1.08, colour=SOOT)
     k.shoulder(-1, True)
     k.belt()
     k.rags()
     k.arm("ArmL", -1, (0.000, 0.670, -0.500), (0.230, 0.520, -0.400))
-    k.arm("ArmR", 1, (-0.020, 0.660, 0.505), (0.230, 0.500, 0.425), 1.06)
-    frame = k.haft((-0.030, 0.360, 0.425), (0.800, 0.810, 0.425), 0.040)
-    head = lambda p: frame(p) - T(0.010, 0.195, 0)
+    k.arm("ArmR", 1, (-0.020, 0.660, 0.505), (0.230, 0.540, 0.425), 1.06)
+    # The maul stands upright in the fist, its teeth ahead
+    m.node("Hammer", (0.270, 0.540, 0.425))
+    k.weapon = "Hammer"
+    frame = k.haft((0.270, 0.180, 0.425), (0.270, 1.200, 0.425), 0.040)
+    head = lambda p: frame(p) - T(0.010, 0.250, 0)
     tooth = lambda q: ((q[:, 1] + 0.235) % 0.094) / 0.094
     edge = lambda q: 0.088 + 0.075 * (1 - (2 * tooth(q) - 1).abs()) - q[:, 0]
     k.blade(lambda q: smax(-edge(q) * 0.6, torch.stack([-q[:, 0] - 0.080, q[:, 1].abs() - 0.215], 1).amax(1), 0.003), head, 0.040, edge, 300)
     for y, half in ((0.215, (0.128, 0.042, 0.078)), (-0.215, (0.108, 0.034, 0.066))):
-        k.scrap("ArmR", lambda p, y=y: head(p) - T(0.004, y, 0), half, 0.020, colour=RUSTY * 1.3, tris=70)
-    k.horn("ArmR", (0.800, 0.835, 0.425), (0.960, 0.870, 0.425), 0.040, 50)
+        k.scrap("Hammer", lambda p, y=y: head(p) - T(0.004, y, 0), half, 0.020, colour=RUSTY * 1.3, tris=70)
+    k.horn("Hammer", (0.270, 1.170, 0.425), (0.270, 1.330, 0.425), 0.040, 50)
     for y in (-0.110, 0.0, 0.110):
         for side in (0.041, -0.041):
-            m.part("ArmR", "Main", lambda p, y=y, side=side: ellipsoid(head(p), (-0.010, y, side), (0.020, 0.020, 0.014)), lambda c: weathered(c, WARRED * 1.3, 0.8), 20)
+            m.part("Hammer", "Main", lambda p, y=y, side=side: ellipsoid(head(p), (-0.010, y, side), (0.020, 0.020, 0.014)), lambda c: weathered(c, WARRED * 1.3, 0.8), 20)
     k.legs()
 
 
 @sculpture
 def orc_scrapshot(m):
-    """The Skullshot: a wide-mouthed scrap gun held level across the belly in both hands."""
+    """The Skullshot: a bucket for a helmet, sulphur-yellow plates and a powder keg on the back; a wide-mouthed scrap gun held level across the belly in both hands."""
     m.thrift = 0.88
     m.scale = 1.14, 1.13, 1.15
     k = Brawler(m)
+    k.hue = hexa("7b9a22")
     k.joints()
     k.torso()
     k.head((0.290, 0.990, 0), 1.10)
-    k.topknot((0.270, 0.990, 0), ())
-    for root, tip, r in (((0.200, 1.130, 0.0), (0.130, 1.400, 0.0), 0.044), ((0.130, 1.110, 0.070), (0.070, 1.220, 0.130), 0.026), ((0.130, 1.110, -0.070), (0.070, 1.220, -0.130), 0.026)):
-        k.horn("Body", root, tip, r, 44)
-    k.shoulder(1, size=0.90, spikes=1, colour=RUST)
+    # The bucket, tipped back off the brow, and the keg
+    pail = along((0.225, 1.330, 0), (0.285, 1.050, 0), (1, 0, 0))
+    m.part("Body", "Main", lambda p: smax((length(pail(p)[:, [0, 2]]) - 0.152 + 0.16 * pail(p)[:, 1]) * 0.95, pail(p)[:, 1].abs() - 0.140, 0.012),
+           lambda c: k.iron(c, SULPHUR, step(0.022, 0.018, (pail(c.p)[:, 1].abs() - 0.118).abs())), 150, lambda p: 0.008 * step(0.022, 0.018, (pail(p)[:, 1].abs() - 0.118).abs()))
+    keg = along((-0.350, 1.230, 0), (-0.300, 0.740, 0), (1, 0, 0))
+    hoop = lambda p: step(0.022, 0.018, (keg(p)[:, 1].abs() - 0.130).abs())
+    m.part("Body", "Team", lambda p: smax(length(keg(p)[:, [0, 2]]) - 0.190 + 0.55 * keg(p)[:, 1] ** 2, keg(p)[:, 1].abs() - 0.235, 0.012) * 0.95,
+           lambda c: (leather(c, TEAM * 0.8), over(c, hoop(c.p), weathered, IRON), over(c, skullmark(keg(c.p)[:, 2] / 0.105, keg(c.p)[:, 1] / 0.110) * (keg(c.p)[:, 0] < 0), weathered, hexa("e6dfcc"))), 210, lambda p: 0.010 * hoop(p))
+    k.shoulder(1, size=0.90, spikes=1, colour=SULPHUR)
     k.shoulder(-1, True, 0.90, 1)
-    k.nape()
     k.belt()
     k.rags(False)
     k.arm("ArmL", -1, (0.130, 0.680, -0.440), (0.480, 0.560, -0.050), 0.90, False)
@@ -639,20 +667,27 @@ def orc_boomshoota(m):
 
 @sculpture
 def orc_deadeye(m):
-    """The Big Zappa: a fat copper coil gun held up across the chest, blue lightning crawling round its muzzle."""
+    """The Big Zappa: copper plates and a tall coil mast on the back, a fat copper coil gun held up across the chest. The lightning only comes when it fires."""
     m.thrift = 0.8
     m.scale = 1.12, 1.12, 1.14
     blue = hexa("1467e0")
     k = Brawler(m)
+    k.hue = hexa("4d7f58")
     k.joints()
     k.torso()
     k.head((0.290, 0.985, 0), 1.10)
     k.topknot((0.270, 0.985, 0), ())
     for root, tip, r in (((0.180, 1.120, 0.0), (0.110, 1.400, 0.0), 0.048), ((0.110, 1.095, 0.080), (0.050, 1.210, 0.150), 0.030), ((0.110, 1.095, -0.080), (0.050, 1.210, -0.150), 0.030)):
         k.horn("Body", root, tip, r, 44)
-    k.shoulder(1, size=0.94, spikes=1, colour=RUST)
+    k.shoulder(1, size=0.94, spikes=1, colour=COPPER)
     k.shoulder(-1, True, 0.90, 2)
-    k.nape()
+    # The generator and its mast: copper rings, smaller upwards, under a ball
+    k.scrap("Body", at(-0.290, 0.800, 0, rz=-6), (0.090, 0.170, 0.170), 0.034, colour=RUSTY * 1.5, tris=70)
+    mast = lambda p: length(p[:, [0, 2]] - T(-0.310, 0))
+    m.part("Body", "Main", lambda p: smax(mast(p) - 0.034, (p[:, 1] - 1.190).abs() - 0.270, 0.006), lambda c: weathered(c, hexa("2b2622"), 0.8), 50)
+    for y, wide in ((1.040, 0.165), (1.150, 0.140), (1.250, 0.115), (1.340, 0.090)):
+        m.part("Body", "Main", lambda p, y=y, wide=wide: torch.sqrt((mast(p) - wide * 0.72) ** 2 + (p[:, 1] - y) ** 2) - 0.036, lambda c: (metal(c, COPPER * 1.25, 0.8, 0.6)), 100)
+    m.part("Body", "Main", lambda p: length(p - T(-0.310, 1.480, 0)) - 0.078, lambda c: metal(c, hexa("cdb79a"), 0.9, 0.4), 80)
     k.belt()
     k.rags()
     k.arm("ArmL", -1, (0.130, 0.680, -0.440), (0.500, 0.640, -0.060), 0.90, False)
@@ -665,12 +700,6 @@ def orc_deadeye(m):
     for y in (0.110, 0.165, 0.285, 0.335):
         m.part("ArmR", "Main", lambda p, y=y: coil(p, y), lambda c: shine(c, blue, 0.7), 80)
     k.barrel("ArmR", gun, 0.380, 0.520, 0.056, rings=(0.450,), colour=hexa("9a5428"), light=hexa("c8ecff"), tris=70)
-    crooked = ((0.0, 0.0), (0.075, 0.050), (0.050, 0.110), (0.140, 0.150), (0.105, 0.215), (0.190, 0.270))
-    bolts = []
-    for i, (turn, reach) in enumerate(((0.3, 1.0), (1.7, 0.85), (2.9, 1.1), (4.1, 0.9), (5.3, 1.05))):
-        bolts.append([(cos(turn + 0.35 * (j % 2)) * (0.05 + out * reach), 0.420 + along_ * reach, sin(turn + 0.35 * (j % 2)) * (0.05 + out * reach), 0.024 * (1 - j / 6) + 0.004) for j, (out, along_) in enumerate(crooked)])
-    arcs = tubes(bolts, 0.002)
-    m.part("ArmR", "Main", lambda p: arcs(gun(p)), lambda c: shine(c, hexa("3f9dff"), 1.0), 230, density=1.2)
     k.legs()
 
 
@@ -678,7 +707,7 @@ def orc_deadeye(m):
 def orc_crusher(m):
     """The Ironhide: a wall of an orc behind an iron door with the horde's skull on it."""
     m.thrift = 0.83
-    m.scale = 1.42, 1.38, 1.36
+    m.scale = 1.28, 1.24, 1.22
     m.reach = 1.35
     k = Brawler(m)
     k.joints()
@@ -719,7 +748,7 @@ def orc_crusher(m):
 def orc_bombardier(m):
     """The Warboar: a small orc with a rocket tube riding a huge armoured boar, its mouth wide open."""
     m.thrift = 0.98
-    m.scale = 1.55, 1.55, 1.50
+    m.scale = 1.32, 1.32, 1.27
     m.reach = 1.35
     m.node("Turret", (-0.23, 0.88, 0))
     for name, x, z in (("ArmL", 0.16, -0.20), ("ArmR", 0.16, 0.20), ("LegL", -0.40, -0.18), ("LegR", -0.40, 0.18)):
@@ -821,9 +850,9 @@ def orc_bombardier(m):
 
 @sculpture
 def orc_dreadnought(m):
-    """The Wreckmaw: a mountain of belly under a crown of spikes, the horde's torn banner held across it."""
+    """The Wreckmaw: a mountain of belly under a crown of spikes, a great double axe in its fist."""
     m.thrift = 0.8
-    m.scale = 1.46, 1.32, 1.52
+    m.scale = 1.26, 1.14, 1.31
     m.reach = 1.35
     k = Brawler(m)
     k.joints()
@@ -840,25 +869,22 @@ def orc_dreadnought(m):
     k.shoulder(-1, True, 0.98, 2)
     k.belt()
     k.rags()
-    k.arm("ArmL", -1, (0.040, 0.660, -0.520), (0.330, 0.560, -0.400), 1.05)
-    k.arm("ArmR", 1, (0.020, 0.660, 0.530), (0.330, 0.560, 0.430), 1.10)
+    k.arm("ArmL", -1, (0.000, 0.660, -0.530), (0.230, 0.500, -0.430), 1.05)
+    k.arm("ArmR", 1, (0.020, 0.660, 0.540), (0.330, 0.560, 0.450), 1.10)
     plate = at(0.170, 0.650, 0.655, rx=-10, rz=-20)
     k.scrap("ArmR", plate, (0.150, 0.120, 0.024), 0.036, (0.1, 0), WARRED, 0.018, 70)
     k.horn("ArmR", (0.160, 0.660, 0.670), (0.130, 0.740, 0.820), 0.040, 40)
-    # The pole goes through both fists, the banner hangs between them
-    m.part("ArmR", "Main", tubes([[(0.375, 0.560, 0.660, 0.030), (0.375, 0.560, -0.560, 0.030)]]), lambda c: leather(c, WOODEN), 90, lambda p: 0.005 * torch.sin(p[:, 2] * 90))
-    sheet = lambda p: T(1, 1, 1) * (p - T(0.435, 0.400, 0.015))
-    ragged = lambda q: torch.stack([q[:, 1] - 0.190 + 0.030 * torch.sin(q[:, 2] * 34).abs(), -q[:, 1] - 0.150 - 0.085 * (1 - (((q[:, 2] + 0.30) % 0.15) / 0.075 - 1).abs()), q[:, 2].abs() - 0.285 + 0.018 * torch.sin(q[:, 1] * 50)], 1).amax(1)
-    wave = lambda q: q[:, 0] - 0.018 * torch.sin(q[:, 2] * 17) - 0.05 * q[:, 1]
-
-    def flag(c):
-        q = sheet(c.p)
-        cloth(c, WARRED * 1.1, 1.0)
-        c.albedo = c.albedo * (0.55 + 0.65 * noise(c.p, 9, 3))[:, None]
-        over(c, step(-0.024, -0.016, ragged(q)), cloth, WARRED * 0.35)
-        over(c, skullmark(q[:, 2] / 0.135, (q[:, 1] - 0.005) / 0.135), cloth, hexa("e6dfcc"))
-    m.part("ArmR", "Main", lambda p: smax(wave(sheet(p)).abs() - 0.013, ragged(sheet(p)) * 0.8, 0.003) * 0.85, flag, 330, None, 150, 1.3)
-    k.horn("ArmR", (0.400, 0.580, 0.210), (0.450, 0.730, 0.230), 0.034, 40)
+    # A great axe with a bit on either side, the bigger one towards the enemy
+    frame = k.haft((-0.080, 0.387, 0.450), (0.980, 0.834, 0.450), 0.038)
+    head = lambda p: frame(p) - T(0, 0.400, 0)
+    bit = lambda q: torch.where(q[:, 0] > 0, q[:, 0], -1.45 * q[:, 0])
+    edge = lambda q: 0.330 - length(torch.stack([bit(q) + 0.045, q[:, 1]], 1)) + 0.010 * torch.sin(q[:, 1] * 95).abs()
+    horns = lambda q: 0.170 - length(torch.stack([bit(q) - 0.060, q[:, 1].abs() - 0.285], 1))  # scooped out above and below
+    k.blade(lambda q: smax(-edge(q) * 0.8, horns(q), 0.004) * 0.85, head, 0.032, edge, 420)
+    for y in (0.150, -0.150):
+        k.scrap("ArmR", lambda p, y=y: head(p) - T(0, y, 0), (0.058, 0.030, 0.056), 0.014, colour=RUSTY * 1.3, rim=0, tris=44)
+    k.scrap("ArmR", head, (0.066, 0.085, 0.060), 0.018, colour=RUSTY * 1.3, tris=80)
+    k.horn("ArmR", (0.970, 0.830, 0.450), (1.120, 0.893, 0.450), 0.044, 50)
     k.legs()
 
 
@@ -958,7 +984,7 @@ class Walker(Brawler):
 
 @sculpture
 def orc_stomper(m):
-    """The War Killa: a burning furnace on bent legs, one arm a saw as wide as a cart."""
+    """The War Killa: a furnace on bent legs, one arm a saw as wide as a cart. src/ui/blaze.gd lights its two exhausts."""
     m.thrift = 1.0
     m.scale = 2.80, 2.80, 2.50
     m.reach = 2.3
@@ -988,15 +1014,6 @@ def orc_stomper(m):
     for side in (1, -1):  # a fork holds the axle
         k.scrap("ArmR", lambda p, side=side: turned(p, (0.420, 0.505, 0.520 + side * 0.062), rz=-25), (0.165, 0.040, 0.018), 0.014, colour=RUSTY * 1.6, rim=0, tris=44)
     m.part("ArmR", "Main", lambda p: cylinder(p, (0.540, 0.450, 0.520), (0, 0, 1), 0.040, 0.095, 0.008), lambda c: weathered(c, BARE, 1.0), 44)
-    # The furnace burns behind the driver
-    tongues = tubes([spline([(-0.205 + dx, 1.150, z, 0.050), (-0.215 + dx, 1.120 + 0.45 * high, z * 1.25, 0.046), (-0.190 + dx, 1.120 + high, z * 1.1 + 0.02, 0.002)]) for dx, z, high in ((0, 0.0, 0.330), (0.02, 0.095, 0.240), (0.02, -0.095, 0.260), (-0.05, 0.055, 0.280), (-0.05, -0.050, 0.210))], 0.02)
-
-    def fire(c):
-        up = ((c.p[:, 1] - 1.120) / 0.30 + 0.35 * (noise(c.p, 14, 2) - 0.5)).clamp(0, 1)
-        shine(c, hexa("ffb52e"))
-        for at_, tint in ((0.35, "ff7a14"), (0.75, "c8300a")):
-            over(c, step(at_ - 0.15, at_ + 0.15, up), shine, hexa(tint))
-    m.part("Body", "Main", tongues, fire, 180, lambda p: 0.012 * noise(p * T(1, 0.5, 1), 18, 2))
     k.legs()
 
 
@@ -1012,8 +1029,9 @@ def orc_dreadmaw(m):
     k.shoulders(-1, 1.08)
     k.limb("ArmL", -1, (0.010, 0.690, -0.560), (0.110, 0.430, -0.560), WARRED * 0.8)
     k.fist("ArmL", (0.115, 0.400, -0.560), -1)
-    k.limb("ArmR", 1, (0.030, 0.700, 0.560), (0.250, 0.650, 0.540))
-    gun = along((0.900, 0.620, 0.520), (0.200, 0.650, 0.540), (0, 1, 0))  # x up, y towards the muzzles
+    # The gun arm hangs straight from the shoulder, so that raising it points the cannons
+    k.limb("ArmR", 1, (0.170, 0.770, 0.520), (0.360, 0.630, 0.525))
+    gun = along((0.920, 0.215, 0.525), (0.360, 0.630, 0.525), (0, 1, 0))  # x up, y towards the muzzles
     k.scrap("ArmR", lambda p: gun(p) - T(0, -0.180, 0), (0.115, 0.150, 0.110), 0.036, colour=RUSTY * 1.4, tris=100)
     k.scrap("ArmR", lambda p: gun(p) - T(0.112, -0.170, 0), (0.022, 0.110, 0.080), 0.016, tris=50, team=True)
     k.barrel("ArmR", gun, -0.060, 0.400, 0.062, -0.030, 0.0, rings=(0.060, 0.230), light=EMBER, tris=170, colour=RUSTY * 1.5)

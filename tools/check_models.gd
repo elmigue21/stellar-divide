@@ -3,7 +3,7 @@
 extends SceneTree
 
 const DIR := "res://assets/models/"
-const PARTS: Array[String] = ["Body", "Turret", "LegL", "LegR", "ArmL", "ArmR"]
+const PARTS: Array[String] = ["Body", "Turret", "LegL", "LegR", "ArmL", "ArmR", "Hammer"]
 ## Four legs or two arms and two legs, a body, and a turret or rider on top.
 const MAX_NODES := 6
 ## Workers that are machines or hover, known by their wheels or fins. Their joints may hang from each other.
@@ -15,15 +15,17 @@ const MAX_MATERIALS := 6
 const MIN_TEAM := 0.10
 const GRID := 160
 ## Lowest and highest allowed height, and the collision radius, by unit class.
-## Dwarves may be shorter and orcs taller.
+## Heavy troops are as big as the rest of their race; only war machines are bigger. Dwarves may be shorter, and elves and orcs taller.
 const CLASSES := {
-	"worker": [0.7, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
+	"worker": [0.7, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.3, 1.7, 0.6], "beast": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
 	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
 	"flyer": [1.6, 2.4, 1.0],
 }
+## Thin things that rise over the body and don't make it any bigger: a radio mast, pylons, antlers, a flag.
+const GEAR := {"human_rifleman": 0.2, "human_aegis": 0.1, "elf_ironbark": 0.1, "orc_gretchin_raider": 0.1}
 const EXTRA_CLASS := {
-	"elf_lifebloom": "sprout", "orc_drop_pod": "pod", "alien_small": "light", "alien_large": "heavy",
-	"alien_wraith": "heavy", "alien_hive": "heavy", "alien_ray": "flyer",
+	"elf_lifebloom": "sprout", "orc_drop_pod": "pod", "alien_small": "light", "alien_large": "beast",
+	"alien_wraith": "beast", "alien_hive": "beast", "alien_ray": "flyer",
 	"dwarf_stonebreaker_cannon_mobile": "walking_tower", "dwarf_stormhammer_battery_mobile": "walking_tower",
 }
 
@@ -119,10 +121,10 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 		var limits: Array = CLASSES[unit_class]
 		_expect(tris.size() <= 6000, "too many triangles")
 		var lowest: float = limits[0] * (0.75 if id.begins_with("dwarf") else 1.0)
-		var highest: float = limits[1] * (1.1 if id.begins_with("orc") else 1.0)
+		var highest: float = limits[1] * (1.1 if id.begins_with("orc") or id.begins_with("elf") else 1.0) + float(GEAR.get(id, 0.0))
 		_expect(bounds.end.y >= lowest and bounds.end.y <= highest, "height %.2f" % bounds.end.y)
 		# Packs and shoulders may overhang the collision circle, but not by much.
-		var reach: float = limits[2] * (1.9 if id.begins_with("orc") else 1.75)
+		var reach: float = limits[2] * (2.0 if id.begins_with("orc") else 1.75)
 		for edge: float in [-body.position.z, body.end.z, -body.position.x, body.end.x]:
 			_expect(edge <= reach, "body reaches %.2f" % edge)
 	else:

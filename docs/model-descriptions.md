@@ -10,7 +10,55 @@ against its eight points, one by one, beside the picture.
 
 Scores are kept at the end of this file.
 
+## Told apart without reading a name
+
+The owner must know every unit at a glance from the game's camera. This comes before likeness to the picture: where a
+picture gives two units the same body, they get different ones here. No two units of a race may share all of headgear,
+back, main colour and outline. Check it with the whole race side by side at the size of the game, in colour and in
+plain black. Team colour stays on every unit, but never as the only thing that differs.
+
+| Unit | What you know them by |
+| --- | --- |
+| Vanguard | White, bareheaded, a long cape in the team's colour, sword of blue light |
+| Breacher | Black armour, door of a shield with yellow and black stripes |
+| Juggernaut | Huge shoulders, golden hammer |
+| Rifleman | Olive, tall rucksack with a bedroll and a radio mast |
+| Marksman | Hooded cloak, very long rifle |
+| Suppressor | Bronze-brown and broad, ammunition drum on the back, rotary gun |
+| Aegis | White, two glowing pylons over the shoulders, pane of blue energy, crackling electric baton |
+| Demolisher | Launcher on the shoulder, longer than its bearer is tall |
+| Incinerator | Burnt orange, gas mask, two fat tanks. The only soldier whose face is covered |
+| Thornling | Small and spindly |
+| Sylvan Stalker | Dark teal, mane of thorns, big bright blade |
+| Briar Guardian | Tall shield of wood |
+| Sporeling | A walking mushroom |
+| Vineweaver | Amber and rust, hat of leaves, quiver, bow |
+| Bloomcaster | Collar of pink petals, wide robe |
+| Rootbound | A shaggy mound of moss with long claws |
+| Ironbark | Antlers as wide as it is tall, golden leaves |
+| Carnivora | A flytrap |
+| Ironguard | Winged helmet, rune shield, hammer |
+| Rune Berserker | Tall crest of hair and a fur collar dyed in the team's colour, bare arms, no shoulder plates, axe |
+| Mountainbreaker | Oxblood plate, bull's horns, black beard, giant hammer |
+| Thunderer | Broad hat in the team's colour with a pale feather, leather coat |
+| Longshot | Green hood and cloak, long rifle |
+| Bombardier | Yellow plate, blond beard, three bombs in the team's colour on the back |
+| Bulwark | Bright silver plate, black beard, tallest shield |
+| Siegebreaker | Sooty plate, grey beard, furnace with two chimneys, cannon |
+| Runewarden | White beard, crown, staff of ice |
+| Raider | Red scrap, war flag on the back |
+| Boneslasher | Bleached bone, skull helmet, spines down the back |
+| Brute | Black iron, widest shoulders, crown of horns |
+| Skullshot | Yellow plates, bucket helmet, powder keg in the team's colour |
+| Rokketeer | Goggles, rocket on the shoulder |
+| Big Zappa | Copper, tall coil mast on the back |
+| Ironhide | Red iron door |
+| Warboar | Rides a boar |
+| Wreckmaw | Arch of spikes, belly, double axe |
+
 ## Humans: units (`Human - Units.png`)
+
+The owner wants people, not robots, so the soldiers differ from the picture's closed suits: an open helmet or a bare head shows a face with skin, eyes and hair or a beard, and the body wears fatigues, webbing, leather gloves and boots, with plates only on the chest, shoulders, forearms, knees and shins. Only the Atlas and the Paladin are machines.
 
 ### `human_worker`, Utility Rover
 
@@ -31,8 +79,8 @@ A slim armoured soldier standing at ease with a long glowing blue sword held low
 
 1. Lone soldier on foot
 2. Energy blade nearly as long as the leg, pointing down and out
-3. Closed helmet with a blue visor
-4. Light grey plates over a black undersuit
+3. Bare head with short brown hair
+4. Light grey plates over dark fatigues
 5. Rounded shoulder plates with a blue patch
 6. Athletic build, narrow waist, long legs
 7. Separate thigh, knee and shin plates
@@ -70,7 +118,7 @@ A soldier holding an assault rifle across the chest.
 
 1. Lone soldier with a rifle
 2. Rifle held diagonally in both hands, muzzle down
-3. Helmet with an amber and dark face, no cape
+3. Open helmet with an amber visor pushed up, no cape
 4. Slim build
 5. Grey plates over black
 6. Pouches at the belt
@@ -82,7 +130,7 @@ A soldier holding an assault rifle across the chest.
 A hooded sniper in a long torn cloak with a very long scoped rifle.
 
 1. Hooded, cloaked sniper
-2. Deep pointed hood, face dark with blue eyes
+2. Deep pointed hood, a weathered bearded face in its shadow
 3. Cloak grey-brown, ragged, down to the shins
 4. Rifle as long as the body is tall
 5. Large scope
@@ -98,7 +146,7 @@ A broad gunner with a heavy machine gun and a hanging belt of brass rounds.
 2. Brass ammunition belt hanging in a loop
 3. Long heavy gun at the hip, both hands
 4. Broader than the rifleman
-5. Small helmet, blue visor
+5. Bare head, cropped hair and beard
 6. Large blue-topped shoulder plates
 7. Dark grey armour
 8. Thick legs, planted wide
@@ -134,7 +182,7 @@ A soldier with a big rocket launcher on the shoulder.
 A heavy soldier with fuel tanks on the back, spraying fire from a big flamethrower.
 
 1. Soldier with a flamethrower
-2. Flame at the muzzle
+2. Fire only while it shoots, and small flames on the tanks from `src/ui/blaze.gd`
 3. Orange-hot tanks on the back
 4. Hose from tank to gun
 5. Gun at the hip in both hands
@@ -147,7 +195,7 @@ A heavy soldier with fuel tanks on the back, spraying fire from a big flamethrow
 A towering headless war walker with a rotary cannon for a right arm.
 
 1. Two-legged mech, no driver on show
-2. Six-barrelled rotary cannon as the right arm
+2. Six-barrelled rotary cannon as the right arm, straight from the shoulder so it can be thrust out to fire
 3. Head sunk between enormous shoulders
 4. White slab armour over black joints
 5. Shoulders wider than the hips by half
@@ -162,7 +210,7 @@ A knightly mech behind a tall blue energy barrier.
 1. Two-legged mech with a barrier
 2. Barrier nearly as tall as the mech, clear blue, bright rim
 3. Barrier on the left arm
-4. Gun in the right hand
+4. Glowing saber in the right hand (the picture has a gun; the owner wants the saber)
 5. Small helmet head with a blue visor
 6. Blue glowing window in the chest
 7. White armour with blue trim
@@ -913,7 +961,7 @@ An orc in goggles with a huge red-tipped rocket on the shoulder.
 An orc with a crackling blue lightning gun.
 
 1. Orc with an energy gun
-2. Blue lightning at the muzzle
+2. Blue lightning at the muzzle, only while it fires: the owner wants none on the gun itself
 3. Gun thick, held up diagonally
 4. Blue coils in copper round the barrel
 5. Orange shoulder plates
@@ -949,13 +997,13 @@ A small orc riding a huge armoured boar with its mouth wide open.
 
 ### `orc_dreadnought`, Wreckmaw
 
-A gigantic pot-bellied orc under a crown of spikes with a skull banner on its pole.
+A gigantic pot-bellied orc under a crown of spikes with a great double axe. The owner wants an axe in place of the picture's banner.
 
 1. Giant orc
 2. Arch of red plates with a row of tall spikes
 3. Small scowling head below it
 4. Bare belly and chest
-5. Torn red banner with a white skull held in front
+5. Great axe with a blade on either side, in one fist
 6. Red plate on the forearm
 7. Olive skin
 8. Wider than tall
@@ -967,7 +1015,7 @@ A smoking scrap mech with an orc driver and a giant circular saw.
 1. Two-legged scrap mech
 2. Orc's head sticking out on top
 3. Giant toothed saw on one arm
-4. Flames and smoke behind the head
+4. Flames and smoke out of the two exhaust pipes behind the head, burning for real: `src/ui/blaze.gd`, not in the model
 5. Huge red spiked shoulder boxes
 6. Rusty orange, red and iron plates with skull signs
 7. Other arm long, with a clawed hand
@@ -1230,10 +1278,31 @@ The twin guns of the Stormhammer Battery, walking on two iron legs.
 7. Bronze bands
 8. Compact, guns the highest part
 
-Not built or changed until the owner says what they should look like:
+### `elf_lifebloom`
 
-- `elf_lifebloom`
-- `human_rally_flag` (the navy flags in `Human - Units.png` come closest)
+The plant that heals: a young Verdant Spreader (`Elves - Building.png`), just sprouted.
+
+1. One open lily, the widest and highest part
+2. Pale petals in three rings, violet towards the middle
+3. Golden heart shining between them
+4. Six stamens with drops of light
+5. Slim stem glowing green between twisted strands
+6. Six broad leaves in the team's colour round its foot
+7. Mossy roots running out over the ground
+8. Upright and slender, with no door or walls
+
+### `human_rally_flag`
+
+The navy banner behind the troops in `Human - Units.png`, planted in the ground.
+
+1. Tall dark mast, more than twice as high as wide
+2. Steel spearhead on top
+3. Side arm near the top with the cloth hung from three rings
+4. Long banner in the team's colour, cut at a slant below
+5. White winged arrow on both faces
+6. Pale iron bands round the mast
+7. Foot of three claws round a ring of blue light
+8. The cloth waves in the wind
 
 ## Scores
 
@@ -1248,7 +1317,7 @@ Not built or changed until the owner says what they should look like:
 | `orc_gorefang` | 7 of 8 | Leaning into a run: it stands upright |
 | `orc_boomshoota` | 7 of 8 | One hand up on the tube, one at the belt: both are close by, not touching |
 | `orc_deadeye` | 7 of 8 | Mouth open: it is closed |
-| `orc_stomper` | 7 of 8 | Flames and smoke behind the head: there are flames, no smoke |
+| `orc_stomper` | 8 of 8 | |
 | `orc_dreadmaw` | 7 of 8 | Wider than tall: seen whole, with its legs, it is about as tall as wide |
 | `human_vanguard` | 8 of 8 | |
 | `human_worker` | 8 of 8 | |

@@ -9,6 +9,7 @@ from .sculpt import (T, along, block, bump, cloth, cylinder, drape, ellipsoid, h
 
 ICE, GUN, BROWN = hexa("4fb4ff"), hexa("3b414b"), hexa("6b5444")
 HOT = hexa("ffb52e")
+WOODLAND = hexa("2f5140")
 
 
 def at(x, y, z, rx=0, ry=0, rz=0):
@@ -34,9 +35,9 @@ def strokes(points, wide):
 class Veteran(Clansman):
     """Adds painted shoulders, belts, bare arms and guns."""
 
-    def pads(self, size=1.0, colour=None):
+    def pads(self, size=1.0, colour=None, sides=(1, -1), node="Body"):
         """Great round shoulders in the team's colour, framed in bronze."""
-        for s in (1, -1):
+        for s in sides:
             place = lambda p, s=s: turned(p, (-0.005, 0.915, s * (0.395 + 0.10 * (size - 1))), rx=-s * 14) / size
             dome = lambda p, f=place: smax(ellipsoid(f(p), (0, -0.045, 0), (0.185, 0.175, 0.150)), -0.060 - f(p)[:, 1], 0.012) * size
 
@@ -45,11 +46,35 @@ class Veteran(Clansman):
                 weathered(c, TEAM * 0.92 if colour is None else colour, 0.8, "9aa0a6")
                 c.albedo = c.albedo * (1 - 0.6 * bump(q[:, 0].abs() - 0.045, 0.004) * (q[:, 1] > -0.02))[:, None]
                 over(c, marks(q[:, 0] + 0.017, q[:, 1] - 0.012, 0.040) * (q[:, 2] * s > 0.05), gilt if colour is not None else weathered, *(() if colour is not None else (TEAM * 0.45,)))
-            self.m.part("Body", "Main" if colour is not None else "Team", dome, paint, 210)
+            self.m.part(node, "Main" if colour is not None else "Team", dome, paint, 210)
             hoop = lambda q: torch.minimum((q[:, 1] + 0.040).abs() - 0.021, torch.maximum((q[:, 0].abs() - 0.118).abs() - 0.017, -0.040 - q[:, 1]))
-            self.m.part("Body", "Main", lambda p, f=place: smax(dome(p, f) - 0.013, hoop(f(p)) * size, 0.004), gilt, 190)
+            self.m.part(node, "Main", lambda p, f=place: smax(dome(p, f) - 0.013, hoop(f(p)) * size, 0.004), gilt, 190)
             low = lambda p, s=s: turned(p, (0.0, 0.800, s * 0.430), rx=-s * 8)
-            self.plate("Body", low, (0.120, 0.048, 0.086), 0.040, (-0.25, -0.2), trim=0.014, sides=lambda q: (q[:, 1] < 0).float(), tris=70)
+            self.plate(node, low, (0.120, 0.048, 0.086), 0.040, (-0.25, -0.2), trim=0.014, sides=lambda q: (q[:, 1] < 0).float(), tris=70)
+
+    def bald(self, colour):
+        """A bare head, but for a crest of hair standing up from brow to nape, dyed in the team's colour."""
+        self.face(colour, hexa("ffb84a"))
+        self.m.part("Body", "Main", lambda p: ellipsoid(p, (0.018, 1.100, 0), (0.132, 0.126, 0.122)), lambda c: skin(c, SKIN, BLUSH, 170), 110)
+        crest = tubes([[(0.130 * cos(a), 1.105 + 0.120 * sin(a), z, 0.036), (0.215 * cos(a) - 0.020, 1.110 + 0.235 * sin(a), 0.8 * z, 0.032), (0.300 * cos(a) - 0.070, 1.110 + 0.345 * sin(a), 0, 0.005)]
+                       for k in range(8) for a in [(35 + 21 * k) * pi / 180] for z in (0.016, -0.016)], 0.012)
+        self.m.part("Body", "Team", crest, lambda c: hair(c, TEAM, crest(c.p, True)[1]), 230, lambda p: 0.007 * noise(crest(p, True)[1], 120, 2))
+
+    def hat(self, felt, colour):
+        """A broad felt hat in the team's colour, with a dark band and a long pale feather."""
+        self.face(colour, hexa("ffb84a"))
+        bent = lambda p: p - T(0, 1, 0) * (0.55 * p[:, 2] ** 2 - 0.10 * p[:, 0])[:, None]
+        brim = lambda p: ellipsoid(bent(p), (0.010, 1.150, 0), (0.300, 0.026, 0.285))
+        crown = lambda p: smax(ellipsoid(p, (0.000, 1.150, 0), (0.158, 0.215, 0.150)), 1.120 - p[:, 1], 0.01)
+        self.m.part("Body", "Team", lambda p: smin(brim(p), crown(p), 0.018), lambda c: (cloth(c, TEAM * 0.8, 0.6), over(c, step(0.024, 0.020, (c.p[:, 1] - 1.205).abs()) * step(0.175, 0.170, length(c.p[:, [0, 2]])), leather, felt)), 260, lambda p: 0.005 * noise(p, 14, 2))
+        plume = tubes([spline([(-0.020, 1.200, 0.150, 0.012), (-0.120, 1.330, 0.215, 0.040), (-0.290, 1.390, 0.240, 0.044), (-0.430, 1.310, 0.225, 0.005)], 4)], 0.01)
+        self.m.part("Body", "Main", plume, lambda c: (cloth(c, hexa("efe6d0"), 0.4), setattr(c, "albedo", c.albedo * (0.7 + 0.45 * noise(c.p * T(1, 0.4, 1), 60, 2))[:, None])), 120)
+
+    def horns(self):
+        """A bull's horns on the helmet."""
+        for s in (1, -1):
+            curve = tubes([spline([(0.010, 1.140, s * 0.130, 0.050), (0.000, 1.190, s * 0.270, 0.046), (0.030, 1.310, s * 0.370, 0.034), (0.090, 1.450, s * 0.360, 0.004)], 4)], 0.006)
+            self.m.part("Body", "Main", curve, lambda c, s=s: (weathered(c, hexa("e4d6b4"), 0.5, "8a7350"), over(c, step(0.185, 0.178, c.p[:, 2].abs()), gilt)), 100, lambda p: 0.004 * torch.sin(p[:, 2].abs() * 170))
 
     def gear(self, sides=(1, -1)):
         """Pouches and a strap."""
@@ -63,7 +88,7 @@ class Veteran(Clansman):
         fore = along(elbow, hand)
         cuff = lambda p: smax(length(fore(p)[:, [0, 2]]) - 0.100 - 0.12 * fore(p)[:, 1], fore(p)[:, 1].abs() - 0.090, 0.012) * 0.95
         ends = lambda p: step(0.062, 0.066, fore(p)[:, 1].abs())
-        self.m.part(node, "Main", cuff, lambda c: (weathered(c, PLATE, 0.6, "9aa0a6"), over(c, ends(c.p), gilt)), 140, lambda p: 0.006 * ends(p))
+        self.m.part(node, "Main", cuff, lambda c: (weathered(c, self.steel, 0.6, "9aa0a6"), over(c, ends(c.p), gilt)), 140, lambda p: 0.006 * ends(p))
 
     def fist(self, node, hand, paint):
         grip = [[(hand[0] + 0.020, hand[1], hand[2] - 0.02, 0.050), (hand[0] + 0.020, hand[1], hand[2] + 0.02, 0.050)]] + [
@@ -124,9 +149,9 @@ def quiet(m):
     return Veteran(m)
 
 
-def great(m, size=1.30):
-    m.scale = size, size, size
-    m.reach = 1.3
+def great(m):
+    """Heavier plate and weapons, but no bigger a dwarf than the Mountainbreaker."""
+    m.scale = 0.98, 0.88, 0.98
     return Veteran(m)
 
 
@@ -137,15 +162,15 @@ def braided(d):
 
 @sculpture
 def dwarf_rune_berserker(m):
-    """Bare arms lit with runes, an axe with an edge of ice, and a beard to his belt."""
+    """Bareheaded under a tall crest of dyed hair, bare arms lit with runes, an axe with an edge of ice, and a beard to his belt."""
     d = quiet(m)
+    m.thrift = 0.82
     d.torso()
     d.tabard()
-    d.pads()
-    d.head()
+    d.bald(ORANGE)
     braided(d)
     furs = tubes([[(0.16 * cos(a), 0.985, 0.20 * sin(a), 0.032), (0.24 * cos(a), 0.945, 0.29 * sin(a), 0.026), (0.27 * cos(a), 0.880 - 0.02 * (k % 3), 0.32 * sin(a), 0.004)] for k in range(20) for a in [2 * pi * k / 20] if cos(a) < 0.72], 0.010)
-    m.part("Body", "Main", furs, lambda c: hair(c, hexa("6e5238"), furs(c.p, True)[1]), 330, lambda p: 0.007 * noise(furs(p, True)[1], 140, 2))
+    m.part("Body", "Team", furs, lambda c: hair(c, TEAM * 0.6, furs(c.p, True)[1]), 330, lambda p: 0.007 * noise(furs(p, True)[1], 140, 2))
     d.bare_arm("ArmL", -1, (0.02, 0.68, -0.480), (0.190, 0.545, -0.470))
     d.bare_arm("ArmR", 1, (0.0, 0.68, 0.485), (0.180, 0.545, 0.480))
     # Axe: held up before him, the edge forwards and down so that it leads every blow
@@ -191,23 +216,29 @@ def rune_face(a, b):
 
 @sculpture
 def dwarf_mountainbreaker(m):
-    """A broad dwarf with a hammer whose head is as big as his chest, a rune burning on every face."""
+    """A broad, black-bearded dwarf in oxblood plate and a horned helmet, with a hammer whose head is as big as his chest, a rune burning on every face."""
     d = quiet(m)
-    m.thrift = 0.84
+    m.thrift = 0.78
+    d.steel = hexa("6b2b24")
     m.scale = 0.98, 0.88, 0.98
     d.torso()
     d.tabard()
     d.pads(1.10)
-    d.head()
-    braided(d)
-    d.both_arms((0.245, 0.590, 0.330), (0.330, 0.600, -0.120))
-    haft = along((0.420, 0.610, -0.480), (0.235, 0.585, 0.590), (0, 1, 0))
-    half = float(length(T(0.420, 0.610, -0.480) - T(0.235, 0.585, 0.590))) / 2
+    black = hexa("2b2524")
+    d.head(black)
+    d.horns()
+    d.beard(black, 660)
+    d.arm("ArmR", 1, (0.0, 0.68, 0.475), (0.230, 0.620, 0.420))
+    d.arm("ArmL", -1, (0.0, 0.68, -0.475), (0.230, 0.620, -0.420))
+    grip = 0.250, 0.620, 0.420
+    m.node("Hammer", grip)
+    half = 0.480
+    haft = lambda p: p - T(*grip) - T(0, 0.110, 0)  # y towards the head
     bands = lambda y: step(half - 0.09, half - 0.085, -y) + step(0.035, 0.031, (y - 0.040).abs())
-    m.part("ArmR", "Main", lambda p: smin(cylinder(haft(p), (0, 0, 0), (0, 1, 0), 0.029, half, 0.008), cylinder(haft(p), (0, -half + 0.040, 0), (0, 1, 0), 0.045, 0.045, 0.012), 0.01),
+    m.part("Hammer", "Main", lambda p: smin(cylinder(haft(p), (0, 0, 0), (0, 1, 0), 0.029, half, 0.008), cylinder(haft(p), (0, -half + 0.040, 0), (0, 1, 0), 0.045, 0.045, 0.012), 0.01),
            lambda c: (leather(c, LEATHER * 1.1), over(c, bands(haft(c.p)[:, 1]), gilt)), 130, lambda p: 0.005 * bands(haft(p)[:, 1]))
     head = lambda p: haft(p) - T(0.0, half - 0.150, 0)
-    size = 0.165, 0.175, 0.150
+    size = 0.200, 0.140, 0.145  # longest from face to face
 
     def frame(q):
         """How deep inside the nearest face's window a point is, below 0 in the window."""
@@ -228,21 +259,24 @@ def dwarf_mountainbreaker(m):
         over(c, window, lambda k: (shine(k, hexa("d8650c")), setattr(k, "glow", k.glow * 0.55)))
         over(c, window * step(0.004, 0.0, sign(q)) * (~ends), shine, HOT)
         over(c, step(0.007, 0.004, (frame(q) - 0.004).abs()), gilt)
-    m.part("ArmR", "Main", lambda p: block(head(p), size, 0.040, bevel=0.010), paint, 260,
+    m.part("Hammer", "Main", lambda p: block(head(p), size, 0.040, bevel=0.010), paint, 260,
            lambda p: -0.012 * step(0.003, -0.003, frame(head(p))) + 0.007 * step(0.004, -0.001, sign(head(p))) * step(0.003, -0.003, frame(head(p))), 130, 1.4)
     d.boots(1.6, 0.108, 0.05)
 
 
 @sculpture
 def dwarf_thunderer(m):
-    """A clan gunner with a long, heavy, two-barrelled gun."""
+    """A clan gunner in a leather coat and a broad feathered hat, with a long, heavy, two-barrelled gun."""
     d = quiet(m)
+    m.thrift = 0.82
+    d.steel = hexa("7a5231")
+    brown = hexa("5e3216")
     d.torso()
     d.tabard()
-    d.pads()
+    d.pads(0.80, node="ArmR")
     d.gear()
-    d.head()
-    d.mane()
+    d.hat(hexa("3a2a20"), brown)
+    d.mane(brown)
     d.both_arms((0.215, 0.690, 0.330), (0.500, 0.690, 0.060))
     f = along((0.92, 0.690, 0.085), (-0.02, 0.800, 0.330), (0, 1, 0))
     d.box("ArmR", f, (0.0, -0.330, 0), (0.060, 0.130, 0.030), 0.020, trim=0.012)
@@ -257,22 +291,22 @@ def dwarf_thunderer(m):
 
 @sculpture
 def dwarf_longshot(m):
-    """A hooded hunter: lit goggles, a brown cloak to the ground and a rifle longer than he is tall."""
+    """A hooded hunter: lit goggles, a woodland cloak to the ground and a rifle longer than he is tall."""
     d = quiet(m)
     m.thrift = 0.80
     d.torso()
     d.tabard()
-    d.pads(0.96)
-    # Long brown cloak, with the team's banner down the middle of it
+    d.pads(0.88, node="ArmR")
+    # Long green cloak, with the team's banner down the middle of it
     cloak = drape(1.00, 0.05, (0.26, 0.40), (-0.300, -0.460), 0.10, 9, 0.016, lambda u: 0.03 * u.abs() + 0.02 * torch.sin(u * 23), cols=10)
     m.hang("Loose_Cape_1", cloak.pivot)
-    m.part("Loose_Cape_1", "Main", cloak.shape, lambda c: (cloth(c, BROWN, 1.0), over(c, step(0.16, 0.05, c.p[:, 1]) * 0.7, cloth, BROWN * 0.45)), 0, sway=cloak.sway, sheet=cloak.sheet)
+    m.part("Loose_Cape_1", "Main", cloak.shape, lambda c: (cloth(c, WOODLAND, 1.0), over(c, step(0.16, 0.05, c.p[:, 1]) * 0.7, cloth, WOODLAND * 0.45)), 0, sway=cloak.sway, sheet=cloak.sheet)
     banner = drape(0.90, 0.16, (0.130, 0.165), (-0.334, -0.484), 0.022, 3.4, 0.010, lambda u: 0.05 * u.abs(), cols=4)
     m.part("Loose_Cape_1", "Team", banner.shape, lambda c: (cloth(c, TEAM, 0.9), over(c, step(0.022, 0.016, (length((c.p[:, 1:] - T(0.56, 0)) / T(1.25, 1)) - 0.075).abs()), cloth, TEAM * 0.45)), 0, sway=cloak.sway, sheet=banner.sheet)
     d.face(ORANGE)
     hood = lambda p: smin(ellipsoid(p, (-0.010, 1.110, 0), (0.172, 0.180, 0.162)), tubes([[(0.02, 1.20, 0, 0.085), (-0.14, 1.215, 0, 0.055), (-0.25, 1.150, 0, 0.012)], [(-0.02, 0.985, 0.15, 0.085), (-0.02, 0.985, -0.15, 0.085)]], 0.05)(p), 0.05)
     opening = lambda p: ellipsoid(p, (0.175, 1.050, 0), (0.170, 0.150, 0.110))
-    m.part("Body", "Main", lambda p: smax(hood(p), -opening(p), 0.012), lambda c: (cloth(c, BROWN, 1.0), over(c, step(0.026, 0.021, opening(c.p)), leather, LEATHER)), 330, lambda p: 0.006 * noise(p, 26, 2))
+    m.part("Body", "Main", lambda p: smax(hood(p), -opening(p), 0.012), lambda c: (cloth(c, WOODLAND, 1.0), over(c, step(0.026, 0.021, opening(c.p)), leather, LEATHER)), 330, lambda p: 0.006 * noise(p, 26, 2))
     for s in (1, -1):
         m.part("Body", "Main", lambda p, s=s: cylinder(p, (0.152, 1.066, s * 0.047), (1, 0, 0), 0.041, 0.032, 0.006), lambda c: (weathered(c, GUN, 0.6, "9aa0a6"), over(c, step(0.030, 0.026, length(torch.stack([c.p[:, 1] - 1.066, c.p[:, 2].abs() - 0.047], 1))) * (c.p[:, 0] > 0.168), shine, hexa("45f0e6"))), 60, density=1.3)
     d.mane()
@@ -292,14 +326,24 @@ def dwarf_longshot(m):
 
 @sculpture
 def dwarf_bombardier(m):
-    """A fat bronze-mouthed mortar held at the shoulder."""
+    """A yellow-plated grenadier: three fat bombs on the back, a bronze-mouthed mortar at the shoulder."""
     d = quiet(m)
+    m.thrift = 0.76
+    d.steel = hexa("c9981f")
+    blond = hexa("efcf7a")
     d.torso()
     d.tabard()
-    d.pads()
+    d.pads(1.0, sides=(-1,), node="ArmR")
     d.gear()
-    d.head()
-    d.mane()
+    d.head(blond)
+    d.mane(blond)
+    # A rack of fat bombs on the back, fuses up
+    d.plate("Body", at(-0.300, 0.760, 0), (0.030, 0.170, 0.250), 0.020, colour=LEATHER, tris=60)
+    for y, z in ((0.665, 0.135), (0.665, -0.135), (0.920, 0.0)):
+        ball = lambda p, y=y, z=z: length(p - T(-0.415, y, z)) - 0.128
+        m.part("Body", "Team", lambda p, f=ball, y=y, z=z: smin(f(p), cylinder(p, (-0.415, y + 0.130, z), (0, 1, 0), 0.034, 0.030, 0.006), 0.008),
+               lambda c, y=y: (weathered(c, TEAM * 0.85, 0.7, "9aa0a6"), over(c, step(0.024, 0.020, (c.p[:, 1] - y).abs()), weathered, hexa("25262b"))), 130)
+        m.part("Body", "Main", tubes([[(-0.415, y + 0.150, z, 0.010), (-0.440, y + 0.215, z + 0.020, 0.008)]]), lambda c, y=y: (leather(c, LEATHER), over(c, step(y + 0.190, y + 0.200, c.p[:, 1]), shine, HOT)), 24)
     d.both_arms((0.270, 0.670, 0.330), (0.380, 0.690, -0.030), ((-0.02, 0.68, 0.48), (0.12, 0.68, -0.42)))
     f = along((0.720, 0.985, 0.150), (0.060, 0.850, 0.265), (0, 1, 0))
     d.pipe("ArmR", f, 0, 0, -0.32, 0.24, 0.128, 0, (), hexa("4a505b"), 200)
@@ -323,14 +367,16 @@ def dwarf_bombardier(m):
 
 @sculpture
 def dwarf_bulwark(m):
-    """The heaviest plate of all behind a shield as tall as its bearer."""
-    m.thrift = 0.88
-    d = great(m, 1.36)
+    """The heaviest plate of all, polished bright, behind a shield as tall as its bearer."""
+    m.thrift = 0.86
+    d = great(m)
+    d.steel = hexa("c3cbd3")
+    black = hexa("2b2524")
     d.torso()
     d.tabard()
     d.pads(1.18)
-    d.head()
-    d.mane()
+    d.head(black)
+    d.mane(black)
     d.arm("ArmL", -1, (0.03, 0.68, -0.46), (0.215, 0.60, -0.42))
     d.arm("ArmR", 1, (0.0, 0.68, 0.485), (0.215, 0.60, 0.470))
     ribbon = strokes([[(0.215, 0.0), (0.140, z * 0.062), (0.020, -z * 0.030), (-0.085, -z * 0.092), (-0.050, -z * 0.130)] for z in (1, -1)]
@@ -345,18 +391,27 @@ def dwarf_bulwark(m):
 
 @sculpture
 def dwarf_siegebreaker(m):
-    """A dwarf leaning back against the weight of a cannon as thick as himself."""
-    m.thrift = 0.86
-    d = great(m, 1.32)
+    """A sooty, grey-bearded dwarf with a smoking furnace on the back, leaning against the weight of a cannon as thick as himself."""
+    m.thrift = 0.78
+    d = great(m)
+    d.steel = hexa("33302f")
+    grey = hexa("a7a39c")
     d.torso()
     d.tabard()
-    d.pads()
+    d.pads(1.0, node="ArmR")
     d.gear()
-    d.head()
+    d.head(grey)
+    # A furnace on the back that feeds the cannon, with a chimney on either side
+    oven = at(-0.345, 0.720, 0)
+    furnace = d.plate("Body", oven, (0.110, 0.200, 0.210), 0.040, colour=hexa("5a3626"), tris=100,
+            lamp=lambda q: step(0.075, 0.070, q[:, 2].abs()) * step(0.075, 0.070, (q[:, 1] + 0.02).abs()) * (q[:, 0] < -0.09) * step(-0.2, 0.2, torch.sin(q[:, 1] * 170)))
+    d.inlay("Body", furnace, lambda p: 0.105 - (oven(p)[:, 1:].abs()).amax(1), 110)  # painted all round the grate
+    for s in (1, -1):
+        d.pipe("Body", along((-0.400, 1.400, s * 0.150), (-0.350, 0.860, s * 0.130), (1, 0, 0)), 0, 0, -0.27, 0.27, 0.056, 0.70, (0.0, 0.22), hexa("45403d"), 100, light=FIRE, flare=0.25)
     for s in (1, -1):
         m.part("Body", "Main", lambda p, s=s: cylinder(p, (0.142, 1.158, s * 0.050), (1, 0.35, 0), 0.040, 0.030, 0.006),
                lambda c: (gilt(c), over(c, step(0.030, 0.026, length(torch.stack([c.p[:, 1] - 1.166, c.p[:, 2].abs() - 0.050], 1))) * (c.p[:, 0] > 0.155), shine, hexa("d87a1c"))), 60, density=1.3)
-    d.mane()
+    d.mane(grey)
     d.both_arms((0.230, 0.610, 0.360), (0.480, 0.640, -0.020))
     f = along((0.980, 0.925, 0.060), (-0.080, 0.660, 0.330), (0, 1, 0))
     d.box("ArmR", f, (0.0, -0.330, 0), (0.095, 0.210, 0.090), 0.030, hexa("4a505b"), 0.016, 120)
@@ -372,7 +427,7 @@ def dwarf_siegebreaker(m):
 def dwarf_runewarden(m):
     """An old rune lord, white-bearded and crowned, in a blue cloak, with a staff of ice and bronze."""
     m.thrift = 0.74
-    d = great(m, 1.38)
+    d = great(m)
     d.torso()
     d.tabard()
     d.pads(1.04)
@@ -391,20 +446,21 @@ def dwarf_runewarden(m):
         m.part("Body", "Team", shape, lambda c, f=place: (cloth(c, TEAM, 0.7), over(c, lit(f(c.p)).clamp(max=1), shine, ICE)), 90, density=1.2)
         m.part("Body", "Main", lambda p, f=place: smax(shape(p, f) - 0.005, -torch.maximum(f(p)[:, 2].abs() + 0.12 * -f(p)[:, 1] - 0.074, -f(p)[:, 1] + 0.8 * f(p)[:, 2].abs() - 0.165), 0.002), gilt, 110)
     d.arm("ArmL", -1, (0.03, 0.67, -0.47), (0.180, 0.545, -0.470))
-    d.arm("ArmR", 1, (0.02, 0.70, 0.480), (0.255, 0.740, 0.460))
-    x, z = 0.300, 0.460
+    d.arm("ArmR", 1, (0.0, 0.68, 0.475), (0.255, 0.660, 0.420))
+    x, z = 0.280, 0.420
+    m.node("Hammer", (x, 0.660, z))
     staff = lambda p: p - T(x, 0, z)
-    rings = lambda p: step(0.050, 0.046, (p[:, 1] - 0.560).abs()) + step(0.030, 0.026, (p[:, 1] - 1.000).abs()) + step(0.040, 0.036, (p[:, 1] - 0.090).abs())
-    m.part("ArmR", "Main", lambda p: cylinder(p, (x, 0.60, z), (0, 1, 0), 0.026, 0.56, 0.008), lambda c: (weathered(c, GUN, 0.6, "9aa0a6"), over(c, rings(c.p), gilt)), 90, lambda p: 0.007 * rings(p))
+    rings = lambda p: step(0.050, 0.046, (p[:, 1] - 0.560).abs()) + step(0.030, 0.026, (p[:, 1] - 1.000).abs()) + step(0.040, 0.036, (p[:, 1] - 0.260).abs())
+    m.part("Hammer", "Main", lambda p: cylinder(p, (x, 0.68, z), (0, 1, 0), 0.026, 0.48, 0.008), lambda c: (weathered(c, GUN, 0.6, "9aa0a6"), over(c, rings(c.p), gilt)), 90, lambda p: 0.007 * rings(p))
     core = lambda p: staff(p) - T(0, 1.270, 0)
-    d.plate("ArmR", core, (0.062, 0.140, 0.062), 0.016, (0.08, 0.08), colour=hexa("5a6270"), trim=0.013, tris=110)
-    m.part("ArmR", "Main", lambda p: smin(ellipsoid(core(p), (0, 0, 0), (0.030, 0.085, 0.072)), ellipsoid(core(p), (0, 0, 0), (0.072, 0.085, 0.030)), 0.004), lambda c: shine(c, ICE), 90)
-    m.part("ArmR", "Main", tubes([[(x, 1.390, z, 0.062), (x, 1.440, z, 0.045), (x, 1.500, z, 0.004)]]), gilt, 60)
+    d.plate("Hammer", core, (0.062, 0.140, 0.062), 0.016, (0.08, 0.08), colour=hexa("5a6270"), trim=0.013, tris=110)
+    m.part("Hammer", "Main", lambda p: smin(ellipsoid(core(p), (0, 0, 0), (0.030, 0.085, 0.072)), ellipsoid(core(p), (0, 0, 0), (0.072, 0.085, 0.030)), 0.004), lambda c: shine(c, ICE), 90)
+    m.part("Hammer", "Main", tubes([[(x, 1.390, z, 0.062), (x, 1.440, z, 0.045), (x, 1.500, z, 0.004)]]), gilt, 60)
     # Blades of blue crystal on either side, like the horns of a hammer
     for s in (1, -1):
         horn = tubes([spline([(x + s * 0.070, 1.270, z, 0.020), (x + s * 0.150, 1.290, z, 0.026), (x + s * 0.165, 1.390, z, 0.022), (x + s * 0.110, 1.480, z, 0.003)]),
                       spline([(x + s * 0.150, 1.285, z, 0.026), (x + s * 0.215, 1.270, z, 0.018), (x + s * 0.165, 1.150, z, 0.022), (x + s * 0.105, 1.070, z, 0.003)])], 0.008)
-        m.part("ArmR", "Main", horn, lambda c: (shine(c, ICE), setattr(c, "glow", c.glow * (0.65 + 0.6 * step(0.3, 0.7, noise(c.p, 24, 2)))[:, None])), 150)
+        m.part("Hammer", "Main", horn, lambda c: (shine(c, ICE), setattr(c, "glow", c.glow * (0.65 + 0.6 * step(0.3, 0.7, noise(c.p, 24, 2)))[:, None])), 150)
     d.boots()
 
 
@@ -482,22 +538,25 @@ def dwarf_behemoth(m):
         d.slab("Turret", at(-0.010, 1.145, s * 0.370, rz=4), (0.150, 0.090, 0.095), 0.034, colour=YELLOW, team=("+y",), tris=110)
         d.slab("Turret", at(0.140, 1.150, s * 0.370, rz=4), (0.020, 0.070, 0.074), 0.016, colour=DARK, trim=0.008, tris=60,
                lamp=lambda q: step(0.024, 0.020, length(torch.stack([q[:, 1].abs() - 0.032, q[:, 2].abs() - 0.034], 1))) * (q[:, 0] > 0.012))
-    # The gun arm
-    d.joint("Turret", (-0.04, 0.940, 0.460), (-0.02, 0.740, 0.530), 0.070, 0.064)
-    d.slab("Turret", at(0.030, 0.720, 0.530), (0.160, 0.095, 0.100), 0.034, colour=YELLOW, team=("+z", "+y"), tris=110)
-    d.slab("Turret", at(-0.170, 0.690, 0.530, rz=20), (0.060, 0.044, 0.050), 0.020, colour=PLATE, tris=60)
-    f = along((0.640, 0.715, 0.530), (0.120, 0.725, 0.530), (0, 1, 0))
+    # The gun arm hangs straight from the shoulder, so that raising it points the gun
+    m.node("ArmR", (-0.030, 0.940, 0.460))
+    m.node("ArmL", (-0.030, 0.940, -0.460))
+    ahead = lambda d: (-0.030 + 0.820 * d, 0.940 - 0.572 * d, 0.520)
+    f = along(ahead(0.820), ahead(0.300), (0, 1, 0))  # x up, y towards the muzzles
+    d.joint("ArmR", (-0.030, 0.940, 0.450), ahead(0.240), 0.074, 0.066)
+    d.slab("ArmR", lambda p: f(p) - T(0, -0.200, 0), (0.095, 0.140, 0.100), 0.034, colour=YELLOW, team=("+z", "+x"), tris=110)
+    d.slab("ArmR", lambda p: f(p) - T(-0.020, -0.330, 0), (0.060, 0.044, 0.064), 0.020, colour=PLATE, tris=60)
     for k in range(6):
         a = 2 * pi * k / 6
-        d.pipe("Turret", f, 0.056 * cos(a), 0.056 * sin(a), -0.20, 0.26, 0.026, 0.58, (), hexa("565d68"), 60)
+        d.pipe("ArmR", f, 0.056 * cos(a), 0.056 * sin(a), -0.20, 0.26, 0.026, 0.58, (), hexa("565d68"), 60)
     for y, r in ((-0.180, 0.098), (0.020, 0.090), (0.215, 0.090)):
-        d.pipe("Turret", f, 0, 0, y - 0.020, y + 0.020, r, 0, (y,) if y < 0 else (), GUN, 70)
+        d.pipe("ArmR", f, 0, 0, y - 0.020, y + 0.020, r, 0, (y,) if y < 0 else (), GUN, 70)
     # The fist
-    d.joint("Turret", (-0.04, 0.940, -0.460), (0.0, 0.730, -0.540), 0.070, 0.064)
-    d.slab("Turret", along((0.0, 0.790, -0.535), (0.120, 0.600, -0.540)), (0.095, 0.115, 0.095), 0.034, (0.08, 0.05), colour=YELLOW, team=("-z",), tris=110)
-    d.slab("Turret", at(0.165, 0.555, -0.540, rz=-25), (0.070, 0.060, 0.080), 0.026, colour=PLATE, tris=80)
+    d.joint("ArmL", (-0.04, 0.940, -0.460), (0.0, 0.730, -0.540), 0.070, 0.064)
+    d.slab("ArmL", along((0.0, 0.790, -0.535), (0.120, 0.600, -0.540)), (0.095, 0.115, 0.095), 0.034, (0.08, 0.05), colour=YELLOW, team=("-z",), tris=110)
+    d.slab("ArmL", at(0.165, 0.555, -0.540, rz=-25), (0.070, 0.060, 0.080), 0.026, colour=PLATE, tris=80)
     claws = [[(0.200, 0.555, -0.540 + z, 0.030), (0.275, 0.510, -0.540 + z, 0.027), (0.270, 0.430, -0.540 + z, 0.018)] for z in (-0.058, 0.0, 0.058)] + [[(0.150, 0.500, -0.500, 0.028), (0.180, 0.430, -0.490, 0.018)]]
-    m.part("Turret", "Main", tubes(claws, 0.005), steel(PLATE * 0.9), 160)
+    m.part("ArmL", "Main", tubes(claws, 0.005), steel(PLATE * 0.9), 160)
 
 
 @sculpture

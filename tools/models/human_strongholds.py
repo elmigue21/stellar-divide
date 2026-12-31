@@ -7,7 +7,7 @@ import torch
 
 from .human_vanguard import BLUE, GOLD, GUN, PLATE, TEAM, UNDER, at, slats
 from .human_warband import AMBER, BLACK, FIRE, Trooper, wings
-from .sculpt import (T, along, block, bump, cylinder, ellipsoid, hexa, length, metal, mix, noise, over, sculpture, shine, smax, smin, spline, step,
+from .sculpt import (T, along, block, bump, cylinder, ellipsoid, hanging, hexa, length, metal, mix, noise, over, sculpture, shine, smax, smin, spline, step,
                      tubes, turned, weathered)
 
 GREY, WALL, YELLOW, STEEL, ICE = (hexa(c) for c in ("a9acb0", "33373f", "d9971f", "6d747e", "3f9cff"))
@@ -656,3 +656,39 @@ def human_extraction_refinery(m):
     for x, z, yaw, size in ((0.090, -0.380, 10, 1.0), (0.330, -0.340, -20, 1.1), (0.050, 0.390, 80, 0.9)):
         k.crate(x, z, yaw, size)
     k.aerials([(-0.390, 0.380, 0.03, 0.460), (-0.350, 0.250, 0.21, 0.480), (-0.180, -0.040, 0.32, 0.560), (0.370, 0.390, 0.14, 0.400), (-0.150, -0.350, 0.20, 0.380)])
+
+
+@sculpture
+def human_rally_flag(m):
+    """A navy banner with the winged arrow, hung from the arm of a tall dark mast, as over the troops in the concept picture."""
+    k = Works(m, 1.6, 0.2)
+    # The foot: a spike driven into the ground, held by three claws round a blue beacon
+    for turn in (0, 120, 240):
+        arm = lambda p, t=turn: turned(p, (0, 0, 0), ry=t)
+        k.slab("Body", lambda p, a=arm: turned(a(p), (0.105, 0.060, 0), rz=-24), (0.080, 0.022, 0.030), 0.014, colour=GREY, tris=60)
+        k.slab("Body", lambda p, a=arm: a(p) - T(0.180, 0.024, 0), (0.026, 0.024, 0.040), 0.012, colour=WALL, tris=44, groove=0)
+    m.part("Body", "Main", lambda p: cylinder(p, (0, 0.105, 0), (0, 1, 0), 0.056, 0.060, 0.010), lambda c: (weathered(c, WALL, 0.7), over(c, step(0.016, 0.013, (c.p[:, 1] - 0.115).abs()), shine, ICE)), 90)
+    # The mast, bound with iron, and the arm the cloth hangs from
+    rod = tubes([[(0, 0.10, 0, 0.026), (0, 0.90, 0, 0.021), (0, 1.640, 0, 0.016)]])
+    m.part("Body", "Main", rod, lambda c: metal(c, hexa("3a3f49"), 0.6, 0.6), 110)
+    for y in (0.36, 0.80, 1.50):
+        m.part("Body", "Main", lambda p, y=y: cylinder(p, (0, y, 0), (0, 1, 0), 0.031, 0.022, 0.006), lambda c: weathered(c, GREY, 0.7), 40)
+    m.part("Body", "Main", tubes([[(-0.085, 1.520, 0, 0.013), (0.300, 1.535, 0, 0.014), (0.620, 1.520, 0, 0.011)]]), lambda c: metal(c, hexa("3a3f49"), 0.6, 0.6), 70)
+    m.part("Body", "Main", tubes([[(0.0, 1.380, 0, 0.009), (0.150, 1.525, 0, 0.009)]]), lambda c: metal(c, hexa("3a3f49"), 0.6, 0.6), 30)
+    k.slab("Body", at(0, 1.700, 0), (0.016, 0.085, 0.034), 0.014, (0.10, 0.36), colour=GREY, tris=50, groove=0)
+    for x in (0.080, 0.330, 0.575):  # rings
+        m.part("Body", "Main", lambda p, x=x: cylinder(p, (x, 1.526, 0), (1, 0, 0), 0.024, 0.012, 0.004), lambda c: weathered(c, GREY, 0.6), 30)
+    # The cloth: a slanted tail, a paler hem and the winged arrow on both faces
+    top, middle = 1.505, 0.330
+    m.hang("Loose_Banner_1", (middle, top, 0))
+    swing = hanging((middle, top, 0), (middle, top - 0.720, 0), (1, 0, 0), 0.54)
+    face = lambda p: torch.stack([p[:, 1] - top, p[:, 0] - middle], 1)
+    cut = lambda q: torch.stack([q[:, 1].abs() - 0.262, q[:, 0], (-q[:, 0] - 0.700 - 0.28 * q[:, 1] + 0.10 * (q[:, 1] * 12).sin().abs() * 0.18) * 0.96], 1).amax(1)
+    wave = lambda p: p[:, 2] - 0.022 * torch.sin(p[:, 0] * 13 + 2.2 * (p[:, 1] - top)) * step(0.02, -0.35, p[:, 1] - top)
+
+    def woven(c):
+        weathered(c, TEAM, 0.45)
+        c.albedo = c.albedo * (0.78 + 0.34 * noise(c.p, 8, 3) - 0.30 * step(-0.030, -0.024, cut(face(c.p))) + 0.16 * torch.sin(c.p[:, 0] * 13))[:, None]
+    m.part("Loose_Banner_1", "Team", lambda p: smax(wave(p).abs() - 0.009, cut(face(p)), 0.003) * 0.9, woven, 420, lambda p: 0.002 * torch.sin(p[:, 0] * 420) * torch.sin(p[:, 1] * 420), 130, sway=swing)
+    sign = lambda p: wings(face(p) + T(0.335, 0), 0.215)
+    m.part("Loose_Banner_1", "Main", lambda p: smax((wave(p).abs() - 0.010).abs() - 0.004, sign(p), 0.001), lambda c: weathered(c, hexa("eef2f6"), 0.25), 380, None, 170, 1.4, sway=swing)
