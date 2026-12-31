@@ -5,7 +5,7 @@ extends RefCounted
 const BASE_INCOME := 1.0
 const REFINERY_INCOME := 5.0
 const CORE_INCOME := 2.5
-const DEVOUR_SPEED := 1.5
+const DEVOUR_SPEED := 1.25
 const CONQUER_BONUS := 0.1
 const CONQUER_LIMIT := 0.5
 const MOST_WORKERS := 5

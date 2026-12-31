@@ -72,3 +72,56 @@ func test_ore_comes_first_when_corepower_lies_about(t: T) -> void:
 		brain._take_stock()
 		brain._build()
 		t.eq(brain._claim_role == "resource" and brain._claim != Vector2.INF, spare > 0.0, "with %d Corepower" % spare)
+
+
+func _elves(army: int) -> Sim:
+	var sides: Array[Side] = [Side.make(0, 0, &"elf", "A"), Side.make(1, 1, &"human", "B")]
+	var sim := Sim.new(Defs.load_all(), MapGen.generate(3, 2), sides)
+	var home := sim.map.starts[0]
+	sim.spawn(&"elf_worldroot_conduit", 0, sim.map.cores[0])
+	sim.spawn(&"elf_nectar_well", 0, sim.map.deposits[0])
+	for role: String in ["melee", "ranged", "ground_tower"]:
+		sim.spawn(sim.defs.building_for(&"elf", role), 0, sim.nav.nearest_free(home + Vector2(4, 4)))
+	for i in army:
+		sim.spawn(&"elf_thornling", 0, sim.nav.nearest_free(home + Vector2(i % 5, 6)))
+	sim.sides[0].ore = 2000
+	sim.sides[0].corepower = 200
+	for i in 200:
+		Network.step(sim)
+		sim.tick += 1
+	return sim
+
+
+func test_a_growing_supply_building_counts(t: T) -> void:
+	var sim := _elves(18)
+	var brain := Computer.new(sim, 0)
+	for i in 2:
+		brain._take_stock()
+		brain._build()
+	var growing := World.of(sim, 0, &"elf_verdant_spreader")
+	t.eq(growing.size(), 1, "one is enough for now")
+
+
+func test_the_seed_carrier_is_ready_when_the_ground_is(t: T) -> void:
+	var sim := _elves(9)
+	var brain := Computer.new(sim, 0)
+	brain._take_stock()
+	brain._build()
+	t.ok(brain._claim != Vector2.INF and not sim.is_visible(0, brain._claim), "it wants ground nobody has seen")
+	var hall := World.of(sim, 0, &"elf_elderheart")[0]
+	t.ok(hall.queue.any(func(job: Dictionary) -> bool: return job.def == &"elf_seed_carrier"), "and trains the carrier already")
+
+
+func test_running_out_of_ore_makes_it_bold(t: T) -> void:
+	for left: float in [3000.0, 100.0]:
+		var sim := _elves(7)
+		for e in sim.structures:
+			if e.def_id == &"deposit" and e.pos.distance_to(sim.map.deposits[0]) < 1.0:
+				e.stock = left
+		var brain := Computer.new(sim, 0)
+		brain._take_stock()
+		brain._build()
+		brain._command()
+		var marching := sim.units.filter(func(e: Entity) -> bool:
+			return e.side == 0 and e.def_id == &"elf_thornling" and brain._claim != Vector2.INF and e.order.get("pos", Vector2.INF).distance_to(brain._claim) < 1.0)
+		t.eq(marching.size(), 7 if left < 1000.0 else 0, "with %d Ore left in the ground" % left)

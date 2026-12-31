@@ -27,6 +27,9 @@ const PARTY := 3
 const PARTY_ARMY := 14
 ## With an army this large it goes for more Ore when all it has is Corepower.
 const HUNGRY_ARMY := 8
+## With less Ore than this left under its refineries it looks for more at once, with whoever there is.
+const NEARLY_DRY := 800.0
+const DRY_ARMY := 5
 ## With this much Corepower lying about it needs no more extractors.
 const PLENTY := 300.0
 const WAVE_GROWTH := 6
@@ -172,6 +175,9 @@ func _build() -> Vector2:
 	elif _sim.sides.any(func(s: Side) -> bool: return s.team != _side.team and s.race == &"orc"):
 		wanted.insert(7, ["air_tower", 1, 12])
 	var room := _side.supply(_sim)
+	for e in _buildings:
+		if not e.finished:
+			room += int(e.def.get("supply", 0))
 	if room < mini(Production.ARMY_CAP, _level.army) and room - strength < 4 + strength / 8:
 		wanted.insert(2, ["supply", 1000, 0])
 	for item: Array in wanted:
@@ -184,7 +190,10 @@ func _build() -> Vector2:
 			if _claim_role == "core":
 				_claim = Vector2.INF
 			continue
-		if strength < (mini(item[2], HUNGRY_ARMY) if item[0] == "resource" and _side.corepower > PLENTY else item[2]):
+		var needed: int = item[2]
+		if item[0] == "resource" and (_side.corepower > PLENTY or _runs_dry()):
+			needed = mini(needed, DRY_ARMY if _runs_dry() else HUNGRY_ARMY)
+		if strength < needed:
 			return Vector2.ZERO
 		if _sim.defs.building(def_id).get("core", 0) > _side.corepower and _count("core") == 0:
 			continue  # It would wait for ever.
@@ -205,6 +214,15 @@ func _build() -> Vector2:
 func _saving_for(def: Dictionary) -> Vector2:
 	var core: int = def.get("core", 0)
 	return Vector2(def.cost if _side.corepower >= core else 0, core)
+
+
+func _runs_dry() -> bool:
+	var left := 0.0
+	for e in _buildings:
+		if e.def.role == "resource":
+			var deposit: Entity = _sim.entities.get(e.deposit_id)
+			left += deposit.stock if deposit != null else 0.0
+	return left < NEARLY_DRY
 
 
 ## How many it has, sites included. Worked-out refineries don't count.
@@ -297,6 +315,9 @@ func _take_claim(def_id: StringName) -> Vector2:
 		_given_up[_claim] = _sim.tick + int(ERRAND_SECONDS / Sim.DT)
 		_claim = Vector2.INF
 		return Vector2.ZERO
+	var rootless: bool = _side.race == &"elf" and not Network.covers(_sim, _side.id, _claim, int(def.size), true)
+	if rootless and not _workers.any(func(e: Entity) -> bool: return e.def.has("plants")):
+		return _seed_ground()  # Its carrier is trained while the army is on its way.
 	# _command() sends the army there first; nobody builds in front of a camp.
 	if not _sim.is_visible(_side.id, _claim) or _enemies_at(_claim, NEAR):
 		return WAITING
@@ -440,7 +461,7 @@ func _command() -> void:
 		begin_wave(here, _next_target())
 		return
 	elif _claim != Vector2.INF and here.size() >= mini(CLEARING_ARMY, maxi(_side.population(_sim) / 2, 1)) \
-			and _side.population(_sim) >= CLEARING_ARMY:
+			and _side.population(_sim) >= (DRY_ARMY if _claim_role == "resource" and _runs_dry() else CLEARING_ARMY):
 		_send(here, _claim)
 	else:
 		_send(here, _camp)
