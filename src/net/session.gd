@@ -30,6 +30,7 @@ var _sides: Dictionary[int, int] = {}
 
 
 func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
 	add_child(online)
 	opener.finished.connect(func(address: String, _problem: String) -> void:
 		if address != "":
@@ -55,6 +56,8 @@ func _process(delta: float) -> void:
 		_joining -= delta
 		if _joining <= 0.0:
 			_fail("Could not reach that address.")
+	if get_tree().paused:
+		return
 	if state != null:
 		state.now += delta
 	if _host != null:
@@ -63,6 +66,11 @@ func _process(delta: float) -> void:
 
 func is_host() -> bool:
 	return not players.is_empty() and multiplayer.is_server()
+
+
+## Whether nobody else is playing, so that the match may wait for the player.
+func alone() -> bool:
+	return _host != null and _host.alone()
 
 
 func my_side() -> int:
@@ -105,6 +113,7 @@ func leave() -> void:
 	info = {}
 	state = null
 	_host = null
+	get_tree().paused = false
 	_joining = 0.0
 	_sides = {}
 

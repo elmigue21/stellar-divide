@@ -223,15 +223,46 @@ func _practise() -> void:
 	await _key(KEY_ESCAPE)
 	await _until(func() -> bool: return Session.state.own.get("helps", []).size() == 3, "the sandbox starts with every shortcut on")
 	check(sim.sides[1].helps.is_empty(), "the computer gets none")
+	await _frames(3)
+	var then := sim.tick
+	var clock: float = Session.state.now
+	await get_tree().create_timer(0.7).timeout
+	check(sim.tick == then and Session.state.now == clock and get_tree().paused, "alone, the menu stops the match")
+	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "and lets go of the mouse")
+	await _press("Shortcuts (F12)")
+	await _frames(3)
+	check(game.hud._screens.visible and sim.tick == then, "still while reading the shortcuts")
+	await _key(KEY_ESCAPE)
+	await _until(func() -> bool: return sim.tick > then, "it goes on after Escape")
+	await _key(KEY_F12)
+	await _frames(3)
+	then = sim.tick
+	await _until(func() -> bool: return sim.tick > then, "F12 by itself stops nothing")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	await _frames(3)
+	check(get_tree().paused, "paused again")
+	await _shot("d0_paused")
+	await _press("Surrender")
+	await _frames(3)
+	then = sim.tick
+	await _frames(10)
+	check(sim.tick == then, "also while it asks about giving up")
+	for ask: ConfirmationDialog in get_tree().root.find_children("*", "ConfirmationDialog", true, false):
+		ask.hide()
+	await _until(func() -> bool: return sim.tick > then, "no means go on")
+	await _key(KEY_ESCAPE)
 	await _press("Instant training: on")
 	await _until(func() -> bool: return Session.state.own.get("helps", []).size() == 2, "one can be switched off")
 	await _press("Instant training: off")
 	await _until(func() -> bool: return Session.state.own.get("helps", []).size() == 3, "and on again")
 	var hall := sim.structures.filter(func(e: Entity) -> bool: return e.side == 0)[0] as Entity
 	var hands := sim.units.filter(func(e: Entity) -> bool: return e.side == 0).size()
+	await _press("Return to the game")
 	Session.send_order({type = &"train", target = hall.id, def = &"human_worker"})
 	await _until(func() -> bool: return sim.units.filter(func(e: Entity) -> bool: return e.side == 0).size() == hands + 1, "a worker comes at once")
 	check(hall.queue.is_empty() and sim.sides[0].ore > 90000.0, "without waiting or running out")
+	await _key(KEY_ESCAPE)
 	await _frames(3)
 	await _shot("d0_menu")
 	for id: StringName in sim.defs.buildings:
@@ -591,6 +622,10 @@ func _controls(game: Node, sim: Sim) -> void:
 	check(not game.hud.menu_open(), "the menu closes")
 	await _key(KEY_ESCAPE)
 	check(game.hud.menu_open(), "Escape opens the menu")
+	await _frames(3)
+	var then := sim.tick
+	await get_tree().create_timer(0.5).timeout
+	check(sim.tick > then and not get_tree().paused, "the match goes on while someone else is playing")
 	await _key(KEY_ESCAPE)
 	check(not game.hud.menu_open(), "and closes it")
 	game.selection.pick([_own(sim, &"human_worker")[0].id])

@@ -48,11 +48,19 @@ func take_over(side_id: int, replaces_player := false, level: StringName = &"har
 		_tell_all({type = &"taken_over", side = side_id})
 
 
+## Whether only one person is playing, with or without computers.
+func alone() -> bool:
+	return _people().size() == 1
+
+
 func submit(side_id: int, order: Dictionary) -> String:
-	sim.practice = _people().size() == 1
+	sim.practice = alone()
 	var refused := sim.issue(side_id, order)
 	if refused != "":
 		outgoing.emit(side_id, &"event", {type = &"rejected", reason = refused})
+	elif alone():
+		# The menu changes things while the match is paused, when no other news comes.
+		outgoing.emit(side_id, &"own", _own(sim.sides[side_id]))
 	return refused
 
 
@@ -156,7 +164,7 @@ func _own(side: Side) -> Dictionary:
 		upgrades = side.upgrades.keys(),
 		buildings = buildings,
 		drop_wait = side.drop_wait,
-		practice = _people().size() == 1,
+		practice = alone(),
 		helps = side.helps.keys(),
 		idle = sim.units.filter(func(e: Entity) -> bool:
 			return e.side == side.id and e.def["class"] == "worker" and e.order.is_empty()).map(func(e: Entity) -> int: return e.id),

@@ -59,6 +59,9 @@ var _tip_text := Label.new()
 var _tip_reason := Label.new()
 var _menu := PanelContainer.new()
 var _screens: Screens
+var _menu_title := Style.heading("Menu", 34)
+## Whether the open screen was chosen in the menu, which keeps the match waiting.
+var _from_menu := false
 ## Only there when nobody else is playing.
 var _dummy := Button.new()
 var _aliens := Button.new()
@@ -87,6 +90,7 @@ func _init(selection: Selection) -> void:
 
 
 func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
@@ -122,6 +126,18 @@ func _process(delta: float) -> void:
 	_message_left -= delta
 	if _message_left <= 0.0:
 		_message.text = ""
+	var wait := Session.alone() and (_menu.visible or _asking or _screens.visible and _from_menu)
+	_menu_title.text = "Paused" if wait else "Menu"
+	# At the end of the frame, so that everyone still sees the menu open.
+	get_tree().set_deferred("paused", wait)
+
+
+## The battle hears no keys while it is paused.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if get_tree().paused and event.is_pressed() and not event.is_echo() and event.keycode in [KEY_ESCAPE, KEY_F10]:
+		get_viewport().set_input_as_handled()
+		if not close_screen():
+			toggle_menu()
 
 
 func say(text: String) -> void:
@@ -661,7 +677,7 @@ func _make_menu(screen: Control) -> void:
 	_menu.custom_minimum_size.x = 340
 	var box := VBoxContainer.new()
 	_menu.add_child(box)
-	box.add_child(Style.heading("Menu", 34))
+	box.add_child(_menu_title)
 	var back := Button.new()
 	back.text = "Return to the game"
 	back.pressed.connect(_menu.hide)
@@ -687,6 +703,7 @@ func _make_menu(screen: Control) -> void:
 		open.text = which[0]
 		open.pressed.connect(func() -> void:
 			_menu.hide()
+			_from_menu = true
 			_screens.toggle(which[1]))
 		box.add_child(open)
 	_state.own_changed.connect(_show_helps)
@@ -803,7 +820,8 @@ func toggle_menu() -> void:
 	_menu.visible = not _menu.visible
 
 
-## Whether something is open that needs the mouse to be free. The battle goes on meanwhile.
+## Whether something is open that needs the mouse to be free. The battle goes on meanwhile, unless
+## the player is alone and it is the menu.
 func menu_open() -> bool:
 	return _menu.visible or _ending.visible or _asking or _screens.visible
 
@@ -811,6 +829,7 @@ func menu_open() -> bool:
 ## Opens or closes the objectives, the scores or the help.
 func toggle_screen(which: StringName) -> void:
 	_menu.hide()
+	_from_menu = false
 	_screens.toggle(which)
 
 

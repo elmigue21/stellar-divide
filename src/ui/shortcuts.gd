@@ -20,7 +20,7 @@ const HELP := [
 	["Skills and buildings", [["Q W E R T", "The selected units' skills"], ["Ctrl + Q", "Your race's special ability"],
 			["QWERT ASDFG ZXCVB", "A building's buttons, as they lie"], ["B", "Building menu"],
 			["Shift or Ctrl + button", "Fill the training queue"], ["Shift + click", "Place several buildings in a row"],
-			["Esc", "Cancel, or open the menu"]]],
+			["Esc", "Cancel, or open the menu (pauses if you play alone)"]]],
 	["Selecting", [["~", "All your troops"], ["Tab", "Next kind in the selection"], ["I", "Next idle worker"],
 			["Ctrl + 1-9", "Save a group"], ["Ctrl + Shift + 1-9", "Add to a group"], ["1-9", "Select a group and go there"],
 			["Double-click", "Everything of that kind"]]],

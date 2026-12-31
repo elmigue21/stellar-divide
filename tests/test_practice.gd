@@ -39,6 +39,28 @@ func test_only_when_alone(t: T) -> void:
 	t.eq(host.submit(0, {type = &"dummy", pos = Vector2(40, 40)}), "", "one person and a computer: yes")
 
 
+func test_who_is_alone(t: T) -> void:
+	var host := MatchHost.new(World.make(3))
+	t.ok(not host.alone(), "three people")
+	host.take_over(1)
+	t.ok(not host.alone(), "two people and a computer")
+	host.take_over(2, true)
+	t.ok(host.alone(), "one person and computers, also when someone has left")
+
+
+func test_someone_alone_sees_the_menu_answer_while_the_match_is_paused(t: T) -> void:
+	var host := MatchHost.new(World.make())
+	var told := []
+	host.outgoing.connect(func(side: int, channel: StringName, payload: Variant) -> void:
+		if side == 0 and channel == &"own":
+			told.append(payload.helps))
+	host.submit(0, {type = &"stop", units = []})
+	t.eq(told, [], "not while others are playing")
+	host.take_over(1)
+	host.submit(0, {type = &"help", what = &"money", on = true})
+	t.eq(told, [[&"money"]], "without the match going on")
+
+
 func _help(sim: Sim, what: StringName, on := true) -> String:
 	return sim.issue(0, {type = &"help", what = what, on = on})
 
