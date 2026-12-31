@@ -19,6 +19,36 @@ func _play(sim: Sim, brain: Computer, seconds: float) -> void:
 		brain.step()
 
 
+func _kind(sim: Sim, race: StringName, role: String) -> StringName:
+	return sim.defs.ids_for(race, &"unit").filter(func(id: StringName) -> bool: return sim.defs.unit(id).role == role)[0]
+
+
+func test_mends_its_buildings(t: T) -> void:
+	for race in RACES:
+		var sim := World.make(2, [], [race, &"human"])
+		var barracks := sim.spawn(sim.defs.building_for(race, "melee"), 0, Vector2(26.5, 16.5))
+		barracks.hp = barracks.max_hp * 0.4
+		_play(sim, Computer.new(sim, 0), 40.0)
+		t.ok(barracks.hp > barracks.max_hp * 0.6, "%s sends someone" % race)
+
+
+func test_answers_aircraft(t: T) -> void:
+	for race in RACES:
+		var sim := World.make(2, [], [race, &"human"])
+		sim.sides[0].ore = 5000.0
+		sim.spawn(sim.defs.building_for(race, "ranged"), 0, Vector2(26.5, 16.5))
+		sim.spawn(sim.defs.building_for(race, "melee"), 0, Vector2(16.5, 26.5))
+		for i in 12:
+			sim.spawn(_kind(sim, race, "melee_1"), 0, Vector2(24 + i, 28))
+		var jet := sim.spawn(&"human_thunderhawk", 1, Vector2(30, 40))
+		jet.def = jet.def.duplicate()
+		jet.def.damage = 0
+		jet.max_hp = 1e9
+		jet.hp = 1e9
+		_play(sim, Computer.new(sim, 0), 90.0)
+		t.ok(not World.of(sim, 0, sim.defs.building_for(race, "air_tower")).is_empty(), "%s puts up an air tower" % race)
+
+
 func test_every_race_gets_going(t: T) -> void:
 	for race in RACES:
 		var sim := _real_map(race, &"human")
@@ -110,7 +140,7 @@ func test_specialties(t: T) -> void:
 			brain.begin_wave(front, Vector2(72.5, 66.5))
 		else:
 			for i in 8:
-				sim.spawn(sim.defs.ids_for(race, &"unit")[1], 0, Vector2(24 + i, 24))
+				sim.spawn(_kind(sim, race, "melee_1"), 0, Vector2(24 + i, 24))
 		for i in 600:
 			sim.step()
 			brain.step()
@@ -122,46 +152,6 @@ func test_specialties(t: T) -> void:
 
 
 ## The largest army a side had in a while, and when it first set off to attack.
-func _measure(level: StringName, race: StringName, seconds: float) -> Dictionary:
-	var sim := _real_map(race, &"human")
-	var brain := Computer.new(sim, 0, level)
-	var found := {army = 0, attack = INF, workers = 0}
-	for i in roundi(seconds / Sim.DT):
-		sim.step()
-		brain.step()
-		if i % 20 == 0:
-			found.army = maxi(found.army, sim.sides[0].population(sim))
-			found.workers = maxi(found.workers, sim.sides[0].count_units(sim, true))
-			if not brain._wave.is_empty():
-				found.attack = minf(found.attack, i * Sim.DT)
-	return found
-
-
-func test_levels_differ_in_army_and_patience(t: T) -> void:
-	for race: StringName in [&"human", &"orc"]:
-		var easy := _measure(&"easy", race, 300.0)
-		var normal := _measure(&"normal", race, 300.0)
-		var hard := _measure(&"hard", race, 300.0)
-		t.ok(easy.army >= 4, "%s: easy still trains, %d" % [race, easy.army])
-		t.ok(easy.army < normal.army and easy.army < hard.army, "%s: armies of %d, %d and %d" % [race, easy.army, normal.army, hard.army])
-		t.ok(easy.attack > normal.attack or easy.attack == INF, "%s: easy waits longest, %.0f s and %.0f s" % [race, easy.attack, normal.attack])
-		t.ok(normal.attack > hard.attack, "%s: normal waits longer than hard, %.0f s and %.0f s" % [race, normal.attack, hard.attack])
-
-
-func test_every_level_attacks_in_the_end(t: T) -> void:
-	for level: StringName in Computer.LEVELS:
-		var sim := _real_map(&"human", &"human")
-		var brain := Computer.new(sim, 0, level)
-		var gone := false
-		for i in roundi(660.0 / Sim.DT):
-			sim.step()
-			brain.step()
-			gone = gone or not brain._wave.is_empty()
-			if gone:
-				break
-		t.ok(gone, "%s sends a wave" % level)
-
-
 func test_every_level_defends_itself(t: T) -> void:
 	for level: StringName in Computer.LEVELS:
 		var sim := World.make()

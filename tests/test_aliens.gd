@@ -135,12 +135,12 @@ func test_bounty(t: T) -> void:
 
 func test_upgrades_of_players_dont_leak_to_aliens(t: T) -> void:
 	var sim := World.make()
-	var alien := Aliens.spawn(sim, SMALL, Vector2(50, 50))
+	var alien := Aliens.spawn(sim, LARGE, Vector2(50, 50))
 	var man := sim.spawn(VANGUARD, 0, Vector2(50, 52))
 	sim.sides[1].upgrades[&"human_weapons_1"] = true
 	sim.sides[1].upgrades[&"human_armor_1"] = true
-	t.eq(Combat.damage(sim, alien, man), 8.0, "plain damage")
-	t.eq(Combat.damage(sim, man, alien), 10.0, "no armor")
+	t.eq(Combat.damage(sim, alien, man), 25.0, "plain damage")
+	t.eq(Combat.damage(sim, man, alien), 8.0, "no armor but its own")
 
 
 func test_hidden_by_fog(t: T) -> void:

@@ -18,5 +18,8 @@ func test_first_deposit_is_in_reach(t: T) -> void:
 				if spot.distance_to(map.starts[side.id]) < nearest.distance_to(map.starts[side.id]):
 					nearest = spot
 			side.ore = 1000
+			var core := map.cores.filter(func(p: Vector2) -> bool: return p.distance_to(map.starts[side.id]) < 13.0)[0] as Vector2
+			t.eq(Construction.can_place(sim, side.id, defs.building_for(side.race, "core"), core), "",
+					"map %d, %s, Corepower" % [map_seed, side.race])
 			t.eq(Construction.can_place(sim, side.id, defs.building_for(side.race, "resource"), nearest), "",
 					"map %d, %s, %.2f m away" % [map_seed, side.race, nearest.distance_to(map.starts[side.id])])

@@ -18,7 +18,7 @@ func _drop(sim: Sim, def_id: StringName, pos: Vector2) -> String:
 
 func test_start(t: T) -> void:
 	var sim := _orcs()
-	t.eq(sim.units.filter(func(e: Entity) -> bool: return e.side == 0).size(), 0, "no workers")
+	t.eq(sim.units.filter(func(e: Entity) -> bool: return e.side == 0).size(), 4, "four workers")
 	t.eq(World.of(sim, 0, LANDING).size(), 1, "one War Camp")
 
 

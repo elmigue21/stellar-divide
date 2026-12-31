@@ -5,7 +5,7 @@ extends RefCounted
 const START_CLEARING := 14.0
 const DEPOSIT_CLEARING := 5.0
 const DEPOSIT_DISTANCE := 9.0
-const CORE_DISTANCE := 11.0
+const CORE_DISTANCE := 9.0
 const CORE_TURN := 1.2
 ## How far the two deposits of one place lie from its middle.
 const PAIR := 4.5

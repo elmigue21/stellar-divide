@@ -6,25 +6,39 @@ extends RefCounted
 ## steps between thoughts, the largest army, workers, deposits, things in each queue, the size of its first wave, seconds before that,
 ## and whether it researches and uses its race's own trick.
 const LEVELS: Dictionary[StringName, Dictionary] = {
-	&"easy": {think = 80, army = 14, workers = 5, deposits = 2, queue = 1, wave = 10, attack = 420.0, clever = false},
-	&"normal": {think = 60, army = 24, workers = 6, deposits = 2, queue = 1, wave = 12, attack = 270.0, clever = true},
-	&"hard": {think = 20, army = 1000, workers = 8, deposits = 4, queue = 2, wave = 26, attack = 0.0, clever = true},
+	&"easy": {think = 80, army = 14, workers = 5, deposits = 2, queue = 1, wave = 10, attack = 480.0, clever = false},
+	&"normal": {think = 60, army = 24, workers = 6, deposits = 2, queue = 1, wave = 12, attack = 360.0, clever = true},
+	&"hard": {think = 20, army = 1000, workers = 8, deposits = 4, queue = 2, wave = 20, attack = 0.0, clever = true},
 }
 ## [role, how many, army size to have first], in the order it wants them.
-const BUILD_ORDER := [["resource", 1, 0], ["melee", 1, 0], ["ranged", 1, 2], ["ground_tower", 1, 4],
-		["resource", 2, 8], ["upgrade", 1, 10], ["heavy", 1, 12], ["resource", 3, 16], ["mech", 1, 18],
-		["melee", 2, 20], ["ground_tower", 2, 22], ["ranged", 2, 24], ["resource", 4, 28], ["mech", 2, 32]]
-const WORKERS := {&"human": 8, &"elf": 7, &"dwarf": 7, &"orc": 0}
+const BUILD_ORDER := [["resource", 1, 0], ["melee", 1, 0], ["core", 1, 2], ["ranged", 1, 2], ["ground_tower", 1, 4],
+		["resource", 2, 8], ["upgrade", 1, 10], ["heavy", 1, 12], ["core", 2, 14], ["resource", 3, 16], ["mech", 1, 18],
+		["melee", 2, 20], ["ground_tower", 2, 22], ["reactor", 1, 22], ["ranged", 2, 24], ["air", 1, 26], ["resource", 4, 28],
+		["hangar", 1, 30], ["mech", 2, 32], ["core", 3, 34], ["air", 2, 42]]
+const WORKERS := {&"human": 8, &"elf": 7, &"dwarf": 7, &"orc": 7}
+## The better workers each race gets once it has an army of some size.
+const SPECIALISTS := {&"human": {&"human_engineer_drone": 1}, &"elf": {&"elf_grove_tender": 1},
+		&"dwarf": {&"dwarf_ore_mule": 2}, &"orc": {&"orc_grot_hauler": 2}}
+const SPECIALIST_ARMY := 10
+## Buildings below this share of their health are mended.
+const SHABBY := 0.7
+## How many go and hold a beacon, and how large the army has to be to spare them.
+const PARTY := 3
+const PARTY_ARMY := 14
+## With this much Corepower lying about it needs no more extractors.
+const PLENTY := 300.0
 const WAVE_GROWTH := 6
 const LARGEST_WAVE := 50
-const CLEARING_ARMY := 8
+const CLEARING_ARMY := 11
 ## The camp in the middle of the map is twice as strong.
-const MIDDLE_ARMY := 16
+const MIDDLE_ARMY := 20
 const ALARM_DISTANCE := 22.0
 const NEAR := 10.0
+## Deposits this near a start belong to whoever starts there.
+const HOME := 13.0
 const ERRAND_SECONDS := 150.0
 const SPROUTS := 4
-const WAITING := -1.0
+const WAITING := Vector2(-1, -1)
 
 var known_enemies: Dictionary[int, Vector2] = {}
 
@@ -43,6 +57,14 @@ var _next_wave := 0
 ## The deposit it is trying to take, or INF, and since when.
 var _claim := Vector2.INF
 var _claim_began := 0
+## What it wants there: "resource" or "core".
+var _claim_role := ""
+## Who is out at a beacon.
+var _party: Array[int] = []
+## Whether it has seen anyone fly.
+var _fears_air := false
+## What each building will train next, once it can be paid for.
+var _picks: Dictionary[int, StringName] = {}
 ## Deposits it gave up on, and when to try again.
 var _given_up: Dictionary[Vector2, int] = {}
 ## When it last had a look at each deposit, for finding the enemy.
@@ -62,7 +84,7 @@ func _init(sim: Sim, side_id: int, level: StringName = &"hard") -> void:
 	_side = sim.sides[side_id]
 	_rng.seed = side_id + 1 + sim.map.size
 	_home = sim.map.starts[side_id]
-	for spot in sim.map.deposits:
+	for spot in sim.map.deposits + sim.map.cores:
 		_looked[spot] = -1
 
 
@@ -76,6 +98,7 @@ func step() -> void:
 	var saving := _build()
 	_train(saving)
 	_research(saving)
+	_mend()
 	_command()
 	if _level.clever:
 		_use_specialty()
@@ -120,40 +143,60 @@ func _take_stock() -> void:
 		if e.team != _side.team and e.team != Aliens.TEAM and _sim.can_see(_side.id, e) \
 				and _buildings.any(func(b: Entity) -> bool: return b.pos.distance_to(e.pos) < ALARM_DISTANCE):
 			_threats.append(e)
+		if e.flies and e.team != _side.team and e.team != Aliens.TEAM and _sim.can_see(_side.id, e):
+			_fears_air = true
 
 
 # --- Building ---
 
-## Works on the next thing in the build order. Returns the ore to leave alone for it.
-func _build() -> float:
+## Works on the next thing in the build order. Returns the Ore and Corepower to leave alone for it.
+func _build() -> Vector2:
 	_man_sites()
 	if not _sim.has_town_hall(_side.id):
 		return _raise("town_hall", _home)
-	if _buildings.any(func(e: Entity) -> bool: return not e.finished and e.def.role != "ground_tower"):
-		return 0.0
-	var wanted := BUILD_ORDER.duplicate()
-	if _sim.sides.any(func(s: Side) -> bool: return s.team != _side.team and s.race == &"orc"):
-		wanted.insert(6, ["air_tower", 1, 12])
+	# Elven buildings grow by themselves, so two can.
+	if _buildings.filter(func(e: Entity) -> bool: return not e.finished and e.def.role != "ground_tower").size() >= (2 if _side.race == &"elf" else 1):
+		return Vector2.ZERO
 	var strength := _side.population(_sim)
+	var wanted := BUILD_ORDER.duplicate()
+	if _fears_air:
+		wanted.insert(3, ["air_tower", 2, 4])
+	elif _sim.sides.any(func(s: Side) -> bool: return s.team != _side.team and s.race == &"orc"):
+		wanted.insert(7, ["air_tower", 1, 12])
+	var room := _side.supply(_sim)
+	if room < mini(Production.ARMY_CAP, _level.army) and room - strength < 4 + strength / 8:
+		wanted.insert(2, ["supply", 1000, 0])
 	for item: Array in wanted:
 		var def_id := _sim.defs.building_for(_side.race, item[0])
-		if (item[0] == "resource" and item[1] > _level.deposits) or (item[0] == "upgrade" and not _level.clever):
+		if def_id == &"" or (item[0] == "resource" and item[1] > _level.deposits) or (item[0] == "core" and item[1] >= _level.deposits) or (item[0] == "upgrade" and not _level.clever):
 			continue
 		if _count(item[0]) >= item[1] or _sim.missing_need(_side.id, _sim.defs.building(def_id).needs) != "":
 			continue
+		if item[0] == "core" and item[1] > 1 and _side.corepower > PLENTY:
+			if _claim_role == "core":
+				_claim = Vector2.INF
+			continue
 		if strength < item[2]:
-			return 0.0
-		if item[0] == "resource":
+			return Vector2.ZERO
+		if _sim.defs.building(def_id).get("core", 0) > _side.corepower and _count("core") == 0:
+			continue  # It would wait for ever.
+		if item[0] in ["resource", "core"]:
 			if _claim == Vector2.INF:
-				_choose_claim()
-			if _claim == Vector2.INF:
+				_choose_claim(item[0])
+			if _claim == Vector2.INF or _claim_role != item[0]:
 				continue
 			var price := _take_claim(def_id)
 			if price == WAITING:
 				continue  # The army is still on it.
 			return price
 		return _raise(item[0], _camp if item[0].ends_with("tower") else _home)
-	return 0.0
+	return Vector2.ZERO
+
+
+## What to leave alone for something it can't pay for yet. Ore isn't kept lying about while Corepower is what's missing.
+func _saving_for(def: Dictionary) -> Vector2:
+	var core: int = def.get("core", 0)
+	return Vector2(def.cost if _side.corepower >= core else 0, core)
 
 
 ## How many it has, sites included. Worked-out refineries don't count.
@@ -162,22 +205,22 @@ func _count(role: String) -> int:
 		if e.def.role != role:
 			return false
 		var deposit: Entity = _sim.entities.get(e.deposit_id)
-		return role != "resource" or not e.finished or (deposit != null and deposit.stock > 0.0)).size()
+		return not role in ["resource", "core"] or not e.finished or (deposit != null and deposit.stock > 0.0)).size()
 
 
-## Builds something near a spot. Returns its cost while it can't yet pay for it.
-func _raise(role: String, around: Vector2) -> float:
+## Builds something near a spot. Returns what to save while it can't yet pay for it.
+func _raise(role: String, around: Vector2) -> Vector2:
 	var def_id := _sim.defs.building_for(_side.race, role)
 	var def := _sim.defs.building(def_id)
-	if _side.ore < def.cost:
-		return def.cost
+	if _side.cant_pay(def) != "":
+		return _saving_for(def)
 	var size := int(def.size)
 	for i in 260:
 		var spot := NavGrid.snapped_center(around + Vector2.from_angle(i * 2.39996) * (3.0 + sqrt(i) * 1.1), size)
 		# Room to walk all around it, so nothing gets walled in.
 		if _sim.nav.is_free(NavGrid.corner(spot, size + 2), size + 2) and _place(def_id, spot):
-			return 0.0
-	return 0.0
+			return Vector2.ZERO
+	return Vector2.ZERO
 
 
 func _place(def_id: StringName, spot: Vector2) -> bool:
@@ -187,7 +230,7 @@ func _place(def_id: StringName, spot: Vector2) -> bool:
 
 ## The workers to send: several for humans, who build faster together, else the nearest.
 func _builders(spot: Vector2) -> Array[int]:
-	var free := _workers.filter(func(e: Entity) -> bool: return e.order.get("type") != &"build")
+	var free := _workers.filter(func(e: Entity) -> bool: return e.order.get("type") != &"build" and e.def.builds > 0)
 	free.sort_custom(func(a: Entity, b: Entity) -> bool:
 		return a.pos.distance_squared_to(spot) < b.pos.distance_squared_to(spot))
 	return _ids(free.slice(0, 3 if _side.race == &"human" else 1))
@@ -196,7 +239,7 @@ func _builders(spot: Vector2) -> Array[int]:
 ## Sends someone to sites whose builder has died or been called away.
 func _man_sites() -> void:
 	for e in _workers:
-		var deposit := Mining.nearest_deposit(_sim, _side.id, _home) if e.order.is_empty() else null
+		var deposit := Mining.nearest_deposit(_sim, _side.id, _home) if e.order.is_empty() and e.def.load > 0 else null
 		if deposit != null:
 			_order({type = &"gather", units = [e.id], target = deposit.id})
 	for site in _buildings:
@@ -209,11 +252,19 @@ func _man_sites() -> void:
 
 
 ## Picks the closest deposit that looks free.
-func _choose_claim() -> void:
+func _choose_claim(role: String) -> void:
 	var strength := _side.population(_sim)
-	for spot in _sim.map.deposits:
+	_claim_role = role
+	var spots := _sim.map.deposits.duplicate()
+	if role == "core":
+		spots = _sim.map.cores.duplicate()
+		if _sim.map.worldcore != Vector2.INF:
+			spots.append(_sim.map.worldcore)
+	for spot: Vector2 in spots:
 		if _given_up.get(spot, 0) > _sim.tick or _taken(spot):
 			continue
+		if _sim.map.starts.any(func(p: Vector2) -> bool: return p != _sim.map.starts[_side.id] and p.distance_to(spot) < HOME):
+			continue  # Someone else's doorstep.
 		if strength < MIDDLE_ARMY and not _sim.map.camps.is_empty() and spot == _sim.map.camps[-1]:
 			continue
 		if _claim == Vector2.INF or spot.distance_to(_home) < _claim.distance_to(_home):
@@ -229,31 +280,63 @@ func _taken(spot: Vector2) -> bool:
 
 
 ## Returns what to save for it, or WAITING while the place isn't safe.
-func _take_claim(def_id: StringName) -> float:
+func _take_claim(def_id: StringName) -> Vector2:
 	var def := _sim.defs.building(def_id)
 	if _taken(_claim):
 		_claim = Vector2.INF
-		return 0.0
+		return Vector2.ZERO
 	if _sim.tick - _claim_began > ERRAND_SECONDS / Sim.DT:
 		_given_up[_claim] = _sim.tick + int(ERRAND_SECONDS / Sim.DT)
 		_claim = Vector2.INF
-		return 0.0
+		return Vector2.ZERO
 	# _command() sends the army there first; nobody builds in front of a camp.
 	if not _sim.is_visible(_side.id, _claim) or _enemies_at(_claim, NEAR):
 		return WAITING
 	if _side.race == &"elf" and not Network.covers(_sim, _side.id, _claim, int(def.size)):
 		if Network.covers(_sim, _side.id, _claim, int(def.size), true):
-			return def.cost  # Its roots will be there in seconds: nothing else goes first.
-		var before := _side.ore
-		var saving := _raise("town_hall", _claim)
-		if _side.ore < before:
-			_claim_began = _sim.tick  # Planted. Growing takes a while, so the errand starts over.
-		return saving
-	if _side.ore < def.cost:
-		return def.cost
+			return _saving_for(def)  # Its roots will be there in seconds: nothing else goes first.
+		return _seed_ground()
+	if _side.cant_pay(def) != "":
+		return _saving_for(def)
 	if _place(def_id, _claim):
 		_claim = Vector2.INF
-	return 0.0
+	return Vector2.ZERO
+
+
+## Sends a Seed Carrier to where the elves have no roots yet, training one if need be.
+func _seed_ground() -> Vector2:
+	if _buildings.any(func(e: Entity) -> bool: return e.def.role == "seed" and e.pos.distance_to(_claim) < NEAR):
+		return WAITING
+	var carriers := _workers.filter(func(e: Entity) -> bool: return e.def.has("plants"))
+	if carriers.is_empty():
+		var def := _sim.defs.unit(&"elf_seed_carrier")
+		for e in _buildings:
+			if e.def.role != "town_hall" or not e.finished:
+				continue
+			if e.queue.any(func(job: Dictionary) -> bool: return job.def == &"elf_seed_carrier") \
+					or _order({type = &"train", target = e.id, def = &"elf_seed_carrier"}):
+				return WAITING
+		return Vector2(def.cost, 0)
+	if not carriers[0].order.is_empty():
+		return WAITING
+	for i in 12:
+		if _order({type = &"build", units = [carriers[0].id], def = &"elf_bio_seed", pos = _claim + Vector2.from_angle(i * TAU / 12) * 4.0}):
+			_claim_began = _sim.tick  # Growing takes a while, so the errand starts over.
+			break
+	return WAITING
+
+
+## Sends someone to buildings that have suffered.
+func _mend() -> void:
+	for e in _buildings:
+		if not e.finished or e.hp > e.max_hp * SHABBY or not _threats.is_empty() \
+				or _workers.any(func(w: Entity) -> bool: return w.order.get("type") == &"repair" and w.order.target == e.id):
+			continue
+		var able := _workers.filter(func(w: Entity) -> bool: return w.def.repairs > 0 and not w.order.get("type") in [&"build", &"repair"])
+		if able.is_empty():
+			return
+		able.sort_custom(func(a: Entity, b: Entity) -> bool: return a.pos.distance_to(e.pos) / a.def.repairs < b.pos.distance_to(e.pos) / b.def.repairs)
+		_order({type = &"repair", units = [able[0].id], target = e.id})
 
 
 func _enemies_at(spot: Vector2, distance: float) -> bool:
@@ -266,36 +349,63 @@ func _is_enemy(e: Entity) -> bool:
 
 # --- Training ---
 
-func _train(saving: float) -> void:
+func _train(saving: Vector2) -> void:
 	var worker := StringName("%s_worker" % _side.race)
 	if _side.count_units(_sim, true) < mini(WORKERS[_side.race], _level.workers):
 		for e in _buildings:
 			if e.def.role == "town_hall" and e.finished and e.queue.is_empty():
 				_order({type = &"train", target = e.id, def = worker})
 				break
+	elif _level.clever and _side.population(_sim) >= SPECIALIST_ARMY:
+		_train_specialists()
 	if _side.population(_sim) >= _level.army:
 		return
-	for e in _buildings:
+	var makers := _buildings.duplicate()
+	makers.reverse()  # The later ones make the better troops.
+	for e: Entity in makers:
 		if not e.finished or e.queue.size() >= _level.queue or not e.connected:
 			continue
 		var choices := _sim.defs.ids_for(_side.race, &"unit").filter(func(id: StringName) -> bool:
 			var def := _sim.defs.unit(id)
-			return def.from == String(e.def_id) and def.pop > 0 and _sim.missing_need(_side.id, def.needs) == "")
+			return def.from == String(e.def_id) and def.pop > 0 and def.get("core", 0) <= _side.corepower - saving.y and _sim.missing_need(_side.id, def.needs) == "")
 		if choices.is_empty():
 			continue
-		var pick: StringName = choices[_rng.randi() % choices.size()]
-		if _side.ore >= saving + _sim.defs.unit(pick).cost:
-			_order({type = &"train", target = e.id, def = pick})
+		if _fears_air:
+			# Whoever can shoot upwards goes in twice more.
+			var archers := choices.filter(func(id: StringName) -> bool: return _sim.defs.unit(id).targets != "ground")
+			choices += archers + archers
+		if _side.corepower > PLENTY:
+			var special := choices.filter(func(id: StringName) -> bool: return _sim.defs.unit(id).get("core", 0) > 0)
+			choices = special if not special.is_empty() else choices
+		if not choices.has(_picks.get(e.id, &"")):
+			_picks[e.id] = choices[_rng.randi() % choices.size()]
+		var pick := _picks[e.id]
+		if _side.ore < saving.x + _sim.defs.unit(pick).cost:
+			# The others leave it enough, or only the cheapest would ever be trained.
+			saving.x += _sim.defs.unit(pick).cost
+		elif _order({type = &"train", target = e.id, def = pick}):
+			_picks.erase(e.id)
 
 
-func _research(saving: float) -> void:
+func _train_specialists() -> void:
+	for id: StringName in SPECIALISTS[_side.race]:
+		var have := _workers.filter(func(e: Entity) -> bool: return e.def_id == id).size()
+		for e in _buildings:
+			if have < SPECIALISTS[_side.race][id] and e.def.role == "town_hall" and e.finished and e.queue.is_empty():
+				_order({type = &"train", target = e.id, def = id})
+				return
+
+
+func _research(saving: Vector2) -> void:
 	if _army.size() < CLEARING_ARMY or not _level.clever:
 		return
 	for e in _buildings:
-		if e.def.role != "upgrade" or not e.finished or not e.queue.is_empty():
+		if not e.finished or not e.queue.is_empty():
 			continue
 		for id in _sim.defs.ids_for(_side.race, &"upgrade"):
-			if _side.ore >= saving + _sim.defs.upgrade(id).cost + 100 \
+			var def := _sim.defs.upgrade(id)
+			if def.get("at", "upgrade") == e.def.role and _side.ore >= saving.x + def.cost + 100 \
+					and _side.corepower >= saving.y + def.get("core", 0) \
 					and _order({type = &"research", target = e.id, def = id}):
 				return
 
@@ -305,8 +415,12 @@ func _research(saving: float) -> void:
 func _command() -> void:
 	var here: Array[Entity] = []
 	var wave: Array[Entity] = []
+	var party: Array[Entity] = []
 	for e in _army:
-		(wave if _wave.has(e.id) else here).append(e)
+		(wave if _wave.has(e.id) else party if _party.has(e.id) else here).append(e)
+	if not _threats.is_empty() or not _lead_party(party, here):
+		here.append_array(party)
+		_party = []
 	if not _threats.is_empty():
 		# Everyone at home helps, and so does a wave that hasn't got far.
 		var goal := _threats[0].pos
@@ -314,16 +428,38 @@ func _command() -> void:
 		here.append_array(near_home)
 		_send(here, goal)
 		wave = wave.filter(func(e: Entity) -> bool: return not near_home.has(e))
+	elif _weigh(here) >= mini(_next_wave, _level.army * 3 / 4) and wave.is_empty() and _sim.tick * Sim.DT >= _level.attack:
+		# A small army doesn't wait to become bigger than it may.
+		begin_wave(here, _next_target())
+		return
 	elif _claim != Vector2.INF and here.size() >= mini(CLEARING_ARMY, maxi(_side.population(_sim) / 2, 1)) \
 			and _side.population(_sim) >= CLEARING_ARMY:
 		_send(here, _claim)
 	else:
-		# A small army doesn't wait to become bigger than it may.
-		if _weigh(here) >= mini(_next_wave, _level.army * 3 / 4) and wave.is_empty() and _sim.tick * Sim.DT >= _level.attack:
-			begin_wave(here, _next_target())
-			return
 		_send(here, _camp)
 	_lead(wave)
+
+
+## Keeps a few troops at the nearest beacon that isn't theirs. Returns whether they have somewhere to be.
+func _lead_party(party: Array[Entity], here: Array[Entity]) -> bool:
+	if not _level.clever:
+		return false
+	var goal: Entity = null
+	for e in _sim.structures:
+		if e.kind == Entity.Kind.BEACON and e.team != _side.team and (goal == null or e.pos.distance_to(_home) < goal.pos.distance_to(_home)):
+			goal = e
+	if goal == null or party.is_empty() and here.size() < PARTY_ARMY:
+		return false
+	while party.size() < PARTY and here.size() > PARTY_ARMY - PARTY:
+		party.append(here.pop_back())
+	_party = _ids(party)
+	var spot := _sim.nav.nearest_free(goal.pos + goal.pos.direction_to(_home) * 3.5)
+	var away := party.filter(func(e: Entity) -> bool:
+		return e.can_act() and not e.anchored and e.target_id < 0 and e.pos.distance_to(spot) > 2.5 \
+				and not (e.order.get("type") == &"attack_move" and e.order.pos.distance_to(spot) < 1.0))
+	if not away.is_empty():
+		_order({type = &"attack_move", units = _ids(away), pos = spot})
+	return true
 
 
 static func _weigh(list: Array[Entity]) -> int:
