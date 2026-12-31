@@ -1281,3 +1281,35 @@ Not built or changed until the owner says what they should look like:
 | `dwarf_stonebreaker_cannon_mobile` | 7 of 8 | No picture. Low and wide: the legs make it tall |
 | `dwarf_stormhammer_battery_mobile` | 8 of 8 | No picture |
 | `deposit` | 5 of 5 | |
+| `dwarf_rune_berserker` | 7 of 8 | Leaning forwards: he stands nearly upright |
+| `dwarf_mountainbreaker` | 8 of 8 | |
+| `dwarf_thunderer` | 7 of 8 | Knee plates: only straps and boots |
+| `dwarf_longshot` | 7 of 8 | Rifle longer than the dwarf: it is about as long as he is tall |
+| `dwarf_bombardier` | 8 of 8 | |
+| `dwarf_bulwark` | 8 of 8 | |
+| `dwarf_siegebreaker` | 6 of 8 | Gold knee plates: only boots. Leaning back: he stands upright |
+| `dwarf_runewarden` | 7 of 8 | Glowing rune on the tabard: only a small lit clasp |
+| `dwarf_behemoth` | 7 of 8 | Wider than tall: it is about as tall as wide. Much of its yellow is in the team colour |
+| `dwarf_iron_golem` | 8 of 8 | |
+| `dwarf_worker` | 7 of 8 | Bronze claw blades: they are pale steel |
+| `human_breacher` | 8 of 8 | |
+| `human_juggernaut` | 8 of 8 | |
+| `human_rifleman` | 8 of 8 | |
+| `human_marksman` | 7 of 8 | Rifle as long as the body is tall: it is about two thirds of that |
+| `human_suppressor` | 8 of 8 | |
+| `human_aegis` | 8 of 8 | The shield is lit but not see-through |
+| `human_demolisher` | 7 of 8 | Tan-white plates: only the knees and one shoulder, the rest is grey steel |
+| `human_incinerator` | 7 of 8 | Scorched white plates: they are plain grey steel |
+| `human_atlas` | 8 of 8 | |
+| `human_paladin` | 7 of 8 | Clear barrier: it is lit but not see-through |
+| `elf_sylvan_stalker` | 8 of 8 | |
+| `elf_vineweaver` | 7 of 8 | Trailing leaves behind: only the skirt trails |
+| `elf_bloomcaster` | 7 of 8 | Violet and ivory robe: it is violet, green and the team colour |
+| `elf_briar_guardian` | 8 of 8 | |
+| `elf_rootbound` | 8 of 8 | |
+| `elf_ironbark` | 8 of 8 | |
+| `elf_treant_colossus` | 8 of 8 | |
+| `elf_sporeling` | 7 of 8 | Cap glowing beneath: the underside is hardly lit |
+| `elf_spore_titan` | 7 of 8 | Caps lit from beneath: the underside is hardly lit |
+| `elf_carnivora` | 8 of 8 | |
+| `elf_worker` | 7 of 8 | Pointed nose with a feeler: a nose, no feeler |

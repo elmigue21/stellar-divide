@@ -17,6 +17,19 @@ def mid(a, b, t=0.5, lift=(0, 0, 0)):
 class Grown(Creature):
     """The parts these are made of."""
 
+    def sinew(self, node, paths, tris, k=0.03, green=0.5, grid=120, density=1.0):
+        """Limbs of light wood, ridged along the grain, with moss in the furrows: more for a stem, little for a giant."""
+        f = tubes(paths, k)
+        ridge = lambda p: noise(f(p, True)[1], 62, 2)
+
+        def paint(c):
+            h = ridge(c.p)
+            painted(c, BARK * 1.45, hexa("33220f"), hexa("d9b680"))
+            moss = step(0.44 + 0.22 * green, 0.30 + 0.22 * green, h + 0.6 * (noise(c.p, 9, 2) - 0.5))
+            over(c, moss * 0.85, painted, GREEN * 0.75, MOSS * 0.7, hexa("9cc048"))
+            c.albedo = c.albedo * (0.50 + 0.85 * step(0.25, 0.6, h))[:, None]
+        self.m.part(node, "Main", f, paint, tris, lambda p: 0.011 * (ridge(p) - 0.5), grid, density)
+
     def heart(self, centre, size=0.036, node="Body"):
         """A green light in the chest, in a gilded setting."""
         x, y, z = centre
@@ -48,9 +61,9 @@ class Grown(Creature):
             o = (k - (fingers - 1) / 2) * 0.052 * size
             path = [(x + 0.02 * size, y - 0.03 * size, z + o, 0.026 * size), (x + (0.03 + 0.07 * a) * size, y + 0.10 * b * size, z + 1.5 * o, 0.022 * size),
                     (x + (0.03 + 0.10 * a) * size, y + 0.18 * b * size, z + 1.6 * o, 0.016 * size), (x + 0.03 * size, y + 0.24 * b * size, z + 1.4 * o, 0.002)]
-            self.m.part(node, "Main", tubes([spline(path, 3)], 0.004), self.husk, tris)
+            self.m.part(node, "Main", tubes([spline(path, 3)], 0.001), self.husk, tris)
         path = [(x, y - 0.01 * size, z - s * 0.045 * size, 0.024 * size), (x + 0.05 * size, y + 0.06 * b * size, z - s * 0.080 * size, 0.018 * size), (x + 0.075 * size, y + 0.13 * b * size, z - s * 0.060 * size, 0.002)]
-        self.m.part(node, "Main", tubes([spline(path, 3)], 0.004), self.husk, 36)
+        self.m.part(node, "Main", tubes([spline(path, 3)], 0.001), self.husk, 36)
 
     def rootfoot(self, name, ankle, size, toes=3):
         x, y, z = ankle
@@ -201,9 +214,9 @@ def elf_sylvan_stalker(m):
 def elf_vineweaver(m):
     """An archer at full draw, with a living bow of twisted vine."""
     m.scale = 1.0, 0.97, 1.0
-    m.thrift = 0.88
+    m.thrift = 0.92
     k = Lady(m)
-    k.figure(ORCHID, (GREEN, ORCHID), 0.12)
+    k.figure(ORCHID, (GREEN, ORCHID), 0.11)
     k.slim_arm("ArmL", -1, (0.230, 1.120, -0.205), (0.440, 1.150, -0.150))
     k.slim_arm("ArmR", 1, (-0.160, 1.170, 0.265), (0.055, 1.205, 0.120))
     # The bow stands in the left hand; both halves twist round each other and end in curls
@@ -226,9 +239,9 @@ def elf_vineweaver(m):
     # String to the cheek, and the arrow
     nock = (0.075, 1.215, 0.095)
     for s in (1, -1):
-        m.part("ArmL", "Main", tubes([[(x - 0.090, y + s * 0.420, z, 0.0045), (*nock, 0.0045)]]), lambda c: shine(c, hexa("e6ffb0"), 0.6), 24, grid=170)
+        m.part("ArmL", "Main", tubes([[(x - 0.090, y + s * 0.420, z, 0.0065), (*nock, 0.0065)]]), lambda c: shine(c, hexa("e6ffb0"), 0.6), 48, grid=170)
     tip = (0.620, 1.142, -0.175)
-    m.part("ArmL", "Main", tubes([[(*nock, 0.008), (*tip, 0.008)]]), lambda c: painted(c, IVORY), 40, grid=150)
+    m.part("ArmL", "Main", tubes([[(*nock, 0.010), (*tip, 0.010)]]), lambda c: painted(c, IVORY), 64, grid=150)
     for face in ((0, 1, 0), (0, 0.2, 1)):
         k.frond("ArmL", mid(tip, nock, 0.03), (0.715, 1.129, -0.205), 0.030, LIME, face, 44, 0, 0, 0.007, hexa("f4ffd2"), True)
 
@@ -296,6 +309,13 @@ class Giant(Grown):
                 tip = (x + long * 0.85 * sin(a), y - 0.085 - 0.045 * k, s * (out + long * cos(a) * 0.95))
                 colour = CLOTH if k == rows - 1 or (k == 0 and j == 1) else IVORY
                 self.frond(node, root, tip, wide, colour, (0.35 * sin(a), 1, s * 0.35), tris, -0.9, -1.8, 0.013, *(() if colour is CLOTH else (GREEN,)))
+
+    def mantle(self, s, over=None):
+        """Broad leaves of the team's colour down the back and beside the loins, and over a shoulder where `over` is its height."""
+        self.frond("Body", (-0.150, 1.200, s * 0.070), (-0.270, 0.700, s * 0.185), 0.165, CLOTH, (-1, 0.25, s * 0.25), 130, 0.3, -2.0, 0.014)
+        self.frond("Body", (0.085, 0.760, s * 0.060), (0.170, 0.430, s * 0.085), 0.090, CLOTH, (1, 0.1, s * 0.3), 80, 0, -2.6, 0.012)
+        if over is not None:
+            self.frond("Body", (0.030, over, s * 0.130), (0.020, over - 0.190, s * 0.500), 0.170, CLOTH, (0.1, 1, s * 0.4), 130, -0.9, -1.6, 0.014)
 
     def crown(self, horns, centre=(0.20, 1.235, 0), tilt=-14, size=0.86):
         """A sunk wooden face under horns, each given for one side by its points."""
@@ -371,6 +391,7 @@ def elf_rootbound(m):
     k.trunk(0.205, 0.090, 0.115, 0.35)
     for s in (1, -1):
         k.shingles(s, 2, 0.225, 0.110, -0.020, x=0.02)
+        k.mantle(s, 1.345)
         # Knots of root over the shoulders, moss in between
         k.sinew("Body", [spline([(0.200, 1.090, s * 0.080, 0.030), (0.120, 1.260, s * 0.170, 0.040), (-0.060, 1.270, s * 0.210, 0.040), (-0.140, 1.060, s * 0.150, 0.026)], 3),
                          spline([(0.220, 1.000, s * 0.040, 0.022), (0.215, 1.080, s * 0.150, 0.032), (0.130, 1.120, s * 0.260, 0.030)], 3)], 150, 0.012, 0.15)
@@ -421,16 +442,17 @@ def elf_treant_colossus(m):
         k.claws(node, (0.165, 0.510, s * 0.480), 1.30, s, (0.7, -0.9))
         # Blossom: a heap of round clusters, moss below them
         spots = [(0.000, 1.330, 0.340, 0.125), (0.110, 1.300, 0.300, 0.095), (-0.110, 1.320, 0.320, 0.100), (0.040, 1.270, 0.440, 0.100), (-0.070, 1.270, 0.450, 0.095), (0.020, 1.410, 0.270, 0.080), (-0.060, 1.400, 0.250, 0.075)]
-        cloud = lambda p, s=s: torch.stack([ellipsoid(p, (x, y, s * z), (r, r * 0.72, r)) for x, y, z, r in spots], 1).amin(1)
+        cloud = lambda p, s=s: (torch.stack([ellipsoid(p, (x, y, s * z), (r, r * 0.72, r)) for x, y, z, r in spots], 1).amin(1) - 0.045 * (0.72 - cells(p, 11)[0]).clamp(min=0)) * 0.65
         leafy = lambda p: cells(p, 15)
 
         def petals(c):
             first, second, tone = leafy(c.p)
             painted(c, mix(hexa("9a45cc").expand(len(c.p), 3), hexa("e08be8").expand(len(c.p), 3), tone), DEEP, PALE)
-            c.albedo = c.albedo * (1.15 - 1.1 * first.clamp(max=0.75))[:, None]
+            c.albedo = c.albedo * ((1.45 - 0.6 * first.clamp(max=0.75)) * (1.15 - 0.45 * step(0.35, 0.95, cells(c.p, 11)[0])))[:, None]
             c.albedo = mix(c.albedo, hexa("fff0c8").expand(len(c.p), 3), step(0.10, 0.05, first) * (tone > 0.5))
             c.glow = c.albedo * 0.12
-        m.part("Body", "Main", cloud, petals, 420, lambda p: 0.030 * (0.6 - leafy(p)[0]).clamp(min=0) + 0.012 * noise(p, 40, 2), 140)
+        m.part("Body", "Main", cloud, petals, 620, lambda p: 0.030 * (0.6 - leafy(p)[0]).clamp(min=0) + 0.012 * noise(p, 40, 2), 140)
+        k.mantle(s)
         k.frond("Body", (0.060, 1.250, s * 0.200), (0.110, 1.120, s * 0.480), 0.150, CLOTH, (0.5, 1, s * 0.3), 110, -0.8, -1.4, 0.014)
         k.frond("Body", (-0.060, 1.250, s * 0.200), (-0.130, 1.120, s * 0.470), 0.150, CLOTH, (-0.5, 1, s * 0.3), 110, -0.8, -1.4, 0.014)
         strands = [spline([(x, 1.225, s * z, 0.022), (x * 1.05, 1.140 - 0.02 * (n % 2), s * (z + 0.010), 0.017), (x * 1.05, 1.060 - 0.055 * (n % 3), s * (z + 0.012), 0.003)], 2) for n, (x, z) in enumerate(((0.170, 0.330), (0.130, 0.420), (0.070, 0.500), (0.0, 0.535), (-0.070, 0.520), (-0.140, 0.450), (-0.180, 0.350)))]
@@ -528,7 +550,7 @@ def elf_spore_titan(m):
 @sculpture
 def elf_carnivora(m):
     """A flytrap on a neck of green stem: the mouth gapes wider than the rest of it is thick."""
-    m.scale, m.reach = (1.32, 1.32, 1.32), 1.3
+    m.scale, m.reach = (1.32, 1.37, 1.32), 1.3
     m.thrift = 0.80
     k = Grown(m)
     k.sinew("Body", [[(-0.060, 0.130, 0, 0.190), (-0.080, 0.300, 0, 0.140), (-0.110, 0.480, 0, 0.105)]], 220, 0.04, 0.6)
@@ -545,7 +567,7 @@ def elf_carnivora(m):
         k.thorns(name, [[(x, 0.080, s * z, 0.020), (x + 0.02, 0.150, s * (z + 0.03), 0.012), (x - 0.01, 0.200, s * (z + 0.04), 0.002)] for x, z in ((0.180, 0.200), (-0.020, 0.340), (-0.300, 0.215))])
     # Neck and head turn together
     m.node("Turret", (-0.110, 0.480, 0))
-    k.sinew("Turret", [spline([(-0.110, 0.440, 0, 0.115), (-0.160, 0.600, 0, 0.105), (-0.130, 0.760, 0, 0.120), (-0.040, 0.880, 0, 0.150)], 3)], 240, 0.03, 0.75)
+    k.sinew("Turret", [spline([(-0.110, 0.440, 0, 0.115), (-0.180, 0.600, 0, 0.100), (-0.225, 0.720, 0, 0.092), (-0.210, 0.800, 0, 0.082)], 3)], 240, 0.03, 0.75)
     head = lambda p: turned(p, (0.060, 0.960, 0), rz=16)
     gape = lambda q: q[:, 0] - 0.030 - 0.92 * q[:, 1].abs() + 0.10 * (q[:, 1] < 0) * q[:, 1].abs()  # above 0 in front of the opening
     outer = lambda q: ellipsoid(q, (0.030, 0, 0), (0.330, 0.330, 0.255))
@@ -556,7 +578,7 @@ def elf_carnivora(m):
         painted(c, GREEN * 0.75, MOSS, hexa("c2cf6a"))
         c.albedo = c.albedo * (0.55 + 0.80 * noise(q * T(0.3, 1, 1), 40, 3))[:, None]
         over(c, step(0.05, 0.26, q[:, 1]) * 0.9, painted, VIOLET, DEEP, ORCHID)
-        throat = step(0.004, -0.010, inner(q))
+        throat = step(0.017, 0.006, inner(q))
         over(c, throat, painted, hexa("b52cc4"), DEEP, hexa("ff9cf0"))
         folds = 0.5 + 0.5 * torch.sin(torch.atan2(q[:, 1], q[:, 2]) * 14 + 3 * noise(q, 8, 2))
         c.albedo = c.albedo * (1 - 0.45 * throat * folds)[:, None]
@@ -579,7 +601,7 @@ def elf_carnivora(m):
     k.thorns("Turret", [[(*back(0.260, 0.270, 0), 0.045), (*back(0.360, 0.270, 0), 0.026), (*back(0.420, 0.190, 0), 0.003)], [(*back(0.230, -0.280, 0), 0.040), (*back(0.320, -0.270, 0), 0.024), (*back(0.370, -0.200, 0), 0.003)]], 60)
     # A mane of petals swept back
     for n, (lift, side, long, wide) in enumerate(((0.200, 0.0, 0.560, 0.105), (0.170, 0.120, 0.540, 0.100), (0.170, -0.120, 0.540, 0.100), (0.050, 0.200, 0.520, 0.100), (0.050, -0.200, 0.520, 0.100), (-0.080, 0.190, 0.440, 0.085), (-0.080, -0.190, 0.440, 0.085))):
-        root = back(-0.080, lift + 0.055, side)
+        root = back(-0.080, lift + 0.055, side * (1.0 if lift > 0.1 else 1.22))
         tip = (root[0] - long, root[1] + 0.10 + 0.75 * lift, root[2] * 1.9)
         colour = CLOTH if n in (3, 4) else VIOLET if n < 3 else GREEN
         k.frond("Turret", root, tip, wide, colour, (0.25, 1, side * 4), 110, -0.45, -2.4, 0.012, *(() if colour is CLOTH else (ORCHID if n < 3 else GOLD,)))
@@ -633,7 +655,7 @@ def elf_worker(m):
     m.node("Bed", (-0.045, 0.760, 0))
     m.node("Siphon", (0.480, 0.440, 0))
     # Fins: up and out from the hull, then sweeping down to a point
-    for name, root, knee, tip, wide in (("1", (0.170, 0.590, 0.110), (0.330, 0.630, 0.330), (0.560, 0.270, 0.480), 0.075), ("2", (-0.130, 0.600, 0.130), (-0.200, 0.745, 0.420), (-0.330, 0.330, 0.740), 0.115)):
+    for name, root, knee, tip, wide in (("1", (0.170, 0.590, 0.110), (0.330, 0.630, 0.330), (0.560, 0.200, 0.480), 0.075), ("2", (-0.130, 0.600, 0.130), (-0.200, 0.745, 0.420), (-0.330, 0.240, 0.740), 0.115)):
         for side, s in (("L", -1), ("R", 1)):
             a, b, c_ = ((x, y, s * z) for x, y, z in (root, knee, tip))
             node = f"Fin_{side}{name}"

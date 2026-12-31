@@ -65,6 +65,7 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	var bounds := AABB()
 	var loose := 0
 	var machine := parts.any(func(part: Node) -> bool: return part.name.begins_with("Wheel_") or part.name.begins_with("Fin_"))
+	var hovers := parts.any(func(part: Node) -> bool: return part.name.begins_with("Fin_"))
 	var machine_name := RegEx.create_from_string(MACHINE)
 	var loose_name := RegEx.create_from_string("^Loose_[A-Z][a-z]+_[1-9]$")
 	for part: MeshInstance3D in parts:
@@ -108,7 +109,7 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	_expect(parts.size() - loose <= (MAX_MACHINE_NODES if machine else MAX_NODES), "%d rigid nodes" % (parts.size() - loose))
 	_expect(loose <= MAX_LOOSE, "%d loose nodes" % loose)
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
-	_expect(bounds.position.y > -0.02 and (bounds.position.y < 0.05 or unit_class == "flyer"), "doesn't stand on the ground")
+	_expect(bounds.position.y > -0.02 and (bounds.position.y < 0.05 or unit_class == "flyer" or hovers and bounds.position.y < 0.3), "doesn't stand on the ground")
 	if id == "deposit" or id.begins_with("alien"):
 		_expect(not materials.has("Team"), "neutral, shouldn't have Team")
 	else:

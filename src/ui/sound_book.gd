@@ -95,12 +95,14 @@ func landing(def_id: StringName, victim: StringName, shielded: bool) -> Array[St
 		pass
 	elif victim == Practice.DUMMY:
 		heard.append(&"hit_dummy")
-	elif shot in ["vine", "flames"]:
-		heard.append(StringName("hit_%s" % shot))
+	elif shot == "flames":
+		heard.append(&"hit_flames")
 	elif heard.is_empty():
-		var how: String = {"bullet": "bullet", "pellets": "pellets", "musket": "ball", "thorns": "thorn"}.get(
+		var how: String = {"bullet": "bullet", "pellets": "pellets", "musket": "ball", "thorns": "thorn", "arrow": "thorn"}.get(
 				shot, "blunt" if _about(def_id).get("blunt", false) else "sharp")
 		heard.append(StringName("hit_%s_%s" % [how, body]))
+		if shot == "arrow":
+			heard.append(&"hit_vine")
 	return heard
 
 

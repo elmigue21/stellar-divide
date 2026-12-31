@@ -397,15 +397,16 @@ class Clansman(Dwarf):
         self.m.part(node, "Main", lambda p: smax((front(p)[:, 0] - 0.019).abs() - 0.014, (emblem or knot)(front(p)), 0.003),
                     lambda c: (gilt(c), setattr(c, "glow", (ORANGE * 0.45).expand(len(c.p), 3).clone())), 420, grid=170)
 
-    def boots(self):
+    def boots(self, fine=1.0, shaft=0.122, flare=0.10):
+        """Legs in quilted cloth and steel boots; `fine` spends more triangles where they bend, and a narrow `shaft` with little `flare` stretches less."""
         for name, s in (("LegL", -1), ("LegR", 1)):
             self.m.node(name, (0, 0.40, s * 0.16))
             x, z = 0.045 * s, s * 0.185
-            self.quilt(name, tubes([[(0, 0.42, s * 0.15, 0.118), (x, 0.20, z, 0.098)]]), 90)
+            self.quilt(name, tubes([[(0, 0.42, s * 0.15, 0.118), (x, 0.20, z, 0.098)]]), int(90 * fine))
             thigh = self.plate(name, lambda p, x=x, z=z, s=s: turned(p, (0.070 + x * 0.6, 0.325, z + s * 0.010), rz=10), (0.060, 0.070, 0.090), 0.034, (0, 0.10), tris=80, trim=0.012)
-            self.plate(name, lambda p, x=x, z=z: turned(p, (0.120 + x, 0.235, z), rz=4), (0.030, 0.052, 0.062), 0.030, (0, 0.1), tris=70, colour=PLATE * 1.15, trim=0.012)
-            shin = lambda p, x=x, z=z: smax(length((p - T(x, 0, z))[:, [0, 2]]) - 0.122 - 0.10 * (0.14 - p[:, 1]), (p[:, 1] - 0.130).abs() - 0.068, 0.012) * 0.95
-            self.m.part(name, "Main", shin, lambda c: (weathered(c, PLATE, 0.7, "9aa0a6"), over(c, step(0.050, 0.053, (c.p[:, 1] - 0.130).abs()), gilt)), 130, lambda p: 0.005 * step(0.050, 0.053, (p[:, 1] - 0.130).abs()))
+            self.plate(name, lambda p, x=x, z=z: turned(p, (0.120 + x, 0.235, z), rz=4), (0.030, 0.052, 0.062), 0.030, (0, 0.1), tris=int(70 * fine), colour=PLATE * 1.15, trim=0.012)
+            shin = lambda p, x=x, z=z: smax(length((p - T(x, 0, z))[:, [0, 2]]) - shaft - flare * (0.14 - p[:, 1]), (p[:, 1] - 0.130).abs() - 0.068, 0.012) * 0.95
+            self.m.part(name, "Main", shin, lambda c: (weathered(c, PLATE, 0.7, "9aa0a6"), over(c, step(0.050, 0.053, (c.p[:, 1] - 0.130).abs()), gilt)), int(130 * fine), lambda p: 0.005 * step(0.050, 0.053, (p[:, 1] - 0.130).abs()))
             foot = lambda p, x=x, z=z: smax(ellipsoid(p, (0.075 + x, 0.028, z), (0.200, 0.108, 0.122)), -p[:, 1], 0.008)
             self.m.part(name, "Main", foot, lambda c, x=x: (weathered(c, PLATE * 0.9, 0.8, "9aa0a6"), over(c, step(0.010, 0.007, (c.p[:, 0] - 0.165 - x).abs()), gilt), over(c, step(0.026, 0.022, c.p[:, 1]), leather, LEATHER * 0.7)), 170,
                         lambda p, x=x: 0.005 * step(0.010, 0.007, (p[:, 0] - 0.165 - x).abs()))

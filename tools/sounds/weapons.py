@@ -240,12 +240,12 @@ def human_incinerator(r, take):
 
 @sound
 def human_atlas(r, take):
-    """Twin plasma cannons, one after the other."""
+    """A rotary cannon spitting bolts of plasma, one barrel after another."""
     def shot(k):
-        n = count(0.6)
-        bolt = fm(n, curve(n, (0, 900 * k), (0.15, 210 * k), (1, 90 * k), log=True), 1.5, curve(n, (0, 5), (1, 0.5))) * decay(n, 0.13)
-        return mix((blast(r, 0.8, 54 * k, 4200, 0.34, 1.1, 2.8), 1.0), (bolt, 0.7))
-    return room(r, mix(*[(shot(vary(r, 0.03) * (1 + 0.07 * i)), 1.0 - 0.1 * i, t) for i, t in enumerate(rounds("human_atlas"))],
+        n = count(0.3)
+        bolt = fm(n, curve(n, (0, 900 * k), (0.15, 210 * k), (1, 90 * k), log=True), 1.5, curve(n, (0, 5), (1, 0.5))) * decay(n, 0.06)
+        return mix((blast(r, 0.4, 58 * k, 4200, 0.13, 1.1, 2.8), 1.0), (bolt, 0.6))
+    return room(r, mix(*[(shot(vary(r, 0.03) * (1 + 0.04 * (i % 3))), r.uniform(0.88, 1.0), t) for i, t in enumerate(rounds("human_atlas"))],
                        (struck(r, 0.5, 135, PLATE, 0.12), 0.3, 0.02)), 1.1, 0.25, 3000)
 
 
@@ -279,12 +279,10 @@ def elf_sporeling(r, take):
 
 @sound
 def elf_vineweaver(r, take):
-    """A living root shoots out and cracks like a whip."""
+    """The string of a living bow, its wood easing back, and the arrow hissing off."""
     k = vary(r)
-    snap = unit(high(noise(r, count(0.05)), 1500) * decay(count(0.05), 0.008, 0.0002))
-    back = creak(r, 0.35, [(0, 150), (1, 45)], 420 * k)
-    return room(r, mix((whoosh(r, 0.17, 500, 4600 * k, 0.7, 0.6), 0.9), (snap, 1.0, 0.12), (thump(0.2, 420, 130, 0.04), 0.5, 0.12), (back, 0.35, 0.16),
-                       (whoosh(r, 0.35, 3000, 1200, 0.1), 0.25, 0.18)), 0.6, 0.25, 5500)
+    return room(r, mix((pluck(r, 0.35, 98 * k, 0.55, 0.09), 1.0), (thump(0.2, 210 * k, 90, 0.045), 0.7), (struck(r, 0.15, 340 * k, WOOD, 0.03), 0.45, 0.004),
+                       (whoosh(r, 0.32, 5200 * k, 2400 * k, 0.12, 0.45), 0.8, 0.01), (creak(r, 0.22, [(0, 90), (1, 35)], 380 * k), 0.2, 0.05)), 0.6, 0.22, 5500)
 
 
 @sound

@@ -62,7 +62,8 @@ func _edge_share(def_id: StringName, move: String, sway: float) -> float:
 
 
 func test_the_edge_leads_the_blow(t: T) -> void:
-	for def_id: StringName in [&"human_vanguard", &"human_paladin", &"elf_sylvan_stalker", &"elf_thornling",
+	# The Paladin is not here: since its new model it carries a gun and a barrier, with no edge to lead.
+	for def_id: StringName in [&"human_vanguard", &"elf_sylvan_stalker", &"elf_thornling",
 			&"dwarf_rune_berserker", &"orc_gretchin_raider", &"orc_gorefang"]:
 		for move: String in Defs.load_all().weapon(def_id).moves:
 			if move != "thrust":

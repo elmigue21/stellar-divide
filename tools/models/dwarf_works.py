@@ -6,7 +6,7 @@ import torch
 
 from .dwarf_warband import DARK, Engine, at, steel
 from .dwarf_ironguard import FIRE, GILT, PLATE, gilt
-from .sculpt import SIZE, SMOOTHING, T, cylinder, finish, hexa, length, over, sculpture, shine, spline, step, tubes, weathered
+from .sculpt import SIZE, SMOOTHING, T, cylinder, finish, hexa, length, over, sculpture, shine, smax, spline, step, tubes, weathered
 
 LUGS = 14  # a metre of belt
 
@@ -138,8 +138,8 @@ def dwarf_worker(m):
 
     def cone(p):
         far = (p[:, 0] - middle) / 0.330
-        wide = 0.100 * (1 - far.clamp(0, 1) ** 1.6) + 0.002
-        return torch.maximum(core(p)[:, 0] - wide, middle - p[:, 0]) * 0.8
+        wide = 0.100 * (1 - far.clamp(0, 1) ** 1.6)
+        return smax(smax(core(p)[:, 0] - wide, middle - p[:, 0], 0.004), p[:, 0] - middle - 0.318, 0.004) * 0.8
     screw = lambda p: step(0.2, 0.7, torch.sin(core(p)[:, 1] * 2 + (p[:, 0] - middle) * 75))
     m.part("Drill", "Main", cone, lambda c: (gilt(c), over(c, (1 - screw(c.p)) * 0.75, weathered, DARK)), 260, lambda p: 0.009 * screw(p), 130, 1.3)
     for k in range(5):  # claws that open wide and close on the tip
