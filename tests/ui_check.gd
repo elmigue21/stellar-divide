@@ -283,11 +283,14 @@ func _try_elf(game: Node, sim: Sim) -> void:
 	var carrier: Entity = _own(sim, &"elf_seed_carrier")[0]
 	game.selection.pick([carrier.id])
 	await _frames(3)
-	await _press("Bio-seed (25)")
 	var ground := sim.nav.nearest_free(_side_hall(sim, 0).pos.lerp(Vector2.ONE * sim.map.size / 2, 0.55))
-	sim.vision.reveal(0, ground, 14.0)
-	game.rig.look_at_spot(ground)
+	Engine.time_scale = 5.0
+	Session.send_order({type = &"move", units = [carrier.id], pos = ground})
+	await _until(func() -> bool: return carrier.pos.distance_to(ground) < 2.0, "it hovers to new ground")
+	Engine.time_scale = 1.0
+	game.rig.look_at_spot(ground + Vector2(0, 3))
 	await _frames(20)
+	await _press("Bio-seed (25)")
 	await _mouse(Vector2(640, 300), MOUSE_BUTTON_LEFT, false)
 	await _frames(3)
 	check(game._ghost_problem == "", "a seed needs no roots: %s" % game._ghost_problem)
@@ -440,7 +443,11 @@ func _controls(game: Node, sim: Sim) -> void:
 	await _frames(20)
 	await _click(game._on_screen(jet.id))
 	check(game.selection.ids == [jet.id], "aircraft are picked where they fly")
+	check(not game.hud._commands.get_children().any(func(b: Control) -> bool: return b is CommandButton and b.label.begins_with("Repair")), "and can't repair anything")
 	await _shot("5f_aircraft")
+	# Out of the way: whoever hangs over a building is picked before it.
+	for e in sim.units.filter(func(e: Entity) -> bool: return e.flies):
+		sim.remove(e.id)
 	game.rig.look_at_spot(_side_hall(sim, 0).pos.lerp(sim.map.deposits[0], 0.7))
 	await _frames(3)
 	var army: Array = sim.units.filter(func(e: Entity) -> bool: return e.side == 0 and e.def.pop == 1)

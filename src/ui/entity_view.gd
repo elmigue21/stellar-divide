@@ -151,6 +151,8 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 		view.radius = 1.5
 		if not has_model:
 			view.height = 0.8
+			if Defs.DEPOSITS.get(def_id, {}).get("holds") == "core":
+				paint = material(Color("b06bff"))
 			for i in 7:
 				var spot := Vector2.from_angle(i * 2.4) * sqrt(i) * 0.5
 				view._part(_cylinder(0.0, 0.35, 0.9), paint, Vector3(spot.x, 0.45, spot.y))

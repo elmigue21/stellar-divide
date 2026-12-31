@@ -268,6 +268,13 @@ func test_the_card_fits_the_worker(t: T) -> void:
 	t.ok(_offer(s, [3], &"orc").has([&"open_build"]), "orc workers call buildings down")
 
 
+func test_only_menders_are_offered_repairs(t: T) -> void:
+	var s := _mine([VANGUARD, &"human_interceptor", WORKER])
+	t.ok(not _offer(s, [1], &"human").has([&"repair"]), "not soldiers")
+	t.ok(not _offer(s, [2], &"human").has([&"repair"]), "not aircraft")
+	t.eq(_offer(s, [1, 3], &"human").count([&"repair"]), 1, "once for a mixed group")
+
+
 func test_aircraft_upgrades_are_sold_where_aircraft_are(t: T) -> void:
 	for race: StringName in [&"human", &"elf", &"dwarf", &"orc"]:
 		var defs := Defs.load_all()

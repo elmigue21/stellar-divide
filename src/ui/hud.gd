@@ -325,7 +325,7 @@ func _what_to_offer() -> Array:
 	if not units.is_empty():
 		var fighters := not units.all(_selection.is_worker)
 		for id: StringName in ORDERS:
-			if fighters or id in [&"move", &"attack_move", &"stop"]:
+			if fighters and id != &"repair" or id in [&"move", &"attack_move", &"stop"]:
 				offer.append([id])
 		if not _selection.skilled("builds").is_empty():
 			offer.append([&"open_build"])
