@@ -1930,6 +1930,15 @@ The navy banner behind the troops in `Human - Units.png`, planted in the ground.
 | `elf_bio_seed` | 8 of 8 | |
 | `elf_skyreaver` | 7 of 8 | Green light between the tail's rings: it doesn't show from above |
 | `elf_sporewing` | 7 of 8 | Big dark eyes: they are small and hidden behind the feelers |
+| `dwarf_worldstone_bore` | 8 of 8 | |
+| `dwarf_supply_cavern` | 8 of 8 | |
+| `dwarf_aeroforge` | 8 of 8 | |
+| `dwarf_skyforge_hangar` | 8 of 8 | |
+| `dwarf_forgeheart_reactor` | 8 of 8 | |
+| `dwarf_ore_mule` | 8 of 8 | |
+| `dwarf_build_rig` | 8 of 8 | |
+| `dwarf_stormwing` | 8 of 8 | |
+| `dwarf_iron_leviathan` | 8 of 8 | |
 | `orc_corebreaker_rig` | 7 of 8 | Chains: they hang there, but read as dark ropes, their links don't show |
 | `orc_supply_yard` | 8 of 8 | |
 | `orc_flight_pit` | 7 of 8 | Pointed nose: the aircraft is the Skyrippa, whose shark's nose is blunter than the picture's |
