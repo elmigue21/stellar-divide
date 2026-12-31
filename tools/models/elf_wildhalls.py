@@ -18,8 +18,8 @@ class Hall(Grown):
         m.reach = 1.2
         self.half = half
 
-    def earth(self, high=0.030):
-        """A round of mossy ground with a few worn flagstones towards the front."""
+    def earth(self, high=0.030, wreath=0.0):
+        """A round of mossy ground with a few worn flagstones towards the front, and a wreath of leaves in the team's colour as wide as told."""
         h = self.half
         rim = lambda p: length(p[:, [0, 2]]) - h * (0.985 - 0.025 * (0.5 + 0.5 * torch.sin(torch.atan2(p[:, 2], p[:, 0]) * 9 + 1)))
 
@@ -32,6 +32,18 @@ class Hall(Grown):
             c.albedo = c.albedo * (0.55 + 0.80 * noise(c.p, 30, 3))[:, None]
             over(c, flags(c.p) * 0.9, painted, hexa("8d8a72"), hexa("4a4a3c"), hexa("c9c4a4"))
         self.m.part("Body", "Main", lambda p: smax(rim(p), p[:, 1] - high * (1 + 0.5 * noise(p * T(1, 0, 1), 6, 2)) + 0.5 * high * step(-0.05, 0.0, rim(p)), 0.012), paint, 260, lambda p: 0.007 * noise(p, 30, 2) + 0.004 * flags(p), 120)
+
+        if wreath:
+            turn = lambda p: torch.atan2(p[:, 2], p[:, 0]) * 34 / (2 * pi) % 1 - 0.5
+            inner = lambda p: -rim(p) - wreath * (1.15 - 0.9 * (2 * turn(p).abs()) ** 2)
+            vein = lambda p: bump(turn(p), 0.07)
+            path = lambda p: torch.minimum(p[:, 0], 0.120 - p[:, 2].abs())
+
+            def leaf(c):
+                painted(c, CLOTH, CLOTH * 0.45, CLOTH * 0.6 + 0.35)
+                c.albedo = c.albedo * (0.75 + 0.45 * noise(c.p, 34, 2) + 0.35 * vein(c.p) - 0.35 * step(0.40, 0.49, turn(c.p).abs()))[:, None]
+            self.m.part("Body", "Team", lambda p: smax(torch.stack([rim(p) + 0.004, inner(p), path(p), p[:, 1] - high * 1.30 - 0.010 * (1 - 2 * turn(p).abs()), -p[:, 1]], 1).amax(1), rim(p), 0.003) * 0.8,
+                        leaf, 300, lambda p: 0.004 * vein(p))
 
     def horn(self, path, colour=IVORY, foot=WOOD, inlay=None, tris=130, node="Body", flat=None, grain=0.007):
         """A great curved thorn: wood at the root, pale at the tip, streaked along its length. inlay lets a band of colour
@@ -193,7 +205,7 @@ class Hall(Grown):
 def elf_elderheart(m):
     """A cathedral of horns: two tall ones side by side over a golden door, lower ones fanning out."""
     k = Hall(m, 4.0, 0.470)
-    k.earth()
+    k.earth(wreath=0.034)
     k.mound([((-0.040, 0.060, 0), (0.220, 0.280, 0.230)), ((-0.050, 0.030, 0.230), (0.160, 0.170, 0.160)), ((-0.050, 0.030, -0.230), (0.160, 0.170, 0.160))], 420, IVORY * 0.75, dark=0.45)
     ivory = hexa("efe6cc")
     for s in (1, -1):
@@ -224,7 +236,7 @@ def elf_elderheart(m):
 def elf_nectar_well(m):
     """A twisted tree with amber globes caught in its roots, under a roof of violet blossom."""
     k = Hall(m, 3.0, 0.460)
-    k.earth()
+    k.earth(wreath=0.060)
     k.mound([((-0.040, 0.060, 0), (0.200, 0.200, 0.210)), ((-0.050, 0.300, 0), (0.120, 0.280, 0.130))], 340)
     around = []
     for n in range(11):
@@ -355,7 +367,7 @@ def elf_briar_cathedral(m):
 def elf_colossus_grove(m):
     """A great old tree with a golden seed alight in its crown and roots that spread as arches."""
     k = Hall(m, 3.95, 0.465)
-    k.earth()
+    k.earth(wreath=0.056)
     k.roots([[(0.0, 0.010, 0, 0.140), (-0.010, 0.200, 0, 0.105), (0.0, 0.400, 0, 0.090), (0.010, 0.520, 0, 0.085)]] + [[(0.075 * cos(a), 0.130, 0.075 * sin(a), 0.050), (0.075 * cos(a + 0.5), 0.300, 0.075 * sin(a + 0.5), 0.040), (0.070 * cos(a + 1.0), 0.480, 0.070 * sin(a + 1.0), 0.036)] for a in (2 * pi * n / 6 for n in range(6))], 640, k=0.03, mossy=0.3)
     # Roots: out and down, some with a gap beneath them
     arches = []
@@ -395,7 +407,7 @@ def elf_colossus_grove(m):
 def elf_genesis_bloom(m):
     """A great globe of glass, green life inside it, held by curling golden vines."""
     k = Hall(m, 3.0, 0.460)
-    k.earth()
+    k.earth(wreath=0.042)
     middle, r = (0.0, 0.470, 0.0), 0.285
 
     def glass(c):

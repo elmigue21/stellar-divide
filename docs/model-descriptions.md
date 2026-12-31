@@ -1322,3 +1322,12 @@ Not built or changed until the owner says what they should look like:
 | `elf_spore_titan` | 7 of 8 | Caps lit from beneath: the underside is hardly lit |
 | `elf_carnivora` | 8 of 8 | |
 | `elf_worker` | 7 of 8 | Pointed nose with a feeler: a nose, no feeler |
+| `elf_elderheart` | 8 of 8 | |
+| `elf_nectar_well` | 8 of 8 | |
+| `elf_thorn_sanctuary` | 7 of 8 | Thorns leaning to one side: they lean in from all round |
+| `elf_spore_enclave` | 8 of 8 | |
+| `elf_briar_cathedral` | 8 of 8 | |
+| `elf_colossus_grove` | 7 of 8 | Trunk splitting into branches: the leaves hide them |
+| `elf_genesis_bloom` | 8 of 8 | |
+| `elf_thornspire` | 7 of 8 | Twisted trunk: it is grooved but nearly straight |
+| `elf_sporewatch` | 7 of 8 | Golden heart in the flower: the petals hide it from most sides |
