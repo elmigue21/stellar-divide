@@ -132,8 +132,14 @@ func _click_all_over(game: Node, sim: Sim) -> void:
 		var half: float = building.def.size / 2.0
 		var middle := Vector3(building.pos.x, 0, building.pos.y)
 		for corner: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1)]:
-			var under: int = game.entity_at(game.rig.camera.unproject_position(middle + Vector3(corner.x, 0, corner.y) * half * 0.9))
-			check(under == building.id or game.selection.is_unit(under), "%s at its corner %s" % [id, corner])
+			var screen: Vector2 = game.rig.camera.unproject_position(middle + Vector3(corner.x, 0, corner.y) * half * 0.9)
+			var under: int = game.entity_at(screen)
+			# Something else may stand in front of it, or on it.
+			var hidden: bool = under >= 0 and under != building.id and (game.selection.is_unit(under) \
+					or _hit(game, under, screen) < _hit(game, building.id, screen))
+			if hidden:
+				print("%s hides the corner %s of %s" % [game.state.entities[under].def_id, corner, id])
+			check(under == building.id or hidden, "%s at its corner %s, not %d" % [id, corner, under])
 		var beside: int = game.entity_at(game.rig.camera.unproject_position(middle + Vector3(0, 0, half + 0.8)))
 		check(beside != building.id, "%s ends where it ends" % id)
 		var roof: Vector2 = game.rig.camera.unproject_position(middle + Vector3(0, game._views[building.id].height * 0.6, 0))
@@ -143,6 +149,10 @@ func _click_all_over(game: Node, sim: Sim) -> void:
 	await _key(KEY_ESCAPE)
 	await _shot("k7_menu")
 	await _key(KEY_ESCAPE)
+
+
+func _hit(game: Node, id: int, screen: Vector2) -> float:
+	return game._views[id].struck(game.rig.camera.project_ray_origin(screen), game.rig.camera.project_ray_normal(screen))
 
 
 ## Alone in a match: puts up an attack dummy, attacks it, then times a big fight.
@@ -458,6 +468,10 @@ func _shortcuts(game: Node, sim: Sim) -> void:
 
 func _controls(game: Node, sim: Sim) -> void:
 	var lab: Entity = _own(sim, &"human_military_research_complex")[0]
+	game.rig.look_at_spot(lab.pos)
+	await _frames(3)
+	var there: int = game.entity_at(game._on_screen(lab.id))
+	check(there == lab.id, "the lab is under the mouse, not %s" % (game.state.entities[there].def_id if there >= 0 else &"nothing"))
 	await _click(game._on_screen(lab.id))
 	await _press("Weapons I (150 + 75)")
 	await _until(func() -> bool: return lab.queue.size() == 1, "researching")
