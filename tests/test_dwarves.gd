@@ -104,6 +104,7 @@ func test_detach_refusals(t: T) -> void:
 	for e in World.of(sim, 0, &"dwarf_ironguard"):
 		sim.remove(e.id)
 	sim.remove(hall.id)
+	sim.sides[0].helps[&"money"] = true  # Room for troops without a hall.
 	t.ok(sim.issue(0, {type = &"detach", units = [tower.id]}) != "", "never the last building")
 	var second := sim.spawn(CANNON, 0, Vector2(36, 30))
 	t.eq(sim.issue(0, {type = &"detach", units = [tower.id, second.id]}), "", "one of the last two may go")

@@ -28,7 +28,9 @@ static func step(sim: Sim) -> void:
 static func defeat(sim: Sim, side: Side) -> void:
 	side.alive = false
 	for e: Entity in sim.entities.values():
-		if e.side == side.id:
+		if e.side == side.id and e.kind == Entity.Kind.BEACON:
+			Beacons.give(sim, e, -1)
+		elif e.side == side.id:
 			sim.remove(e.id)
 	var left := living_teams(sim)
 	if sim.vision.teams.size() > 1 and left.size() == 1:

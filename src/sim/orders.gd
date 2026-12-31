@@ -29,6 +29,8 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 			return _gather(sim, side_id, order)
 		&"join":
 			return _join(sim, side_id, order)
+		&"repair":
+			return _repair(sim, side_id, order)
 		&"cancel":
 			return _cancel(sim, side_id, order)
 		&"train":
@@ -87,7 +89,7 @@ static func _attack(sim: Sim, side_id: int, order: Dictionary) -> String:
 	# Something out of sight is attacked where the player last saw it. The answer mustn't depend on
 	# what is really there, or it would give that away.
 	var seen := target != null and sim.can_see(side_id, target)
-	if seen and (target.kind == Entity.Kind.DEPOSIT or target.team == sim.sides[side_id].team) or not seen and not _has_pos(sim, order):
+	if seen and (target.is_landmark() or target.team == sim.sides[side_id].team) or not seen and not _has_pos(sim, order):
 		return "That can't be attacked."
 	var group := _units(sim, side_id, order).filter(func(e: Entity) -> bool:
 		return e.can_act() and (not seen or Combat.can_hit(e, target)))
@@ -137,7 +139,9 @@ static func _build(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var def_id := _def_id(order)
 	if not _has_pos(sim, order):
 		return "That is not on the map."
-	var crew := _workers(sim, side_id, order)
+	if sim.defs.building(def_id).get("hidden", false):
+		return _plant_self(sim, side_id, order, def_id)
+	var crew := _workers(sim, side_id, order, "builds")
 	var emergency: bool = sim.defs.building(def_id).get("role") == "town_hall" and not sim.has_town_hall(side_id)
 	if crew.is_empty() and not emergency and sim.sides[side_id].race != &"orc":
 		return "A worker has to build that."
@@ -156,9 +160,11 @@ static func _gather(sim: Sim, side_id: int, order: Dictionary) -> String:
 		return "There is nothing to mine there."
 	if deposit.def.holds == "core":
 		return "Corepower needs an extractor."
-	var crew := _workers(sim, side_id, order)
-	if crew.is_empty():
+	if _workers(sim, side_id, order).is_empty():
 		return "Only workers can mine."
+	var crew := _workers(sim, side_id, order, "load")
+	if crew.is_empty():
+		return "Only workers that carry Ore can mine."
 	if not Mining.can_mine(sim, side_id, deposit):
 		return "That deposit is taken or empty."
 	for e in crew:
@@ -168,14 +174,46 @@ static func _gather(sim: Sim, side_id: int, order: Dictionary) -> String:
 
 static func _join(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var site := _target(sim, order)
-	if site == null or site.side != side_id or site.kind != Entity.Kind.BUILDING or site.finished:
+	if site == null or site.side != side_id or not site.kind in [Entity.Kind.BUILDING, Entity.Kind.DROP] or site.finished:
 		return "There is nothing to build there."
-	var crew := _workers(sim, side_id, order)
+	var crew := _workers(sim, side_id, order, "builds")
 	if site.self_building:
-		return "That is growing by itself."
+		crew = crew.filter(func(e: Entity) -> bool: return Construction.tends(e))
+		if crew.is_empty():
+			return "That is growing by itself."
 	if crew.is_empty():
 		return "A worker has to build that."
 	_assign(crew, site)
+	return ""
+
+
+static func _repair(sim: Sim, side_id: int, order: Dictionary) -> String:
+	var target := _target(sim, order)
+	if target == null or not Repair.can_mend(sim.sides[side_id], target):
+		return "Only buildings and machines can be repaired."
+	var crew := _workers(sim, side_id, order, "repairs").filter(func(e: Entity) -> bool: return e != target and e.can_act())
+	if crew.is_empty():
+		return "Nothing there can do that."
+	if target.hp >= target.max_hp:
+		return "That is not damaged."
+	for e in crew:
+		e.go_idle()
+		e.order = {type = &"repair", target = target.id}
+	return ""
+
+
+## Sends a worker that turns into a building to where it will stand.
+static func _plant_self(sim: Sim, side_id: int, order: Dictionary, def_id: StringName) -> String:
+	var able := _units(sim, side_id, order).filter(func(e: Entity) -> bool: return e.def.get("plants", "") == String(def_id))
+	if able.is_empty():
+		return "Only a Seed Carrier can plant that."
+	var refused := Construction.can_place(sim, side_id, def_id, order.pos)
+	if refused != "":
+		return refused
+	able.sort_custom(func(a: Entity, b: Entity) -> bool:
+		return a.pos.distance_squared_to(order.pos) < b.pos.distance_squared_to(order.pos))
+	able[0].go_idle()
+	able[0].order = {type = &"build", target = -1, plants = def_id, pos = Construction.snap(sim, sim.defs.building(def_id), order.pos)}
 	return ""
 
 
@@ -272,8 +310,10 @@ static func _def_id(order: Dictionary) -> StringName:
 	return StringName(id) if id is StringName or id is String else &""
 
 
-static func _workers(sim: Sim, side_id: int, order: Dictionary) -> Array[Entity]:
-	return _units(sim, side_id, order).filter(func(e: Entity) -> bool: return e.def["class"] == "worker")
+## The workers in an order, or only those who are any good at something: "load", "builds" or "repairs".
+static func _workers(sim: Sim, side_id: int, order: Dictionary, skill := "") -> Array[Entity]:
+	return _units(sim, side_id, order).filter(func(e: Entity) -> bool:
+		return e.def["class"] == "worker" and (skill == "" or e.def.get(skill, 0) > 0))
 
 
 static func _fighters(group: Array[Entity]) -> Array[Entity]:

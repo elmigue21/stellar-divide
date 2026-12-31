@@ -20,7 +20,7 @@ func test_workers_carry_minerals_home(t: T) -> void:
 			loaded = loaded or worker.carrying > 0.0
 			worked = worked or worker.working
 		t.ok(worked and loaded, "%s digs, then carries" % race)
-		var trips := (deposit.stock - 3000.0) / -Mining.LOAD
+		var trips := (deposit.stock - 3000.0) / -5.0
 		t.ok(trips >= 2.0, "%s keeps going, %.0f loads in 25 s" % [race, trips])
 		t.near(sim.sides[0].ore, 300.0 + 25.0 + 3000.0 - deposit.stock - worker.carrying, 0.01, "%s: all of it arrives" % race)
 
@@ -93,7 +93,7 @@ func test_match_starts_mining(t: T) -> void:
 	var sim := Sim.new(Defs.load_all(), MapGen.generate(3, 2), sides)
 	World.run(sim, 20.0)
 	t.ok(sim.sides[0].ore > 330.0, "the first workers mine at once, %d" % sim.sides[0].ore)
-	t.near(sim.sides[1].ore, 300.0 + 20.0 * (1.0 + Construction.ORC_SALVAGE), 0.01, "orcs, without workers, salvage instead")
+	t.ok(sim.sides[1].ore > 330.0, "and so do the orcs', %d" % sim.sides[1].ore)
 
 
 func test_no_town_hall(t: T) -> void:

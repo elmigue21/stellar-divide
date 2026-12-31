@@ -20,6 +20,8 @@ const PROVOKED_SECONDS := 6.0
 const PROVOKED_REACH := 20.0
 ## How near someone has to be to help a unit under fire.
 const HELP_DISTANCE := 6.0
+## Someone with no friend this near is easy prey.
+const COMPANY := 5.0
 ## How far from its post or from whoever it guards a unit goes after an enemy.
 const ZONE := 10.0
 ## A guard lets its ward get this far away before it follows, and stops this close to it.
@@ -29,7 +31,7 @@ const GUARD_CLOSE := 1.0
 
 static func step(sim: Sim) -> void:
 	for e: Entity in sim.units + sim.structures:
-		if not sim.entities.has(e.id) or e.kind == Entity.Kind.DEPOSIT:
+		if not sim.entities.has(e.id) or e.is_landmark():
 			continue
 		e.since_hit += Sim.DT
 		if e.def_id == Practice.DUMMY:
@@ -54,7 +56,7 @@ static func step(sim: Sim) -> void:
 static func _fight(sim: Sim, e: Entity) -> void:
 	var type: Variant = e.order.get("type")
 	var on_command: bool = type == &"attack"
-	if type == &"move" or type == &"build" or (not on_command and e.def.get("class") == "worker"):
+	if type == &"move" or type == &"build" or type == &"repair" or (not on_command and e.def.get("class") == "worker"):
 		return
 	var scanning := (sim.tick + e.id) % SCAN_STEPS == 0
 	if on_command and not _keep_track(sim, e, scanning):
@@ -204,7 +206,7 @@ static func _harmless(other: Entity) -> bool:
 
 
 static func can_hit(e: Entity, other: Entity) -> bool:
-	if other.kind == Entity.Kind.DEPOSIT or other.team == e.team or other.kind == Entity.Kind.DROP:
+	if other.is_landmark() or other.team == e.team or other.kind == Entity.Kind.DROP:
 		return false
 	return e.def.targets == "both" or (e.def.targets == "air") == other.in_air()
 
@@ -217,6 +219,8 @@ static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
 		amount *= 1.0 + sim.defs.special(&"human_rally_flag").damage
 	match e.def.get("effect", ""):
 		"anti_armor" when victim.def.get("class") in ["heavy", "mech"]:
+			amount *= 1.5
+		"ambush" when victim.kind == Entity.Kind.UNIT and _is_alone(sim, victim):
 			amount *= 1.5
 		"anti_air" when victim.flies:
 			amount *= 2.0
@@ -233,6 +237,10 @@ static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
 	if e.def.has("penalty") and sim.sides[e.side].upgrade_total(sim, "mobile_damage") == 0.0:
 		amount *= 1.0 - e.def.penalty
 	return amount
+
+
+static func _is_alone(sim: Sim, e: Entity) -> bool:
+	return not sim.units_near(e.pos, COMPANY).any(func(other: Entity) -> bool: return other != e and other.team == e.team)
 
 
 static func hit(sim: Sim, e: Entity, victim: Entity) -> void:
@@ -254,7 +262,7 @@ static func _provoke(sim: Sim, victim: Entity, by: Entity) -> void:
 		victim.provoked_left = PROVOKED_SECONDS
 	elif _free_to_answer(sim, victim, by):
 		for e in sim.units_near(victim.pos, HELP_DISTANCE):
-			if e.team == victim.team and _free_to_answer(sim, e, by):
+			if e.team == victim.team and e.def.has("damage") and _free_to_answer(sim, e, by):
 				e.target_id = by.id
 				e.path_short = false
 				e.halt()

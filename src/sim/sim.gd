@@ -47,6 +47,8 @@ func _init(defs_: Defs, map_: MapData, sides_: Array[Side]) -> void:
 		spawn_deposit(pos, &"core_deposit")
 	if map.worldcore != Vector2.INF:
 		spawn_deposit(map.worldcore, &"worldcore")
+	for pos in map.beacons:
+		spawn_beacon(pos)
 	for i in sides.size():
 		spawn(defs.building_for(sides[i].race, "town_hall"), i, map.starts[i])
 		if defs.unit(StringName("%s_worker" % sides[i].race)).is_empty():
@@ -77,9 +79,11 @@ func step() -> void:
 	Aliens.step(self)
 	Movement.step(self)
 	Mining.step(self)
+	Repair.step(self)
 	Construction.step(self)
 	Production.step(self)
 	Upkeep.step(self)
+	Beacons.step(self)
 	Network.step(self)
 	vision.step(self)
 	Victory.step(self)
@@ -163,6 +167,18 @@ func spawn_deposit(pos: Vector2, def_id := &"deposit") -> Entity:
 	return e
 
 
+func spawn_beacon(pos: Vector2) -> Entity:
+	var e := _new_entity(-1, pos)
+	e.def_id = Beacons.ID
+	e.def = Beacons.DEF
+	e.kind = Entity.Kind.BEACON
+	e.radius = Beacons.SIZE / 2.0
+	e.sight = Beacons.SIGHT
+	nav.set_rect(NavGrid.corner(pos, Beacons.SIZE), Beacons.SIZE, true)
+	_add(e)
+	return e
+
+
 ## An orc building on its way down. It becomes a building when it lands.
 func spawn_drop(def_id: StringName, side_id: int, pos: Vector2) -> Entity:
 	var e := _new_entity(side_id, pos)
@@ -235,7 +251,7 @@ func sees_all(side_id: int) -> bool:
 
 ## Aliens (side -1) see whatever comes near them; they never look further.
 func can_see(side_id: int, e: Entity) -> bool:
-	if side_id < 0 or e.kind == Entity.Kind.DEPOSIT or e.team == sides[side_id].team or is_visible(side_id, e.pos):
+	if side_id < 0 or e.is_landmark() or e.team == sides[side_id].team or is_visible(side_id, e.pos):
 		return true
 	if e.kind != Entity.Kind.BUILDING:
 		return false

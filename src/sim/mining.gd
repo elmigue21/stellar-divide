@@ -2,7 +2,6 @@ class_name Mining
 extends RefCounted
 ## Workers digging at deposits and carrying the ore to a town hall.
 
-const LOAD := 5.0
 const DIG_SECONDS := 3.0
 const REACH := 1.2
 ## How far a worker looks for another deposit when its own runs out, and for its first one.
@@ -33,7 +32,7 @@ static func _work(sim: Sim, e: Entity) -> void:
 		send(sim, e, nearest_deposit(sim, e.side, e.pos if deposit == null else deposit.pos))
 		return
 	if e.gap_to(deposit) > REACH:
-		e.dig_left = DIG_SECONDS
+		e.dig_left = e.def.get("dig", DIG_SECONDS)
 		_walk_to(e, deposit)
 		return
 	e.halt()
@@ -41,9 +40,9 @@ static func _work(sim: Sim, e: Entity) -> void:
 	e.working = true
 	e.dig_left -= Sim.DT
 	if e.dig_left <= 0.0001:
-		e.carrying = minf(LOAD, deposit.stock)
+		e.carrying = minf(e.def.load, deposit.stock)
 		deposit.stock -= e.carrying
-		e.dig_left = DIG_SECONDS
+		e.dig_left = e.def.get("dig", DIG_SECONDS)
 
 
 static func _walk_to(e: Entity, place: Entity) -> void:
@@ -55,10 +54,10 @@ static func _walk_to(e: Entity, place: Entity) -> void:
 static func send(_sim: Sim, e: Entity, deposit: Entity) -> void:
 	e.go_idle()
 	e.mines_id = -1
-	if deposit != null:
+	if deposit != null and e.def.get("load", 0) > 0:
 		e.order = {type = &"gather", target = deposit.id}
 		e.mines_id = deposit.id
-		e.dig_left = DIG_SECONDS
+		e.dig_left = e.def.get("dig", DIG_SECONDS)
 
 
 ## Sends a worker back to what it was mining before it was called away.

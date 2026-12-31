@@ -261,7 +261,7 @@ func _enemies_at(spot: Vector2, distance: float) -> bool:
 
 
 func _is_enemy(e: Entity) -> bool:
-	return e.team != _side.team and e.kind != Entity.Kind.DEPOSIT and _sim.can_see(_side.id, e)
+	return e.team != _side.team and not e.is_landmark() and _sim.can_see(_side.id, e)
 
 
 # --- Training ---

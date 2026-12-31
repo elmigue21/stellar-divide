@@ -45,23 +45,25 @@ func test_train_refusals(t: T) -> void:
 func test_army_cap(t: T) -> void:
 	var sim := _rich()
 	var barracks := sim.spawn(ACADEMY, 0, SPOT)
-	for i in 58:
+	for i in 6:
+		sim.spawn(&"human_supply_relay", 0, Vector2(60 + i * 3, 30))
+	for i in 78:
 		sim.spawn(VANGUARD, 0, Vector2(50 + i % 8, 50 + i / 8))
 	var order := {type = &"train", target = barracks.id, def = VANGUARD}
-	t.eq(sim.issue(0, order), "", "59th")
-	t.eq(sim.issue(0, order), "", "60th")
-	t.ok(sim.issue(0, order) != "", "61st refused, counting the queue")
+	t.eq(sim.issue(0, order), "", "79th")
+	t.eq(sim.issue(0, order), "", "80th")
+	t.ok(sim.issue(0, order) != "", "81st refused, counting the queue")
 	var hall := World.of(sim, 0, &"human_command_nexus")[0]
 	t.eq(sim.issue(0, {type = &"train", target = hall.id, def = &"human_worker"}), "", "workers are separate")
 
 
 func test_worker_cap(t: T) -> void:
 	var sim := _rich()
-	for i in 7:
+	for i in 11:
 		sim.spawn(&"human_worker", 0, Vector2(50 + i, 50))
 	var order := {type = &"train", target = World.of(sim, 0, &"human_command_nexus")[0].id, def = &"human_worker"}
-	t.eq(sim.issue(0, order), "", "12th")
-	t.ok(sim.issue(0, order) != "", "13th refused")
+	t.eq(sim.issue(0, order), "", "16th")
+	t.ok(sim.issue(0, order) != "", "17th refused")
 
 
 func test_queue_limit_and_refund(t: T) -> void:
@@ -98,6 +100,7 @@ func test_walled_in_barracks_waits(t: T) -> void:
 func test_research(t: T) -> void:
 	var sim := _rich()
 	sim.sides[0].ore = 1000
+	sim.sides[0].corepower = 1000
 	var lab := sim.spawn(COMPLEX, 0, SPOT)
 	var other := sim.spawn(COMPLEX, 0, Vector2(40.5, 30.5))
 	var research := func(where: Entity, id: StringName) -> String:

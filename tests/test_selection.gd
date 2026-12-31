@@ -189,13 +189,13 @@ func test_bases_in_turn(t: T) -> void:
 
 func test_how_many_to_queue(t: T) -> void:
 	var s := _mine([&"human_war_academy"])
-	s.state.own = {ore = 100000.0, army = 0, workers = 0, buildings = {1: {queue = []}}}
+	s.state.own = {ore = 100000.0, corepower = 0.0, army = 0, supply = 80, workers = 0, buildings = {1: {queue = []}}}
 	t.eq(s.how_many(1, VANGUARD), 5, "a whole queue")
 	s.state.own.buildings[1].queue = [1, 2, 3]
 	t.eq(s.how_many(1, VANGUARD), 2, "what is left of it")
 	s.state.own.ore = float(s.defs.unit(VANGUARD).cost)
 	t.eq(s.how_many(1, VANGUARD), 1, "what can be paid")
-	s.state.own = {ore = 100000.0, army = 58, workers = 0, buildings = {}}
+	s.state.own = {ore = 100000.0, corepower = 0.0, army = 58, supply = 60, workers = 0, buildings = {}}
 	t.eq(s.how_many(1, VANGUARD), 2, "what the army has room for")
 	s.state.own.army = 60
 	t.eq(s.how_many(1, VANGUARD), 1, "always one, so the host can say why not")

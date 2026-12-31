@@ -16,12 +16,85 @@ func test_camps_guard_far_deposits(t: T) -> void:
 			sides.append(Side.make(i, i, &"human", str(i)))
 		var map := MapGen.generate(map_seed, 3)
 		var sim := Sim.new(Defs.load_all(), map, sides)
-		for spot in map.deposits:
-			var guards := _aliens(sim).filter(func(e: Entity) -> bool: return e.pos.distance_to(spot) < 6.0)
-			var at_start := map.starts.any(func(p: Vector2) -> bool: return p.distance_to(spot) < 12.0)
-			var middle := spot.distance_to(Vector2.ONE * map.size / 2.0) < 3.0
-			t.eq(guards.size(), 0 if at_start else (6 if middle else 4), "map %d deposit at %s" % [map_seed, spot])
+		for spot in map.all_deposits():
+			var guards := _aliens(sim).filter(func(e: Entity) -> bool: return e.pos.distance_to(spot) < 9.5)
+			var at_start := map.starts.any(func(p: Vector2) -> bool: return p.distance_to(spot) < 13.0)
+			t.ok(guards.is_empty() == at_start, "map %d deposit at %s" % [map_seed, spot])
 		t.ok(_aliens(sim).all(func(e: Entity) -> bool: return sim.nav.is_walkable(e.pos)), "on open ground")
+
+
+func test_three_kinds_of_camp_and_the_middle(t: T) -> void:
+	var sides: Array[Side] = []
+	for i in 3:
+		sides.append(Side.make(i, i, &"human", str(i)))
+	var map := MapGen.generate(1, 3)
+	var sim := Sim.new(Defs.load_all(), map, sides)
+	var camps := map.camps.map(func(camp: Vector2) -> Array:
+		var kinds := {}
+		for e: Entity in _aliens(sim):
+			if e.home.distance_to(camp) < Aliens.CAMP:
+				kinds[e.def_id] = true
+		return kinds.keys())
+	t.ok(camps.slice(0, 3).any(func(c: Array) -> bool: return c.has(LARGE)), "a pack led by a Thornbeast")
+	t.ok(camps.slice(0, 3).any(func(c: Array) -> bool: return c.has(&"alien_wraith")), "Nexus Wraiths")
+	t.ok(camps.slice(0, 3).any(func(c: Array) -> bool: return c.has(&"alien_nest") and c.has(&"alien_hive")), "a nest")
+	t.ok(camps[3].has(&"alien_ray") and camps[3].has(LARGE) and camps[3].has(SMALL), "all sorts in the middle")
+
+
+func test_lurkers_pick_on_the_lonely(t: T) -> void:
+	var sim := World.make()
+	var lurker := Aliens.spawn(sim, SMALL, Vector2(50, 50))
+	var man := sim.spawn(VANGUARD, 0, Vector2(51, 50))
+	t.near(Combat.damage(sim, lurker, man), 12.0, 0.001, "half as much again to someone alone")
+	sim.spawn(VANGUARD, 0, Vector2(54, 50))
+	t.near(Combat.damage(sim, lurker, man), 8.0, 0.001, "not with a friend near")
+
+
+func test_nests_hatch(t: T) -> void:
+	var sim := World.make()
+	var nest := Aliens.spawn(sim, &"alien_nest", Vector2(50, 50))
+	World.run(sim, 14.0)
+	t.eq(_aliens(sim).size(), 1, "nothing yet")
+	World.run(sim, 2.0)
+	t.eq(_aliens(sim).size(), 2, "one after 15 s")
+	World.run(sim, 110.0)
+	t.eq(_aliens(sim).size(), 7, "at most six")
+	t.eq(nest.pos, Vector2(50, 50), "and nobody shoves the nest aside")
+	sim.remove(nest.id)
+	World.run(sim, 20.0)
+	t.eq(_aliens(sim).size(), 6, "none without it")
+
+
+func test_a_nest_under_attack_is_defended(t: T) -> void:
+	var sim := World.make()
+	var nest := Aliens.spawn(sim, &"alien_nest", Vector2(50, 50))
+	var hive := Aliens.spawn(sim, &"alien_hive", Vector2(48, 50))
+	var gun := sim.spawn(&"human_marksman", 0, Vector2(60.5, 50))
+	World.run(sim, 0.3)
+	Combat.hit(sim, gun, nest)
+	t.eq(hive.target_id, gun.id, "the swarm comes out")
+
+
+func test_rays_and_wraiths(t: T) -> void:
+	var sim := World.make()
+	var ray := Aliens.spawn(sim, &"alien_ray", Vector2(50, 50))
+	var man := sim.spawn(VANGUARD, 0, Vector2(52, 50))
+	var jet := sim.spawn(&"human_interceptor", 0, Vector2(52, 51))
+	t.ok(not Combat.can_hit(man, ray) and Combat.can_hit(jet, ray), "a ray is out of a sword's reach")
+	Combat.hit(sim, ray, man)
+	t.ok(man.hp < man.max_hp and jet.hp < jet.max_hp, "but hits the ground and the air")
+	var wraith := Aliens.spawn(sim, &"alien_wraith", Vector2(58, 50))
+	Combat.hit(sim, wraith, man)
+	t.ok(man.slow_left > 0.0, "a wraith slows")
+
+
+func test_energy_pays_corepower(t: T) -> void:
+	var sim := World.make()
+	var before := sim.sides[0].corepower
+	Combat.hurt(sim, Aliens.spawn(sim, &"alien_wraith", Vector2(50, 50)), 9999.0, 0)
+	t.eq(sim.sides[0].corepower, before + 40.0, "40 for a wraith")
+	Combat.hurt(sim, Aliens.spawn(sim, &"alien_ray", Vector2(50, 50)), 9999.0, 0)
+	t.eq(sim.sides[0].corepower, before + 140.0, "100 for a ray")
 
 
 func test_attack_who_comes_close(t: T) -> void:

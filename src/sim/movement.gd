@@ -189,7 +189,7 @@ static func move_by(sim: Sim, e: Entity, offset: Vector2) -> void:
 
 
 static func _separate(sim: Sim, e: Entity) -> void:
-	if e.anchored or not e.can_act():
+	if e.anchored or not e.can_act() or e.def.speed == 0:
 		return
 	var push := Vector2.ZERO
 	var nudge := Vector2.ZERO

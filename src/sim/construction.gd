@@ -15,17 +15,25 @@ const WORK_REACH := 1.2
 const HAUL_REACH := 3.5
 const HAUL_ROOM := 2.2
 const CANCEL_REFUND := 0.75
+## How much faster something falls for every orc worker at the mark.
+const GUIDED := 0.5
 
 
 static func step(sim: Sim) -> void:
 	_pay_income(sim)
-	var crews: Dictionary[int, int] = {}
+	# For each site: what everyone there is worth together, and what the best of them is.
+	var crews: Dictionary[int, Vector2] = {}
 	for e in sim.units:
 		if e.order.get("type") == &"build":
-			_tend(sim, e, crews)
+			if e.order.has("plants"):
+				_take_root(sim, e)
+			else:
+				_tend(sim, e, crews)
 	for site in sim.structures.duplicate():
 		if site.kind == Entity.Kind.BUILDING and not site.finished:
-			_raise(sim, site, maxi(crews.get(site.id, 0), 1 if site.self_building else 0))
+			_raise(sim, site, crews.get(site.id, Vector2.ONE if site.self_building else Vector2.ZERO))
+		elif site.kind == Entity.Kind.DROP and crews.has(site.id):
+			site.progress = minf(1.0, site.progress + minf(crews[site.id].x, MOST_WORKERS) * GUIDED * Sim.DT / site.def.time)
 
 
 static func _pay_income(sim: Sim) -> void:
@@ -36,6 +44,9 @@ static func _pay_income(sim: Sim) -> void:
 	mined.resize(sim.sides.size())
 	drawn.resize(sim.sides.size())
 	for e in sim.structures:
+		if e.kind == Entity.Kind.BUILDING and e.finished and e.def.has("income"):
+			sim.sides[e.side].ore += e.def.income * Sim.DT
+			sim.sides[e.side].tally.mined += e.def.income * Sim.DT
 		if e.kind != Entity.Kind.BUILDING or not e.finished or not e.connected or not e.def.role in ["resource", "core"]:
 			continue
 		var deposit: Entity = sim.entities.get(e.deposit_id)
@@ -61,24 +72,55 @@ static func _pay_income(sim: Sim) -> void:
 
 
 ## Counts a worker towards its site if it is close enough, else keeps it walking there.
-static func _tend(sim: Sim, worker: Entity, crews: Dictionary[int, int]) -> void:
+static func _tend(sim: Sim, worker: Entity, crews: Dictionary[int, Vector2]) -> void:
 	var site: Entity = sim.entities.get(worker.order.target)
 	if site == null or site.finished:
 		_next_site(sim, worker)
-	elif worker.gap_to(site) <= WORK_REACH and worker.def.race == "elf":
+	elif worker.gap_to(site) <= WORK_REACH and worker.def.race == "elf" and not (site.self_building and tends(worker)):
 		# Planted. The vine does the rest.
 		site.self_building = true
-		_next_site(sim, worker)
+		if not tends(worker):
+			_next_site(sim, worker)
 	elif worker.gap_to(site) <= (HAUL_REACH if worker.def.race == "dwarf" else WORK_REACH):
 		if worker.def.race == "dwarf" and _backs_off(sim, worker, site):
-			crews[site.id] = crews.get(site.id, 0) + 1
+			_count(crews, site, worker)
 			return
 		worker.halt()
 		worker.working = true
 		worker.facing = (site.pos - worker.pos).angle()
-		crews[site.id] = crews.get(site.id, 0) + 1
+		_count(crews, site, worker)
 	elif worker.path.is_empty():
 		Movement.send(worker, site.pos)
+
+
+static func _count(crews: Dictionary[int, Vector2], site: Entity, worker: Entity) -> void:
+	var so_far: Vector2 = crews.get(site.id, Vector2.ZERO)
+	crews[site.id] = Vector2(so_far.x + worker.def.builds, maxf(so_far.y, worker.def.builds))
+
+
+## Whether an elf stays with what it planted, to make it grow faster.
+static func tends(worker: Entity) -> bool:
+	return worker.def.race == "elf" and worker.def.get("builds", 0) > 1
+
+
+## A Seed Carrier walks to its spot and becomes what it carries.
+static func _take_root(sim: Sim, e: Entity) -> void:
+	var spot: Vector2 = e.order.pos
+	if e.pos.distance_to(spot) > WORK_REACH + sim.defs.building(e.order.plants).size / 2.0:
+		if e.path.is_empty():
+			Movement.send(e, spot)
+		return
+	var def_id: StringName = e.order.plants
+	if can_place(sim, e.side, def_id, spot) != "":
+		e.go_idle()
+		return
+	sim.sides[e.side].pay(sim.defs.building(def_id))
+	sim.transform(e, def_id, spot)
+	e.finished = false
+	e.progress = 0.0
+	e.hp = e.max_hp * START_HEALTH
+	e.self_building = true
+	clear_ground(sim)
 
 
 ## Goes on to the next site it was given, or back to what it did before.
@@ -86,7 +128,7 @@ static func _next_site(sim: Sim, worker: Entity) -> void:
 	var later: Array = worker.order.get("later", [])
 	while not later.is_empty():
 		var id: int = later.pop_front()
-		if sim.entities.has(id) and not sim.entities[id].finished and not sim.entities[id].self_building:
+		if sim.entities.has(id) and not sim.entities[id].finished and (not sim.entities[id].self_building or tends(worker)):
 			worker.go_idle()
 			worker.order = {type = &"build", target = id, later = later}
 			return
@@ -104,11 +146,13 @@ static func _backs_off(sim: Sim, worker: Entity, site: Entity) -> bool:
 	return not worker.path.is_empty() and worker.gap_to(site) < HAUL_ROOM
 
 
-static func _raise(sim: Sim, site: Entity, crew: int) -> void:
-	if crew == 0:
+static func _raise(sim: Sim, site: Entity, crew: Vector2) -> void:
+	if crew == Vector2.ZERO:
 		return
-	# Only humans build faster together.
-	var rate := 1.0 + 0.5 * (mini(crew, MOST_WORKERS) - 1) if site.def.race == "human" else 1.0
+	# Only humans build faster together. For the others the best worker there counts.
+	var rate := 1.0 + 0.5 * (minf(crew.x, MOST_WORKERS) - 1.0) if site.def.race == "human" else 1.0 + 0.5 * (crew.y - 1.0)
+	if site.def.race == "elf":
+		rate = maxf(1.0, crew.y)
 	var gain := minf(rate * Sim.DT / site.def.time, 1.0 - site.progress)
 	site.progress += gain
 	site.hp = minf(site.hp + gain * (1.0 - START_HEALTH) * site.max_hp, site.max_hp)
@@ -136,7 +180,7 @@ static func can_place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) 
 		return "That is not on the map."
 	if not sim.is_visible(side_id, spot):
 		return "You can't see that spot."
-	if side.race == &"elf" and def.role != "town_hall" and not Network.covers(sim, side_id, spot, footprint):
+	if side.race == &"elf" and not def.role in ["town_hall", "seed"] and not Network.covers(sim, side_id, spot, footprint):
 		return "Your roots haven't spread there."
 	var deposit := deposit_at(sim, spot, footprint)
 	if def.role in ["resource", "core"]:

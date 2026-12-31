@@ -28,7 +28,7 @@ static func _refresh(sim: Sim, side_id: int) -> void:
 	var nodes: Array[Dictionary] = []
 	var members: Array[Entity] = []
 	for e in sim.structures:
-		if e.side == side_id:
+		if e.side == side_id and e.kind != Entity.Kind.BEACON:
 			members.append(e)
 			if e.finished:
 				nodes.append({id = e.id, pos = e.pos, roots = e.roots, heart = e.def.get("role") in ["town_hall", "seed"]})
@@ -77,7 +77,7 @@ static func _joined(nodes: Array[Dictionary]) -> Dictionary[int, bool]:
 static func covers(sim: Sim, side_id: int, pos: Vector2, size := 0, some_day := false) -> bool:
 	var patches: Array[Vector3] = []
 	for e in sim.structures:
-		if e.side == side_id and e.finished and e.connected:
+		if e.side == side_id and e.kind != Entity.Kind.BEACON and e.finished and e.connected:
 			patches.append(Vector3(e.pos.x, e.pos.y, reach(full(e.def)) if some_day else reach(e.roots)))
 	return holds(patches, pos, size)
 

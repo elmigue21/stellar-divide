@@ -3,8 +3,8 @@ extends RefCounted
 
 func test_human_roster(t: T) -> void:
 	var d := Defs.load_all()
-	t.eq(d.ids_for(&"human", &"building").size(), 9, "buildings")
-	t.eq(d.ids_for(&"human", &"unit").size(), 12, "11 army units + worker")
+	t.eq(d.ids_for(&"human", &"building").size(), 12, "buildings")
+	t.eq(d.ids_for(&"human", &"unit").size(), 16, "11 on the ground, 2 in the air, 3 workers")
 	t.eq(d.unit(&"human_vanguard").cost, 50, "cost")
 	t.eq(d.unit(&"human_marksman").effect, "anti_armor", "effect")
 	t.eq(d.building(&"human_skywatch_battery").targets, "air", "air tower")
@@ -13,9 +13,9 @@ func test_human_roster(t: T) -> void:
 func test_every_race_is_complete(t: T) -> void:
 	var d := Defs.load_all()
 	for race: StringName in [&"human", &"elf", &"dwarf", &"orc"]:
-		t.eq(d.ids_for(race, &"building").size(), 9, "%s buildings" % race)
-		t.eq(d.ids_for(race, &"unit").size(), 11 if race == &"orc" else 12, "%s units" % race)
-		t.eq(d.ids_for(race, &"upgrade").size(), 5, "%s upgrades" % race)
+		t.eq(d.ids_for(race, &"building").size(), 14 if race == &"dwarf" else 12, "%s buildings" % race)
+		t.eq(d.ids_for(race, &"unit").size(), 16, "%s units" % race)
+		t.eq(d.ids_for(race, &"upgrade").size(), 7, "%s upgrades" % race)
 
 
 func test_references_exist(t: T) -> void:

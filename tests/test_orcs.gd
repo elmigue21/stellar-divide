@@ -72,7 +72,7 @@ func test_blocked_landing_is_refunded(t: T) -> void:
 	sim.spawn(&"human_bastion_turret", 1, Vector2(26, 16)).def = {name = "", role = "", size = 2.0}
 	World.run(sim, 13.0)
 	t.eq(World.of(sim, 0, PIT).size(), 0, "nothing lands")
-	t.near(sim.sides[0].ore, before + 150 + 13 * (1 + Construction.ORC_SALVAGE), 0.1, "full refund plus the trickle")
+	t.near(sim.sides[0].ore, before + 150 + 13 * Construction.BASE_INCOME, 0.1, "full refund plus the trickle")
 
 
 func test_troops_fall(t: T) -> void:

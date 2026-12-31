@@ -2,7 +2,7 @@ class_name Entity
 extends RefCounted
 ## Anything that stands on the map.
 
-enum Kind { UNIT, BUILDING, SPECIAL, DEPOSIT, DROP }
+enum Kind { UNIT, BUILDING, SPECIAL, DEPOSIT, DROP, BEACON }
 
 const RADIUS := { "worker": 0.4, "light": 0.4, "heavy": 0.6, "mech": 1.0, "air": 1.0 }
 ## How far beyond that they keep friends away: arms, shields and weapons stick out. Workers hurry past each other.
@@ -38,7 +38,7 @@ var self_building := false
 ## What a deposit has left, and which deposit a resource building sits on.
 var stock := 0.0
 var deposit_id := -1
-## Minerals a worker has on it, how long until the next load is dug, and the deposit it goes back to.
+## Ore a worker has on it, how long until the next load is dug, and the deposit it goes back to.
 var carrying := 0.0
 var dig_left := 0.0
 var mines_id := -1
@@ -65,6 +65,8 @@ var root_left := 0.0
 var root_wait := 0.0
 ## Where an alien belongs.
 var home := Vector2.ZERO
+## Until a nest's next hatchling.
+var hatch_left := 0.0
 ## Dug in: can't move, takes half damage.
 var anchored := false
 ## Busy detaching or anchoring, and what it turns into ("" to switch `anchored`).
@@ -125,6 +127,11 @@ func move_speed() -> float:
 
 func is_structure() -> bool:
 	return kind != Kind.UNIT
+
+
+## Part of the land, which nothing can harm.
+func is_landmark() -> bool:
+	return kind in [Kind.DEPOSIT, Kind.BEACON]
 
 
 ## Distance between the edges of two things; 0 when touching.

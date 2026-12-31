@@ -10,7 +10,13 @@ var cores: Array[Vector2] = []
 var worldcore := Vector2.INF
 ## Places guarded by aliens. The last one is the big camp in the middle.
 var camps: Array[Vector2] = []
+## What lives at each camp, one for every entry in `camps`.
+var dens: Array[StringName] = []
+var beacons: Array[Vector2] = []
+## Everything nobody can walk through. What isn't woods or water is rock.
 var blocked: Array[Vector2i] = []
+var woods: Array[Vector2i] = []
+var water: Array[Vector2i] = []
 
 
 func all_deposits() -> Array[Vector2]:
