@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.8")
 
 Session="*res://src/net/session.gd"
 Sound="*res://src/ui/sound.gd"
+FullScreen="*res://src/ui/full_screen.gd"
 
 [display]
 

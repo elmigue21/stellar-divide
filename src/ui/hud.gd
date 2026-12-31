@@ -691,6 +691,7 @@ func _make_menu(screen: Control) -> void:
 		box.add_child(open)
 	_state.own_changed.connect(_show_helps)
 	_show_helps()
+	box.add_child(FullScreen.button())
 	box.add_child(VolumeSliders.new())
 	var give_up := Button.new()
 	give_up.text = "Surrender"

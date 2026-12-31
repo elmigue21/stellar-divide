@@ -115,11 +115,34 @@ func _play() -> void:
 		_finish(1 if failures > 0 else 0)
 		return
 	await _shortcuts(game, sim)
+	await _click_all_over(game, sim)
 	await _controls(game, sim)
 	await _battle(game, sim)
 	_check_sounds()
 	print("%d failed" % failures)
 	_finish(1 if failures > 0 else 0)
+
+
+## Buildings can be clicked at every corner and on the roof, and not on the grass beside them.
+func _click_all_over(game: Node, sim: Sim) -> void:
+	for id: StringName in [&"human_command_nexus", &"human_war_academy", &"human_aerospace_command"]:
+		var building: Entity = _own(sim, id)[0]
+		game.rig.look_at_spot(building.pos)
+		await _frames(3)
+		var half: float = building.def.size / 2.0
+		var middle := Vector3(building.pos.x, 0, building.pos.y)
+		for corner: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+			var under: int = game.entity_at(game.rig.camera.unproject_position(middle + Vector3(corner.x, 0, corner.y) * half * 0.9))
+			check(under == building.id or game.selection.is_unit(under), "%s at its corner %s" % [id, corner])
+		var beside: int = game.entity_at(game.rig.camera.unproject_position(middle + Vector3(0, 0, half + 0.8)))
+		check(beside != building.id, "%s ends where it ends" % id)
+		var roof: Vector2 = game.rig.camera.unproject_position(middle + Vector3(0, game._views[building.id].height * 0.6, 0))
+		game.selection.pick([])
+		await _click(roof)
+		check(game.selection.ids == [building.id] or game.selection.is_unit(game.selection.ids[0]), "a click on the roof of %s" % id)
+	await _key(KEY_ESCAPE)
+	await _shot("k7_menu")
+	await _key(KEY_ESCAPE)
 
 
 ## Alone in a match: puts up an attack dummy, attacks it, then times a big fight.

@@ -75,7 +75,10 @@ func _add_volumes() -> void:
 	panel.grow_vertical = GROW_DIRECTION_BEGIN
 	panel.offset_right = -16.0
 	panel.offset_bottom = -16.0
-	panel.add_child(VolumeSliders.new())
+	var box := VBoxContainer.new()
+	box.add_child(FullScreen.button())
+	box.add_child(VolumeSliders.new())
+	panel.add_child(box)
 	add_child(panel)
 
 

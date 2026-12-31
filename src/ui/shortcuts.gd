@@ -27,7 +27,8 @@ const HELP := [
 	["Camera", [["Space", "Go to the selection"], ["Backspace", "Next base"], ["N", "Latest alert"],
 			["Ctrl + F1-F8", "Save this view"], ["F1-F8", "Back to a saved view"], ["Arrows, screen edge", "Move"],
 			["Mouse wheel", "Zoom"]]],
-	["Screens", [["F9", "Objectives"], ["F10", "Menu"], ["F11", "Scoreboard"], ["F12", "This help"]]],
+	["Screens", [["F9", "Objectives"], ["F10", "Menu"], ["F11", "Scoreboard"], ["F12", "This help"],
+			["Alt + Enter", "Full screen on or off"]]],
 ]
 
 
