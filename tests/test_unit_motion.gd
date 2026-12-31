@@ -153,6 +153,24 @@ func test_what_walks_on_fours_falls_on_its_side(t: T) -> void:
 			view.free()
 
 
+## Its stalk goes limp and its head comes down beside its roots; what others carry comes to lie beside them.
+func test_the_dead_lie_on_the_ground(t: T) -> void:
+	for def_id: StringName in [&"elf_carnivora", &"human_demolisher"]:
+		for seed_value in [0, 1, 2, 3]:
+			var view := EntityView.make(def_id, Defs.load_all(), 0)
+			view.motion._seed = seed_value * 1.618
+			_run(view, 0.2, 0.0)
+			view.die()
+			while view.motion._death < UnitMotion.FALL + 0.4:
+				_run(view, DT, 0.0)
+			var low := _lowest(view, "Turret")
+			t.ok(low > -0.08, "%s: what it carries lies on the ground, not in it: %.2f" % [def_id, low])
+			if def_id == &"elf_carnivora":
+				t.ok(low < 0.08, "its head is down: %.2f" % low)
+				t.ok(_lowest(view, "Leg?") > -0.08 and absf(view.motion._model.rotation.z) < 0.3, "its roots stay on the ground")
+			view.free()
+
+
 func test_every_model_can_move(t: T) -> void:
 	var defs := Defs.load_all()
 	for id: StringName in defs.units.keys() + defs.buildings.keys() + defs.specials.keys():

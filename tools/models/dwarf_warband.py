@@ -230,7 +230,7 @@ def dwarf_mountainbreaker(m):
         over(c, step(0.007, 0.004, (frame(q) - 0.004).abs()), gilt)
     m.part("ArmR", "Main", lambda p: block(head(p), size, 0.040, bevel=0.010), paint, 260,
            lambda p: -0.012 * step(0.003, -0.003, frame(head(p))) + 0.007 * step(0.004, -0.001, sign(head(p))) * step(0.003, -0.003, frame(head(p))), 130, 1.4)
-    d.boots()
+    d.boots(1.6, 0.108, 0.05)
 
 
 @sculpture
@@ -259,6 +259,7 @@ def dwarf_thunderer(m):
 def dwarf_longshot(m):
     """A hooded hunter: lit goggles, a brown cloak to the ground and a rifle longer than he is tall."""
     d = quiet(m)
+    m.thrift = 0.80
     d.torso()
     d.tabard()
     d.pads(0.96)
@@ -286,7 +287,7 @@ def dwarf_longshot(m):
     d.box("ArmR", f, (0.070, -0.180, 0), (0.024, 0.030, 0.014), 0.006, tris=30)
     d.pipe("ArmR", f, 0.118, 0, -0.34, -0.12, 0.034, 0, (-0.33,), tris=70)
     d.pipe("ArmR", f, 0.118, 0, -0.14, -0.03, 0.056, 0.80, (-0.045,), tris=110, light=hexa("45f0e6"), band=0.012)
-    d.boots()
+    d.boots(2.0, 0.108, 0.05)
 
 
 @sculpture

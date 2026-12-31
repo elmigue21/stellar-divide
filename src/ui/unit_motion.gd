@@ -14,6 +14,10 @@ const FALL := 1.0
 const SINK := 1.4
 ## How far over something on all fours rolls when it dies.
 const ROLL := 1.4
+## How far over a limp stalk hangs.
+const WILT := 1.15
+## The share of a root's cycle that it holds the ground, as figure.gdshaderinc has it.
+const ROOT_HOLD := 0.5
 
 ## Poses are [arm raise, arm sweep, twist, lean, push, crouch, other arm]; push and crouch are
 ## shares of the leg. Each attack is a wind-up pose and a strike pose. An eighth number rolls the
@@ -116,6 +120,11 @@ var _fall_side := 1.0
 var _on_fours := false
 ## How high it has to lie for nothing to stick through the ground.
 var _lying := 0.0
+## Creeps on roots instead of walking: how far out they hold the ground, or 0 for legs.
+var _roots := 0.0
+## How far what it carries turns as it falls, so as to lie on the ground instead of in it.
+var _droop := 0.4
+static var _droops := {}
 
 
 func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapon := {}) -> void:
@@ -162,6 +171,11 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 		_body.set_instance_shader_parameter("build", Vector4(_waist, shoulder, height * 0.24, _rest[_body].origin.y))
 	_on_fours = _has_legs and _arms[1] is MeshInstance3D and _rest[_arms[1]].origin.y + _arms[1].mesh.get_aabb().position.y < height * 0.05
 	loose = LooseParts.new(model)
+	if _has_legs:
+		# Legs stand; roots spread much wider than they are high.
+		var box: AABB = _legs[0].mesh.get_aabb()
+		if box.size.x > box.size.y * 2.0:
+			_roots = 0.6 * maxf(-box.position.x, box.end.x)
 	for i in 2:
 		if _legs[i] != null:
 			_bends[i] = LegJoints.of(_legs[i].mesh)
@@ -219,6 +233,40 @@ func die() -> void:
 	_fall_side = 1.0 if fmod(_seed * 3.0, 2.0) < 1.3 else -1.0
 	if _on_fours:
 		_lying = -_lowest(Basis(Vector3.RIGHT, ROLL * _fall_side))
+	elif _turret is MeshInstance3D:
+		_droop = _find_droop()
+
+
+## The least turn of what it carries that keeps it out of the ground once it has fallen. A limp head comes right down to it.
+func _find_droop() -> float:
+	var key := [_turret.mesh, _fall_side, _seed > 5.0]
+	if not _droops.has(key):
+		var points := PackedVector3Array()
+		for i: int in _turret.mesh.get_surface_count():
+			var all: PackedVector3Array = _turret.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for k in range(0, all.size(), 3):
+				points.append(all[k])
+		var was := _death
+		_death = FALL
+		var best := 0.4
+		var least := INF
+		for k in 31:
+			# Outwards from its usual turn, to one side and the other.
+			_droop = 0.4 + 0.1 * ceilf(k * 0.5) * (1.0 if k % 2 == 1 else -1.0)
+			_fall()
+			var at := _model.transform * _turret.transform
+			var low := INF
+			for p in points:
+				low = minf(low, (at * p).y)
+			var off := absf(low - 0.02) if _roots > 0.0 else maxf(0.0, -0.03 - low)
+			if off < least - 0.001:
+				least = off
+				best = _droop
+		_droops[key] = best
+		_death = was
+		_droop = best
+		_fall()
+	return _droops[key]
 
 
 ## The lowest point of the whole model once it is turned this way.
@@ -335,8 +383,8 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 	var pose := _action(delta, working)
 
 	# Steps are as long as the ground covered, so planted feet stay put.
-	var reach := _leg * lerpf(0.55, 0.42, weight)
-	var planted := lerpf(0.34, 0.6, weight)
+	var reach := _leg * lerpf(0.55, 0.42, weight) if _roots == 0.0 else _roots * 0.5
+	var planted := lerpf(0.34, 0.6, weight) if _roots == 0.0 else ROOT_HOLD
 	var before := phase
 	phase = fposmod(phase + speed * delta * planted / (2.0 * reach), 1.0)
 	if speed > 0.3 and int(before * 2.0) != int(phase * 2.0):
@@ -381,7 +429,10 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 		_place(_turret, upper, Basis(Vector3.UP, aim) * Basis(Vector3.BACK, pitch), Basis(Vector3.UP, aim) * kick)
 	if _has_legs:
 		for i in 2:
-			_step(i, fposmod(phase + 0.5 * i, 1.0), planted, reach, hips, alert)
+			if _roots > 0.0:
+				_creep(i, fposmod(phase + 0.5 * i, 1.0), reach, hips)
+			else:
+				_step(i, fposmod(phase + 0.5 * i, 1.0), planted, reach, hips, alert)
 	_carry_loose(delta)
 
 
@@ -443,6 +494,13 @@ func _step(i: int, at: float, planted: float, reach: float, hips: Vector3, alert
 	var leg := _legs[i]
 	leg.transform = Transform3D(Basis(Vector3.RIGHT, hips.z / _leg) * Basis(Vector3.BACK, swing) * _rest[leg].basis, _rest[leg].origin)
 	leg.set_instance_shader_parameter("bend", Vector4(fold, foot.z - swing - fold, joints.ankle.y, 2.0))
+
+
+## Lets the three roots of one side reach out, take hold and pull in turn. They hold on while the body dips and lunges.
+func _creep(i: int, at: float, reach: float, hips: Vector3) -> void:
+	_legs[i].transform = _rest[_legs[i]]
+	_legs[i].set_instance_shader_parameter("bend", Vector4(at, reach * _going, _leg * 0.6 * _going, 4.0))
+	_legs[i].set_instance_shader_parameter("build", Vector4(-hips.x, -hips.y, -hips.z, _roots))
 
 
 ## The angle forwards from straight down.
@@ -566,8 +624,16 @@ func _spring(now: Vector2, target: float, delta: float) -> Vector2:
 ## Knees give way, it topples faster and faster, bounces once, lies still, then sinks.
 func _die_away(delta: float) -> void:
 	_death += delta / lerpf(0.85, 1.5, weight) if _death < FALL else delta
+	_fall()
+
+
+## How it lies at this moment of its death.
+func _fall() -> void:
 	if _on_fours:
 		_roll_over()
+		return
+	if _roots > 0.0:
+		_wilt()
 		return
 	var buckle := smoothstep(0.0, 0.3, _death)
 	var u := clampf((_death - 0.18) / 0.55, 0.0, 1.0)
@@ -597,7 +663,31 @@ func _die_away(delta: float) -> void:
 			_legs[i].transform = Transform3D(Basis(Vector3.BACK, bent) * _rest[_legs[i]].basis, _rest[_legs[i]].origin)
 			_legs[i].set_instance_shader_parameter("bend", Vector4(-2.0 * bent, bent, _bends[i].ankle.y, 2.0))
 	if _turret != null:
-		_place(_turret, upper, Basis(Vector3.BACK, 0.4 * flung))
+		_place(_turret, upper, Basis(Vector3.BACK, _droop * flung))
+
+
+## Its stalk jerks up, goes limp and drops to one side; the head comes down after it. The roots let go where they lie.
+func _wilt() -> void:
+	var jerk := sin(PI * clampf(_death / 0.3, 0.0, 1.0))
+	var u := clampf((_death - 0.2) / 0.5, 0.0, 1.0)
+	var fallen := u * u
+	if _death > 0.7:
+		fallen -= 0.06 * sin(PI * clampf((_death - 0.7) / 0.2, 0.0, 1.0))
+	var late := smoothstep(0.3, 0.8, _death)
+	var sunk := clampf((_death - FALL - 0.6) / (SINK - 0.6), 0.0, 1.0)
+	_model.rotation = Vector3.ZERO
+	_model.scale = Vector3.ONE
+	_model.position = Vector3(0, -sunk * sunk * _tall * 0.9, 0)
+	torso = Vector3(0, 0.25 * jerk - 0.3 * fallen, WILT * fallen * _fall_side)
+	if _body != null:
+		_body.set_instance_shader_parameter("bend", Vector4(torso.x, torso.y, torso.z, 1.0))
+	var upper := Basis(Vector3.BACK, torso.y) * Basis(Vector3.RIGHT, torso.z)
+	if _turret != null:
+		_place(_turret, upper, Basis(Vector3.RIGHT, _droop * late * _fall_side) * Basis(Vector3.BACK, 0.2 * jerk))
+	for leg in _legs:
+		leg.transform = _rest[leg]
+		leg.set_instance_shader_parameter("bend", Vector4(0, 0, 0, 4.0))
+		leg.set_instance_shader_parameter("build", Vector4(0, 0, 0, _roots))
 
 
 ## All four legs give way, its chest drops, and it rolls onto its side and lies there.

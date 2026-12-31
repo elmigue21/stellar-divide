@@ -1302,6 +1302,15 @@ Not built or changed until the owner says what they should look like:
 | `human_incinerator` | 7 of 8 | Scorched white plates: they are plain grey steel |
 | `human_atlas` | 8 of 8 | |
 | `human_paladin` | 7 of 8 | Clear barrier: it is lit but not see-through |
+| `human_command_nexus` | 8 of 8 | |
+| `human_extraction_refinery` | 8 of 8 | |
+| `human_war_academy` | 8 of 8 | |
+| `human_ballistics_foundry` | 8 of 8 | |
+| `human_armored_operations_center` | 8 of 8 | |
+| `human_military_research_complex` | 7 of 8 | Glass dome: glowing ribs, with no glass between them |
+| `human_mechanized_assembly_plant` | 8 of 8 | |
+| `human_bastion_turret` | 8 of 8 | |
+| `human_skywatch_battery` | 8 of 8 | |
 | `elf_sylvan_stalker` | 8 of 8 | |
 | `elf_vineweaver` | 7 of 8 | Trailing leaves behind: only the skirt trails |
 | `elf_bloomcaster` | 7 of 8 | Violet and ivory robe: it is violet, green and the team colour |
@@ -1313,3 +1322,12 @@ Not built or changed until the owner says what they should look like:
 | `elf_spore_titan` | 7 of 8 | Caps lit from beneath: the underside is hardly lit |
 | `elf_carnivora` | 8 of 8 | |
 | `elf_worker` | 7 of 8 | Pointed nose with a feeler: a nose, no feeler |
+| `elf_elderheart` | 8 of 8 | |
+| `elf_nectar_well` | 8 of 8 | |
+| `elf_thorn_sanctuary` | 7 of 8 | Thorns leaning to one side: they lean in from all round |
+| `elf_spore_enclave` | 8 of 8 | |
+| `elf_briar_cathedral` | 8 of 8 | |
+| `elf_colossus_grove` | 7 of 8 | Trunk splitting into branches: the leaves hide them |
+| `elf_genesis_bloom` | 8 of 8 | |
+| `elf_thornspire` | 7 of 8 | Twisted trunk: it is grooved but nearly straight |
+| `elf_sporewatch` | 7 of 8 | Golden heart in the flower: the petals hide it from most sides |
