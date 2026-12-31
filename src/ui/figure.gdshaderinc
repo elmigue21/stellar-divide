@@ -11,10 +11,11 @@ uniform float roughness = 1.0;
 uniform float bump = 0.0;
 uniform float cutoff = 0.0;
 // Body: twist, lean, tilt, 1. Leg: knee, ankle, how high the ankle is, 2. Belt of a track: metres rolled, 0, 0, -1.
-// Loose: how far its upper half has turned, 3.
+// Loose: how far its upper half has turned, 3. Roots: step cycle, how far they reach and how high, 4.
 instance uniform vec4 bend = vec4(0.0);
 // Body: waist, shoulder, girth, and how high the part's own zero is. Leg: over how much of it a joint bends, how far forward knee and ankle are, how high the knee is.
 // Loose: how far its lower half has turned, and how much it ripples.
+// Roots: what keeps their tips in place while the body moves, and how far out they hold the ground.
 instance uniform vec4 build = vec4(1.0);
 
 mat3 turn_z(float a) {
@@ -43,7 +44,15 @@ vec3 turned(vec3 v, vec3 by) {
 }
 
 void vertex() {
-	if (bend.w > 2.5) {
+	if (bend.w > 3.5) {
+		// The front, side and back root reach, take hold and pull in turn; near the stem they hardly move.
+		float grip = smoothstep(build.w * 0.16, build.w, length(VERTEX.xz));
+		float way = atan(abs(VERTEX.z), VERTEX.x);
+		float at = fract(bend.x + (way < 0.75 ? 0.0 : way < 2.0 ? 1.0 / 3.0 : 2.0 / 3.0));
+		float u = max(0.0, at * 2.0 - 1.0);
+		float along = at < 0.5 ? 1.0 - 4.0 * at : mix(-1.0, 1.0, u * u * (3.0 - 2.0 * u));
+		VERTEX += (vec3(bend.y * along, bend.z * sin(PI * u), 0.0) + build.xyz) * grip;
+	} else if (bend.w > 2.5) {
 		// UV2.y runs from where it is attached to its free end.
 		float along = clamp(UV2.y, 0.0, 1.0);
 		vec3 by = bend.xyz * min(along * 2.0, 1.0) + (build.xyz - bend.xyz) * max(along * 2.0 - 1.0, 0.0);
