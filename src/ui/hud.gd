@@ -27,6 +27,7 @@ const ORDERS := {
 	&"hold": ["Hold (X)", "hold", "Stands still. Fights only what comes within reach."],
 	&"patrol": ["Patrol (Z)", "patrol", "Walks back and forth between here and another place, and fights whatever it meets."],
 	&"guard": ["Guard (G)", "guard", "Follows one of your units, or stays beside a building, and fights whoever comes near it."],
+	&"repair": ["Repair (R)", "repair", "Mends a building or machine for a fifth of what it cost. A right-click does the same."],
 }
 const PLANTS := {&"human_rally_flag": &"flag", &"elf_lifebloom": &"sprout"}
 
@@ -196,6 +197,8 @@ func _show_single(e: ClientState.Seen, def: Dictionary) -> void:
 
 func _status_of(e: ClientState.Seen) -> String:
 	var words: Array[String] = []
+	if e.def_id == Beacons.ID:
+		words.append("Stand here alone to take it. Pays Ore and Corepower." if e.side < 0 else "Pays whoever holds it")
 	if e.side >= 0 and e.side != _selection.my_side:
 		words.append(_selection.sides[e.side].name)
 	if not e.finished:
@@ -324,8 +327,14 @@ func _what_to_offer() -> Array:
 		for id: StringName in ORDERS:
 			if fighters or id in [&"move", &"attack_move", &"stop"]:
 				offer.append([id])
-		if units.any(_selection.is_worker):
+		if not _selection.skilled("builds").is_empty():
 			offer.append([&"open_build"])
+		if not _selection.skilled("repairs").is_empty():
+			offer.append([&"repair"])
+		for id: int in units:
+			var seed := [&"build", StringName(_selection.defs.unit(_state.entities[id].def_id).get("plants", ""))]
+			if seed[1] != &"" and not offer.has(seed):
+				offer.append(seed)
 	else:
 		var buildings := _selection.my_buildings()
 		var producer := _producer()
@@ -334,12 +343,12 @@ func _what_to_offer() -> Array:
 			for id in _selection.defs.ids_for(_race(), &"unit"):
 				if _selection.defs.unit(id).from == String(def_id):
 					offer.append([&"train", id])
-			if _selection.defs.building(def_id).role == "upgrade":
-				for id in _selection.defs.ids_for(_race(), &"upgrade"):
+			for id in _selection.defs.ids_for(_race(), &"upgrade"):
+				if _selection.defs.building(def_id).role == _selection.defs.upgrade(id).get("at", "upgrade"):
 					offer.append([&"research", id])
 		elif not buildings.is_empty() and _race() != &"orc":
 			offer.append([&"cancel", buildings[0]])
-		# Orcs have no workers: they call buildings down with nothing selected, or from their town hall.
+		# Orcs call buildings down with nothing selected too, or from their town hall.
 		if _race() == &"orc" and (buildings.is_empty() or producer >= 0
 				and _selection.defs.building(_state.entities[producer].def_id).role == "town_hall"):
 			offer.append([&"open_build"])
@@ -381,7 +390,7 @@ func _make_buttons(offer: Array) -> void:
 		button.mouse_entered.connect(_show_tip.bind(button))
 		button.mouse_exited.connect(_tip.hide)
 		match item[0]:
-			&"move", &"attack_move", &"stop", &"defend", &"hold", &"patrol", &"guard":
+			&"move", &"attack_move", &"stop", &"defend", &"hold", &"patrol", &"guard", &"repair":
 				button.set_up(ORDERS[item[0]][0], Style.icon(ORDERS[item[0]][1]))
 				button.about = ORDERS[item[0]][2]
 				if item[0] in [&"stop", &"hold"]:
@@ -450,7 +459,7 @@ func _show_tip(button: CommandButton) -> void:
 ## What something is for, from its numbers.
 func _describe(def: Dictionary) -> String:
 	if def.get("class") == "worker":
-		return "Builds structures."
+		return _describe_worker(def)
 	if def.has("class"):
 		return "%s unit. Hits %s.\nHealth %d   Damage %d   Range %d" % [def["class"].capitalize(),
 				{"ground": "ground targets", "air": "flying targets", "both": "ground and flying targets"}.get(def.targets, "targets"),
@@ -463,6 +472,21 @@ func _describe(def: Dictionary) -> String:
 			"air": "Builds aircraft and mends those nearby.", "hangar": "Improves aircraft and mends those nearby.", "seed": "Spreads roots by itself and gathers a little Ore.", "ranged": "Trains ranged troops.", "heavy": "Trains heavy troops.",
 			"mech": "Builds giant war machines.", "upgrade": "Researches upgrades.", "ground_tower": "Shoots ground targets.",
 			"air_tower": "Shoots flying targets."}.get(def.get("role", ""), "Upgrade for your whole army.")
+
+
+static func _describe_worker(def: Dictionary) -> String:
+	var does: Array[String] = []
+	if def.get("load", 0) > 0:
+		does.append("Digs Ore, %d at a time." % def.load)
+	if def.has("plants"):
+		does.append("Turns into a Bio-seed, which spreads roots far from home.")
+	if def.get("builds", 0) > 0:
+		does.append("Builds structures" + (", much faster than others." if def.builds > 1 else "."))
+	if def.get("repairs", 0) > 0:
+		does.append("Repairs buildings and machines.")
+	if def.has("sight"):
+		does.append("Sees far.")
+	return " ".join(does)
 
 
 ## A plain area that holds one part of the console. Offsets are from the bottom corners, `from_right` for the right one.
@@ -857,4 +881,4 @@ func _def(id: StringName) -> Dictionary:
 	for table: Dictionary in [_selection.defs.units, _selection.defs.buildings, _selection.defs.upgrades, _selection.defs.specials]:
 		if table.has(id):
 			return table[id]
-	return Defs.DEPOSITS.get(id, Defs.DEPOSITS[&"deposit"])
+	return Beacons.DEF if id == Beacons.ID else Defs.DEPOSITS.get(id, Defs.DEPOSITS[&"deposit"])

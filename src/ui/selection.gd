@@ -142,6 +142,8 @@ func is_worker(id: int) -> bool:
 
 func is_enemy(id: int) -> bool:
 	var side := state.entities[id].side
+	if state.entities[id].def_id == Beacons.ID:
+		return false  # Nobody fights a beacon: standing there takes it.
 	if state.entities[id].def_id == Practice.DUMMY:
 		return true
 	if defs.unit(state.entities[id].def_id).get("race") == "alien":
@@ -159,6 +161,18 @@ func can_guard(id: int) -> bool:
 
 func my_units() -> Array:
 	return ids.filter(func(id: int) -> bool: return is_mine(id) and is_unit(id))
+
+
+## The player's selected units that have a skill at work: "load", "builds" or "repairs".
+func skilled(skill: String) -> Array:
+	return my_units().filter(func(id: int) -> bool: return defs.unit(state.entities[id].def_id).get(skill, 0) > 0)
+
+
+## Whether workers could mend this: a building or machine of the player's team that has lost some health.
+func needs_mending(id: int) -> bool:
+	if not can_guard(id) or not state.entities[id].finished or state.entities[id].hp >= 0.999:
+		return false
+	return is_building(id) or Repair.is_machine(defs.unit(state.entities[id].def_id))
 
 
 func my_buildings() -> Array:
@@ -179,11 +193,14 @@ func order_for_click(target_id: int, pos: Vector2) -> Dictionary:
 		if is_enemy(target_id):
 			return {type = &"attack", units = units, target = target_id, pos = state.entities[target_id].pos}
 		var deposit := _deposit_under(target_id)
-		if deposit >= 0 and units.any(is_worker):
-			return {type = &"gather", units = units.filter(is_worker), target = deposit}
+		if deposit >= 0 and not skilled("load").is_empty():
+			return {type = &"gather", units = skilled("load"), target = deposit}
 		if is_mine(target_id) and is_building(target_id) and not state.entities[target_id].finished \
-				and units.any(is_worker):
+				and not skilled("builds").is_empty():
 			return {type = &"join", units = units, target = target_id}
+		var menders := skilled("repairs").filter(func(id: int) -> bool: return id != target_id)
+		if needs_mending(target_id) and not menders.is_empty():
+			return {type = &"repair", units = menders, target = target_id}
 	return {type = &"move", units = units, pos = pos}
 
 

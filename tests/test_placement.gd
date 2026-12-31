@@ -20,13 +20,18 @@ func test_agrees_with_the_host(t: T) -> void:
 		sim.nav.set_rect(Vector2i(14, 14), 4, true)
 		sim.nav.set_rect(Vector2i(78, 14), 4, true)
 		sim.spawn_deposit(Vector2(24.5, 16.5))
+		sim.spawn_deposit(Vector2(30.5, 8.5), &"core_deposit")
+		sim.spawn_beacon(Vector2(8.5, 26.5))
 		sim.sides[0].ore = 5000
+		sim.sides[0].corepower = 5000
 		if race == &"elf":
 			sim.spawn(&"elf_thorn_sanctuary", 0, Vector2(24.5, 26.5)).roots = 43
 		var state := _state(sim)
 		var checked := 0
-		for role in ["melee", "resource", "town_hall"]:
-			var def_id := sim.defs.building_for(race, role)
+		for role in ["melee", "resource", "core", "town_hall", "seed"]:
+			var def_id := &"elf_bio_seed" if race == &"elf" and role == "seed" else sim.defs.building_for(race, role)
+			if def_id == &"":
+				continue
 			if sim.missing_need(0, sim.defs.building(def_id).needs) != "":
 				continue
 			for y in range(1, 48, 2):

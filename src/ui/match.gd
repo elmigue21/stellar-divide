@@ -305,7 +305,7 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 			&"sprout": "Choose where to plant the sprout.", &"paratroop": "Choose where to drop them.",
 			&"attack_move": "Choose where to attack.", &"move": "Choose where to go.",
 			&"defend": "Choose what place to defend.", &"patrol": "Choose where to patrol to.",
-			&"guard": "Choose whom to guard.", &"dummy": "Choose where to put the dummy."}
+			&"guard": "Choose whom to guard.", &"repair": "Choose what to repair.", &"dummy": "Choose where to put the dummy."}
 	hud.say(what[mode] + " Esc cancels.")
 
 
@@ -341,6 +341,12 @@ func _use_spot(screen: Vector2, again: bool) -> void:
 				hud.say("Choose one of your own or an ally's.")
 				return
 			order = {type = &"guard", units = selection.my_units(), target = ward}
+		&"repair":
+			var broken := entity_at(screen)
+			if broken < 0 or not selection.needs_mending(broken):
+				hud.say("Choose a damaged building or machine.")
+				return
+			order = {type = &"repair", units = selection.skilled("repairs").filter(func(id: int) -> bool: return id != broken), target = broken}
 		&"attack_move":
 			var target := entity_at(screen)
 			if target >= 0 and selection.is_enemy(target):
@@ -420,7 +426,7 @@ func _look_under_mouse(delta: float) -> void:
 		match selection.order_for_click(now, Vector2.ZERO).get("type"):
 			&"attack":
 				kind = "attack"
-			&"gather":
+			&"gather", &"repair", &"join":
 				kind = "gather"
 	Style.point(kind)
 
@@ -428,15 +434,15 @@ func _look_under_mouse(delta: float) -> void:
 ## Floats the amount up when one of the player's workers hands in its load.
 func _watch_load(id: int, carrying: bool) -> void:
 	if _loaded.get(id, false) and not carrying and selection.is_mine(id):
-		_ripples.append({at = _views[id].position + Vector3.UP * 1.6, age = 0.0, text = "+%d" % Mining.LOAD})
+		_ripples.append({at = _views[id].position + Vector3.UP * 1.6, age = 0.0, text = "+%d" % defs.unit(state.entities[id].def_id).get("load", 0)})
 	_loaded[id] = carrying
 
 
 func _snap(pos: Vector2) -> Vector2:
 	var def := defs.building(_mode_def)
-	if def.role == "resource":
+	if def.role in ["resource", "core"]:
 		for e: ClientState.Seen in state.entities.values():
-			if e.def_id == &"deposit" and e.pos.distance_to(pos) < 2.0:
+			if Defs.DEPOSITS.has(e.def_id) and e.pos.distance_to(pos) < 2.0:
 				return e.pos
 	return NavGrid.snapped_center(pos, int(def.size))
 
@@ -527,7 +533,7 @@ func _draw_overlay() -> void:
 	var canvas := hud.overlay
 	for id in _views:
 		var e := state.entities[id]
-		if e.def_id == &"deposit" or e.remembered or (e.hp >= 0.999 and not selection.ids.has(id)):
+		if Defs.DEPOSITS.has(e.def_id) or e.remembered or (e.hp >= 0.999 and not selection.ids.has(id)):
 			continue
 		var view := _views[id]
 		var at := rig.camera.unproject_position(view.position + Vector3.UP * (view.height + 0.5))

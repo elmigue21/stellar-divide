@@ -208,3 +208,76 @@ func test_fortress_protocol(t: T) -> void:
 	t.eq(s.fortress_order(), {type = &"anchor", units = [2]}, "walkers dig in")
 	s.pick([])
 	t.eq(s.fortress_order(), {}, "nobody to do it")
+
+
+# --- Workers of different kinds ---
+
+func test_only_those_that_can_get_the_work(t: T) -> void:
+	var s := _mine([WORKER, &"human_engineer_drone", &"human_survey_scout", VANGUARD, HALL])
+	s.state.apply(&"event", {type = &"show", id = 20, def = &"deposit", side = -1, pos = HERE, finished = true})
+	s.state.apply(&"event", {type = &"show", id = 21, def = &"human_war_academy", side = 0, pos = HERE, finished = false})
+	s.pick([1, 2, 3, 4])
+	t.eq(s.order_for_click(20, HERE), {type = &"gather", units = [1], target = 20}, "only what carries Ore mines")
+	t.eq(s.order_for_click(21, HERE), {type = &"join", units = [1, 2, 3, 4], target = 21}, "builders help build")
+	s.pick([2, 3])
+	t.eq(s.order_for_click(20, HERE).type, &"move", "a drone has nothing to do at a deposit")
+
+
+func test_a_right_click_repairs_what_is_damaged(t: T) -> void:
+	var s := _mine([WORKER, &"human_survey_scout", VANGUARD, HALL, &"human_atlas"])
+	s.pick([1, 2, 3])
+	t.eq(s.order_for_click(4, HERE).type, &"move", "nothing to mend on a sound building")
+	s.state.entities[4].hp = 0.5
+	s.state.entities[5].hp = 0.5
+	s.state.entities[3].hp = 0.5
+	t.eq(s.order_for_click(4, HERE), {type = &"repair", units = [1], target = 4}, "a damaged building")
+	t.eq(s.order_for_click(5, HERE), {type = &"repair", units = [1], target = 5}, "a damaged machine")
+	t.eq(s.order_for_click(3, HERE).type, &"move", "soldiers are not mended")
+	s.pick([2, 3])
+	t.eq(s.order_for_click(4, HERE).type, &"move", "a scout can't repair")
+
+
+func test_a_beacon_is_never_an_enemy(t: T) -> void:
+	var s := _mine([VANGUARD])
+	s.state.apply(&"event", {type = &"show", id = 20, def = Beacons.ID, side = 1, pos = HERE, finished = true})
+	s.pick([1])
+	t.ok(not s.is_enemy(20), "not even the enemy's")
+	t.eq(s.order_for_click(20, HERE), {type = &"move", units = [1], pos = HERE}, "going there takes it")
+
+
+# --- What the command card offers ---
+
+func _offer(s: Selection, picked: Array, race: StringName) -> Array:
+	s.sides[0].race = String(race)
+	s.pick(picked)
+	var hud := Hud.new(s)
+	var offer := hud._what_to_offer()
+	hud.free()
+	return offer
+
+
+func test_the_card_fits_the_worker(t: T) -> void:
+	var s := _mine([WORKER, &"human_engineer_drone", &"human_survey_scout"])
+	t.ok(_offer(s, [1], &"human").has([&"open_build"]), "a rover builds")
+	t.ok(_offer(s, [1], &"human").has([&"repair"]), "and repairs")
+	t.ok(not _offer(s, [3], &"human").has([&"repair"]), "a scout doesn't")
+	s = _mine([&"elf_seed_carrier", &"dwarf_ore_mule", &"orc_worker"])
+	t.ok(_offer(s, [1], &"elf").has([&"build", &"elf_bio_seed"]), "a Seed Carrier plants its seed")
+	t.ok(not _offer(s, [1], &"elf").has([&"open_build"]), "and builds nothing else")
+	t.ok(not _offer(s, [2], &"dwarf").has([&"open_build"]), "an Ore Mule only carries")
+	t.ok(_offer(s, [3], &"orc").has([&"open_build"]), "orc workers call buildings down")
+
+
+func test_aircraft_upgrades_are_sold_where_aircraft_are(t: T) -> void:
+	for race: StringName in [&"human", &"elf", &"dwarf", &"orc"]:
+		var defs := Defs.load_all()
+		var sold: Array[StringName] = []
+		for role: String in ["upgrade", "air", "hangar"]:
+			var id := defs.building_for(race, role)
+			if id == &"":
+				continue
+			for item: Array in _offer(_mine([id]), [1], race):
+				if item[0] == &"research":
+					t.eq(defs.upgrade(item[1]).get("at", "upgrade"), role, "%s at its place" % item[1])
+					sold.append(item[1])
+		t.eq(sold.size(), defs.ids_for(race, &"upgrade").size(), "%s: every upgrade is sold once" % race)

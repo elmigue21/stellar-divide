@@ -40,7 +40,7 @@ static func problem(state: ClientState, defs: Defs, map: MapData, race: StringNa
 	if state.fog_level(pos) < 2:
 		return "You can't see that spot."
 	var mine := state.entities.values().filter(func(e: ClientState.Seen) -> bool: return e.side == my_side)
-	if race == &"elf" and def.role != "town_hall":
+	if race == &"elf" and not def.role in ["town_hall", "seed"]:
 		var patches: Array[Vector3] = []
 		for e: ClientState.Seen in mine:
 			if e.finished and e.connected and defs.unit(e.def_id).is_empty():
@@ -56,8 +56,8 @@ static func problem(state: ClientState, defs: Defs, map: MapData, race: StringNa
 			var under := area.intersects(Rect2(e.pos - Vector2.ONE * 1.5, Vector2.ONE * 3.0))
 			on_deposit = on_deposit or under
 			right = right or under and Defs.DEPOSITS[e.def_id].holds == def.role
-		elif not defs.building(e.def_id).is_empty():
-			var across := int(defs.building(e.def_id).size)
+		elif e.def_id == Beacons.ID or not defs.building(e.def_id).is_empty():
+			var across := Beacons.SIZE if e.def_id == Beacons.ID else int(defs.building(e.def_id).size)
 			blocked = blocked or area.intersects(Rect2(NavGrid.corner(e.pos, across), Vector2.ONE * across))
 	if def.role in ["resource", "core"]:
 		if not right:

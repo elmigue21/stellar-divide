@@ -7,7 +7,7 @@ const GRID := "QWERTASDFGZXCVB"
 const COLUMNS := 5
 ## Orders keep their key whatever is selected. M is not on the card's part of the keyboard and gets the corner.
 const ORDERS: Dictionary[StringName, String] = {&"move": "M", &"attack_move": "A", &"stop": "S", &"defend": "D",
-		&"hold": "X", &"patrol": "Z", &"guard": "G", &"open_build": "B"}
+		&"hold": "X", &"patrol": "Z", &"guard": "G", &"open_build": "B", &"repair": "R"}
 const CORNER := 4
 const LAST := 14
 
@@ -15,6 +15,7 @@ const LAST := 14
 const HELP := [
 	["Orders", [["M", "Move"], ["A", "Attack, or attack-move"], ["S", "Stop"], ["D", "Defend a place"],
 			["X", "Hold position"], ["Z", "Patrol to a place and back"], ["G", "Guard a unit or building"],
+			["R", "Repair a building or machine"],
 			["Right-click", "The obvious thing"]]],
 	["Skills and buildings", [["Q W E R T", "The selected units' skills"], ["Ctrl + Q", "Your race's special ability"],
 			["QWERT ASDFG ZXCVB", "A building's buttons, as they lie"], ["B", "Building menu"],

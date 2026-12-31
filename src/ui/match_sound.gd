@@ -381,7 +381,7 @@ func _answer_pick() -> void:
 	if quiet or _picked.is_empty():
 		return
 	var lead := _costliest(_picked)
-	if state.entities[lead].def_id == &"deposit":
+	if Defs.DEPOSITS.has(state.entities[lead].def_id) or state.entities[lead].def_id == Beacons.ID:
 		Sound.play(&"deposit_select")
 	elif selection.is_unit(lead):
 		if selection.is_mine(lead) or _race_of(lead) == "alien":
@@ -403,7 +403,7 @@ func ordered(order: Dictionary, problem: String) -> void:
 			Sound.play(&"ui_rally")
 		&"paratroop":
 			Sound.play(&"paratroop")
-		&"move", &"gather", &"join", &"defend", &"patrol", &"guard":
+		&"move", &"gather", &"join", &"defend", &"patrol", &"guard", &"repair":
 			_acknowledge(order.units, &"move")
 		&"attack", &"attack_move":
 			_acknowledge(order.units, &"attack")
