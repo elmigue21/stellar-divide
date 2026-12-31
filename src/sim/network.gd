@@ -3,9 +3,8 @@ extends RefCounted
 ## The elves' roots: they creep over the ground around everything that hangs together with an
 ## Elderheart, and elves can only build on them. Also the healing sprouts.
 
-## How far roots get, in metres, and the same in the tenths they are counted in.
+## How far roots get, in metres, unless a building's `spread` says otherwise.
 const REACH := 12.0
-const FULL := 120
 const REFRESH_STEPS := 5
 ## Tenths of a metre at every refresh: 0.4 m a second outward, three times that
 ## from an Elderheart, and four times when cut off.
@@ -32,7 +31,7 @@ static func _refresh(sim: Sim, side_id: int) -> void:
 		if e.side == side_id:
 			members.append(e)
 			if e.finished:
-				nodes.append({id = e.id, pos = e.pos, roots = e.roots, heart = e.def.get("role") == "town_hall"})
+				nodes.append({id = e.id, pos = e.pos, roots = e.roots, heart = e.def.get("role") in ["town_hall", "seed"]})
 	var joined := _joined(nodes)
 	for e in members:
 		e.connected = not e.finished or joined.has(e.id)
@@ -40,9 +39,14 @@ static func _refresh(sim: Sim, side_id: int) -> void:
 			continue
 		if e.connected:
 			# The first of them come up all around it.
-			e.roots = mini(FULL, maxi(e.roots, roundi(e.radius * 10.0)) + (HEART_GROWTH if e.def.get("role") == "town_hall" else GROWTH))
+			e.roots = mini(full(e.def), maxi(e.roots, roundi(e.radius * 10.0)) + (HEART_GROWTH if e.def.get("role") == "town_hall" else GROWTH))
 		else:
 			e.roots = maxi(0, e.roots - WITHER)
+
+
+## The furthest something's roots get, in the tenths of a metre they are counted in.
+static func full(def: Dictionary) -> int:
+	return roundi(def.get("spread", REACH) * 10.0)
 
 
 static func reach(roots: int) -> float:
@@ -74,7 +78,7 @@ static func covers(sim: Sim, side_id: int, pos: Vector2, size := 0, some_day := 
 	var patches: Array[Vector3] = []
 	for e in sim.structures:
 		if e.side == side_id and e.finished and e.connected:
-			patches.append(Vector3(e.pos.x, e.pos.y, REACH if some_day else reach(e.roots)))
+			patches.append(Vector3(e.pos.x, e.pos.y, reach(full(e.def)) if some_day else reach(e.roots)))
 	return holds(patches, pos, size)
 
 

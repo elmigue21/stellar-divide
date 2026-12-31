@@ -27,8 +27,8 @@ static func detach(sim: Sim, side_id: int, list: Array[Entity]) -> String:
 			started = true
 		elif e.kind == Entity.Kind.BUILDING and e.finished and e.def.has("mobile"):
 			var pop: int = sim.defs.unit(e.def.mobile).pop
-			if sim.sides[side_id].population(sim) + pop > Production.ARMY_CAP:
-				refused = "Your army is at its limit."
+			if sim.sides[side_id].no_room(sim, pop) != "":
+				refused = sim.sides[side_id].no_room(sim, pop)
 			elif _standing(sim, side_id) <= 1:
 				refused = "Your last building has to stay put."
 			else:

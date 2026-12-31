@@ -57,6 +57,7 @@ static func _pay_income(sim: Sim) -> void:
 			side.corepower += drawn[side.id] * (1.0 + bonus)
 			side.ore += gained
 			side.tally.mined += gained
+			side.forged += mined[side.id] + drawn[side.id]
 
 
 ## Counts a worker towards its site if it is close enough, else keeps it walking there.

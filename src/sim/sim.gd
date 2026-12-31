@@ -97,7 +97,7 @@ func spawn(def_id: StringName, side_id: int, pos: Vector2, finished := true) -> 
 	e.hp = e.max_hp
 	e.shield = e.max_shield
 	if finished and e.kind == Entity.Kind.BUILDING and e.def.race == "elf":
-		e.roots = Network.FULL
+		e.roots = Network.full(e.def)
 	_add(e)
 	return e
 

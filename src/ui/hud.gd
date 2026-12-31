@@ -131,7 +131,7 @@ func say(text: String) -> void:
 func _refresh() -> void:
 	_ore.text = str(int(_state.own.get("ore", 0)))
 	_corepower.text = str(int(_state.own.get("corepower", 0)))
-	_army.text = "%d/%d" % [_state.own.get("army", 0), Production.ARMY_CAP]
+	_army.text = "%d/%d" % [_state.own.get("army", 0), _state.own.get("supply", 0)]
 	_workers.text = "%d/%d" % [_state.own.get("workers", 0), Production.WORKER_CAP]
 	var idle: int = _state.own.get("idle", []).size()
 	_idle.visible = idle > 0
@@ -208,7 +208,16 @@ func _status_of(e: ClientState.Seen) -> String:
 		words.append("Anchored: takes half damage, can't move")
 	elif not e.connected:
 		words.append("Cut off: its roots are withering")
+	elif _def(e.def_id).get("role") == "town_hall" and _race_of(e) == "dwarf" and _selection.is_mine(e.id):
+		words.append(_forge_words(_state.own.get("forged", 0.0)))
 	return "  -  ".join(words)
+
+
+static func _forge_words(forged: float) -> String:
+	var level := Side.FORGE_LEVELS.filter(func(needed: float) -> bool: return forged >= needed).size()
+	if level == Side.FORGE_LEVELS.size():
+		return "Worldforge level %d, the highest" % level
+	return "Worldforge level %d, next at %d%%" % [level, int(100.0 * forged / Side.FORGE_LEVELS[level])]
 
 
 ## Every selected thing as a small tile. Click one to pick it, Ctrl-click for all of its kind, Shift-click to drop it.
@@ -450,7 +459,8 @@ func _describe(def: Dictionary) -> String:
 		return "Strengthens your troops nearby." if def.has("damage") else "Heals your troops nearby."
 	return {"town_hall": "The heart of your base.", "resource": "Digs up Ore. Goes on an Ore deposit.",
 			"core": "Draws up Corepower. Goes on a Corepower deposit, which workers can't dig by hand.",
-			"melee": "Trains close fighters.", "ranged": "Trains ranged troops.", "heavy": "Trains heavy troops.",
+			"melee": "Trains close fighters.", "supply": "Makes room for a larger army.", "reactor": "Makes room for a larger army and speeds up training and research.",
+			"air": "Builds aircraft and mends those nearby.", "hangar": "Improves aircraft and mends those nearby.", "seed": "Spreads roots by itself and gathers a little Ore.", "ranged": "Trains ranged troops.", "heavy": "Trains heavy troops.",
 			"mech": "Builds giant war machines.", "upgrade": "Researches upgrades.", "ground_tower": "Shoots ground targets.",
 			"air_tower": "Shoots flying targets."}.get(def.get("role", ""), "Upgrade for your whole army.")
 

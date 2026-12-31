@@ -216,6 +216,12 @@ func why_not(def_id: StringName) -> String:
 			return e.side == my_side and e.finished and def.needs.has(String(e.def_id)))
 		if not owned:
 			return "Needs a %s first." % " or ".join(def.needs.map(func(id: String) -> String: return defs.building(id).name))
+	if def.get("pop", 0) > 0:
+		var wanted: int = state.own.get("army", 0) + int(def.pop)
+		if wanted > Production.ARMY_CAP:
+			return "Your army is at its limit."
+		if wanted > state.own.get("supply", Production.ARMY_CAP):
+			return Side.no_supply(defs, StringName(def.race))
 	return Side.short_of(def, state.own.get("ore", 0.0), state.own.get("corepower", 0.0))
 
 
@@ -227,7 +233,7 @@ func how_many(building: int, def_id: StringName) -> int:
 	if def.get("core", 0) > 0:
 		paid = mini(paid, int(state.own.get("corepower", 0.0) / def.core))
 	var places: int = Production.WORKER_CAP - state.own.get("workers", 0) if def.pop == 0 \
-			else (Production.ARMY_CAP - state.own.get("army", 0)) / int(def.pop)
+			else (state.own.get("supply", Production.ARMY_CAP) - state.own.get("army", 0)) / int(def.pop)
 	return maxi(1, mini(room, mini(paid, places)))
 
 

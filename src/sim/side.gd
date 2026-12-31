@@ -18,6 +18,10 @@ var revealed := false
 ## Shortcuts from Practice that are switched on, and the money it had before it was unlimited.
 var helps: Dictionary[StringName, bool] = {}
 var own_money := Vector2.ZERO
+## What the Worldforge has swallowed. Dwarves only.
+var forged := 0.0
+const FORGE_LEVELS: Array[float] = [1500.0, 4000.0, 8000.0]
+const FORGE_ARMOR := 0.05
 ## For the scoreboard: units trained, lost and felled, buildings put up and razed, and ore gathered.
 var tally: Dictionary[StringName, float] = {trained = 0.0, lost = 0.0, felled = 0.0, built = 0.0, razed = 0.0, mined = 0.0}
 
@@ -51,6 +55,34 @@ func upgrade_total(sim: Sim, effect: String) -> float:
 		if def.get("effect") == effect:
 			total += def.amount
 	return total
+
+
+## How large an army it may have: what its finished buildings make room for.
+func supply(sim: Sim) -> int:
+	if helps.has(&"money"):
+		return Production.ARMY_CAP
+	var total := 0
+	for e in sim.structures:
+		if e.side == id and e.kind == Entity.Kind.BUILDING and e.finished and e.connected:
+			total += int(e.def.get("supply", 0))
+	return mini(total, Production.ARMY_CAP)
+
+
+## Why it can't have `more` army units, or "".
+func no_room(sim: Sim, more: int) -> String:
+	var wanted := population(sim) + more
+	if wanted > Production.ARMY_CAP:
+		return "Your army is at its limit."
+	return no_supply(sim.defs, race) if wanted > supply(sim) else ""
+
+
+static func no_supply(defs: Defs, race_: StringName) -> String:
+	return "You need a %s for more troops." % defs.building(defs.building_for(race_, "supply")).name
+
+
+## How often the dwarves' Worldforge has grown.
+func forge_level() -> int:
+	return FORGE_LEVELS.filter(func(needed: float) -> bool: return forged >= needed).size() if race == &"dwarf" else 0
 
 
 ## Army units standing or in training.

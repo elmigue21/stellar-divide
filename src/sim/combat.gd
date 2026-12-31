@@ -222,6 +222,8 @@ static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
 			amount *= 2.0
 	if victim.kind == Entity.Kind.UNIT and victim.side >= 0:
 		amount *= 1.0 - sim.sides[victim.side].upgrade_total(sim, "armor")
+	if victim.side >= 0:
+		amount *= 1.0 - Side.FORGE_ARMOR * sim.sides[victim.side].forge_level()
 	if victim.def.get("effect") == "tough":
 		amount *= 0.8
 	if victim.anchored:

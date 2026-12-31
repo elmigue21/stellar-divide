@@ -3,13 +3,15 @@ extends RefCounted
 ## Training units and researching upgrades.
 
 const QUEUE_LIMIT := 5
-const ARMY_CAP := 60
-const WORKER_CAP := 12
+## However many supply buildings there are.
+const ARMY_CAP := 80
+const WORKER_CAP := 16
 ## Everyone gets to see a building at work for at least this long, even when training takes no time.
 const SHOWN_SECONDS := 2.0
 
 
 static func step(sim: Sim) -> void:
+	var hurry := _hurry(sim)
 	for building in sim.structures.duplicate():
 		var busy: bool = not building.queue.is_empty() and building.connected
 		if busy and not building.working:
@@ -19,7 +21,7 @@ static func step(sim: Sim) -> void:
 		if not busy:
 			continue
 		var job: Dictionary = building.queue[0]
-		job.left = maxf(0.0, job.left - Sim.DT)
+		job.left = maxf(0.0, job.left - Sim.DT * hurry[building.side])
 		if job.left > 0.0001:
 			continue
 		if job.upgrade:
@@ -27,6 +29,17 @@ static func step(sim: Sim) -> void:
 		elif not _deliver(sim, building, job.def):
 			continue
 		building.queue.pop_front()
+
+
+## How fast each side works. One building that speeds things up is enough; more add nothing.
+static func _hurry(sim: Sim) -> Array[float]:
+	var speeds: Array[float] = []
+	for side in sim.sides:
+		speeds.append(1.0)
+	for e in sim.structures:
+		if e.def.has("speeds") and e.finished and e.connected:
+			speeds[e.side] = 1.0 + e.def.speeds
+	return speeds
 
 
 ## Puts a finished unit beside its building. Returns false if there is no room.
@@ -74,8 +87,8 @@ static func can_train(sim: Sim, building: Entity, def_id: StringName) -> String:
 	var is_worker: bool = def.pop == 0
 	if is_worker and side.count_units(sim, true) >= WORKER_CAP:
 		return "You have the most workers allowed."
-	if not is_worker and side.population(sim) + int(def.pop) > ARMY_CAP:
-		return "Your army is at its limit."
+	if not is_worker and side.no_room(sim, int(def.pop)) != "":
+		return side.no_room(sim, int(def.pop))
 	return side.cant_pay(def)
 
 
