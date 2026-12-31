@@ -5,11 +5,18 @@ extends RefCounted
 const QUEUE_LIMIT := 5
 const ARMY_CAP := 60
 const WORKER_CAP := 12
+## Everyone gets to see a building at work for at least this long, even when training takes no time.
+const SHOWN_SECONDS := 2.0
 
 
 static func step(sim: Sim) -> void:
 	for building in sim.structures.duplicate():
-		if building.queue.is_empty() or not building.connected:
+		var busy: bool = not building.queue.is_empty() and building.connected
+		if busy and not building.working:
+			building.busy_left = SHOWN_SECONDS
+		building.busy_left = maxf(0.0, building.busy_left - Sim.DT)
+		building.working = busy or building.busy_left > 0.0
+		if not busy:
 			continue
 		var job: Dictionary = building.queue[0]
 		job.left = maxf(0.0, job.left - Sim.DT)

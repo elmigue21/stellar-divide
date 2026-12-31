@@ -73,7 +73,7 @@ static func pillage(sim: Sim, victim: Entity, by_side: int) -> void:
 		sim.sides[by_side].minerals += victim.def.cost * PILLAGE
 
 
-## Death from Above: throws up to eight infantry from a Warlord's Landing to any explored spot.
+## Death from Above: throws up to eight infantry from a War Camp to any explored spot.
 static func paratroop(sim: Sim, side_id: int, list: Array[Entity], pos: Vector2) -> String:
 	var side := sim.sides[side_id]
 	if side.race != &"orc":
@@ -94,7 +94,7 @@ static func paratroop(sim: Sim, side_id: int, list: Array[Entity], pos: Vector2)
 			refused = "Heavy infantry need Reinforced Drop Pods."
 		elif not sim.structures_near(e.pos, SQUAD_REACH).any(func(b: Entity) -> bool:
 				return b.side == side_id and b.finished and b.def.get("role") == "town_hall"):
-			refused = "They have to be near a Warlord's Landing."
+			refused = "They have to be near a War Camp."
 		elif squad.size() < SQUAD:
 			squad.append(e)
 	if squad.is_empty():

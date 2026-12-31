@@ -28,3 +28,17 @@ func test_references_exist(t: T) -> void:
 		for id in d.ids_for(race, &"building"):
 			for need in d.building(id).needs:
 				t.ok(not d.building(need).is_empty(), "%s needs %s" % [id, need])
+
+
+## The orcs' models follow the picture in Game Mechanics, so they go by the names in it, as docs/model-descriptions.md has them.
+func test_orcs_go_by_the_names_of_their_models(t: T) -> void:
+	var defs := Defs.load_all()
+	var heading := RegEx.create_from_string("(?m)^### `(orc_\\w+)`, (.+?)\\r?$")
+	var found := 0
+	for line in heading.search_all(FileAccess.get_file_as_string("res://docs/model-descriptions.md")):
+		var id := StringName(line.get_string(1))
+		var def := defs.unit(id) if defs.units.has(id) else defs.building(id)
+		if not def.is_empty():
+			found += 1
+			t.eq(def.name, line.get_string(2), line.get_string(1))
+	t.eq(found, 20, "11 units and 9 buildings")

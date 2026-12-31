@@ -264,7 +264,7 @@ func can_anchor() -> Array:
 		return _leads(id) and not e.changing and not e.anchored and defs.unit(e.def_id).get("anchors", false))
 
 
-## Who goes on a Death from Above drop: selected infantry, or else those nearest to a Warlord's Landing.
+## Who goes on a Death from Above drop: selected infantry, or else those nearest to a War Camp.
 func can_drop() -> Array:
 	var classes := ["light", "heavy"] if state.own.get("upgrades", []).has(&"orc_heavy_pods") else ["light"]
 	var fits := func(id: int) -> bool: return classes.has(defs.unit(state.entities[id].def_id).get("class"))
@@ -287,7 +287,7 @@ func why_not_drop() -> String:
 	if state.own.get("drop_wait", 0.0) > 0.0:
 		return "The next drop is ready in %d s." % ceili(state.own.drop_wait)
 	if can_drop().is_empty():
-		return "No infantry is waiting beside a Warlord's Landing."
+		return "No infantry is waiting beside a War Camp."
 	if state.own.get("minerals", 0.0) < Drops.SQUAD_COST:
 		return "Not enough minerals."
 	return ""

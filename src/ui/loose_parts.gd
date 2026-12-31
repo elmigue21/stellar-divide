@@ -151,8 +151,8 @@ static func _free_end(mesh: Mesh) -> Vector3:
 	return sum / count if count > 0 else Vector3.DOWN * mesh.get_aabb().size.y
 
 
-## `ground` is how high the ground is under whoever wears them.
-func update(delta: float, age: float, ground := 0.0) -> void:
+## `ground` is how high the ground is under whoever wears them. High up on a mast the wind is stronger than 1.
+func update(delta: float, age: float, ground := 0.0, wind_force := 1.0) -> void:
 	if delta <= 0.0:
 		return
 	for part in parts:
@@ -166,7 +166,7 @@ func update(delta: float, age: float, ground := 0.0) -> void:
 		var jerk := ((speed - part.speed) / delta).limit_length(JOLT)
 		part.speed = speed
 		part.jerk = part.jerk.lerp(jerk, 1.0 - exp(-delta * 25.0))
-		var wind := Vector3(sin(age * 0.8) + 0.5 * sin(age * 2.3), 0, cos(age * 0.63)) * 0.12
+		var wind := Vector3(sin(age * 0.8) + 0.5 * sin(age * 2.3), 0, cos(age * 0.63)) * 0.12 * wind_force
 		var pull := Vector3.DOWN * GRAVITY - part.jerk + (wind - speed) * part.drag
 		var seen := place.basis.orthonormalized().inverse() * pull
 		# On someone lying face up it would balance on its hinge, so there it flops over sooner.

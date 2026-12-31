@@ -2,13 +2,19 @@ class_name Computer
 extends RefCounted
 ## Plays one side with ordinary orders. It knows only what its team can see and what it remembers.
 
-const THINK_STEPS := 20
+## How well it plays. Every level keeps to the same rules, prices and sight as a person; the easier ones are only slower:
+## steps between thoughts, the largest army, workers, deposits, things in each queue, the size of its first wave, seconds before that,
+## and whether it researches and uses its race's own trick.
+const LEVELS: Dictionary[StringName, Dictionary] = {
+	&"easy": {think = 80, army = 14, workers = 5, deposits = 2, queue = 1, wave = 10, attack = 420.0, clever = false},
+	&"normal": {think = 60, army = 24, workers = 6, deposits = 2, queue = 1, wave = 12, attack = 270.0, clever = true},
+	&"hard": {think = 20, army = 1000, workers = 8, deposits = 4, queue = 2, wave = 26, attack = 0.0, clever = true},
+}
 ## [role, how many, army size to have first], in the order it wants them.
 const BUILD_ORDER := [["resource", 1, 0], ["melee", 1, 0], ["ranged", 1, 2], ["ground_tower", 1, 4],
 		["resource", 2, 8], ["upgrade", 1, 10], ["heavy", 1, 12], ["resource", 3, 16], ["mech", 1, 18],
 		["melee", 2, 20], ["ground_tower", 2, 22], ["ranged", 2, 24], ["resource", 4, 28], ["mech", 2, 32]]
 const WORKERS := {&"human": 8, &"elf": 7, &"dwarf": 7, &"orc": 0}
-const FIRST_WAVE := 12
 const WAVE_GROWTH := 6
 const LARGEST_WAVE := 50
 const CLEARING_ARMY := 8
@@ -24,6 +30,7 @@ var known_enemies: Dictionary[int, Vector2] = {}
 
 var _sim: Sim
 var _side: Side
+var _level: Dictionary
 var _rng := RandomNumberGenerator.new()
 ## Where it lives, and where the army waits.
 var _home := Vector2.ZERO
@@ -32,7 +39,7 @@ var _wave: Array[int] = []
 var _wave_goal := Vector2.ZERO
 var _wave_began := 0
 var _wave_strength := 0
-var _next_wave := FIRST_WAVE
+var _next_wave := 0
 ## The deposit it is trying to take, or INF, and since when.
 var _claim := Vector2.INF
 var _claim_began := 0
@@ -48,7 +55,9 @@ var _buildings: Array[Entity] = []
 var _threats: Array[Entity] = []
 
 
-func _init(sim: Sim, side_id: int) -> void:
+func _init(sim: Sim, side_id: int, level: StringName = &"hard") -> void:
+	_level = LEVELS[level]
+	_next_wave = _level.wave
 	_sim = sim
 	_side = sim.sides[side_id]
 	_rng.seed = side_id + 1 + sim.map.size
@@ -59,7 +68,7 @@ func _init(sim: Sim, side_id: int) -> void:
 
 ## Call after every step of the simulation.
 func step() -> void:
-	if not _side.alive or _sim.winner_team != -1 or (_sim.tick + _side.id * 3) % THINK_STEPS != 0:
+	if not _side.alive or _sim.winner_team != -1 or (_sim.tick + _side.id * 3) % int(_level.think) != 0:
 		return
 	_take_stock()
 	if _buildings.is_empty():
@@ -68,7 +77,8 @@ func step() -> void:
 	_train(saving)
 	_research(saving)
 	_command()
-	_use_specialty()
+	if _level.clever:
+		_use_specialty()
 
 
 func _order(order: Dictionary) -> bool:
@@ -127,6 +137,8 @@ func _build() -> float:
 	var strength := _side.population(_sim)
 	for item: Array in wanted:
 		var def_id := _sim.defs.building_for(_side.race, item[0])
+		if (item[0] == "resource" and item[1] > _level.deposits) or (item[0] == "upgrade" and not _level.clever):
+			continue
 		if _count(item[0]) >= item[1] or _sim.missing_need(_side.id, _sim.defs.building(def_id).needs) != "":
 			continue
 		if strength < item[2]:
@@ -256,13 +268,15 @@ func _is_enemy(e: Entity) -> bool:
 
 func _train(saving: float) -> void:
 	var worker := StringName("%s_worker" % _side.race)
-	if _side.count_units(_sim, true) < WORKERS[_side.race]:
+	if _side.count_units(_sim, true) < mini(WORKERS[_side.race], _level.workers):
 		for e in _buildings:
 			if e.def.role == "town_hall" and e.finished and e.queue.is_empty():
 				_order({type = &"train", target = e.id, def = worker})
 				break
+	if _side.population(_sim) >= _level.army:
+		return
 	for e in _buildings:
-		if not e.finished or e.queue.size() >= 2 or not e.connected:
+		if not e.finished or e.queue.size() >= _level.queue or not e.connected:
 			continue
 		var choices := _sim.defs.ids_for(_side.race, &"unit").filter(func(id: StringName) -> bool:
 			var def := _sim.defs.unit(id)
@@ -275,7 +289,7 @@ func _train(saving: float) -> void:
 
 
 func _research(saving: float) -> void:
-	if _army.size() < CLEARING_ARMY:
+	if _army.size() < CLEARING_ARMY or not _level.clever:
 		return
 	for e in _buildings:
 		if e.def.role != "upgrade" or not e.finished or not e.queue.is_empty():
@@ -304,7 +318,8 @@ func _command() -> void:
 			and _side.population(_sim) >= CLEARING_ARMY:
 		_send(here, _claim)
 	else:
-		if _weigh(here) >= _next_wave and wave.is_empty():
+		# A small army doesn't wait to become bigger than it may.
+		if _weigh(here) >= mini(_next_wave, _level.army * 3 / 4) and wave.is_empty() and _sim.tick * Sim.DT >= _level.attack:
 			begin_wave(here, _next_target())
 			return
 		_send(here, _camp)

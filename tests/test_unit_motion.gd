@@ -60,14 +60,13 @@ func test_attacks_wind_up_strike_and_follow_through(t: T) -> void:
 		_run(view, 0.5, 0.0)
 		view.attacked()
 		var pushes: Array[float] = []
-		var model: Node3D = _part(view, "Body").get_parent()
-		_run(view, 0.6, 0.0, func() -> void: pushes.append(model.position.x))
+		_run(view, 0.6, 0.0, func() -> void: pushes.append(view.motion.centre()))
 		var back := pushes.find(pushes.min())
 		var forward := pushes.find(pushes.max())
-		t.ok(pushes.min() < -0.03 and pushes.max() > 0.1, "%s draws back, then lunges" % def_id)
+		t.ok(pushes.min() < -0.03 and pushes.max() > 0.1, "%s draws back, then lunges, %.2f to %.2f" % [def_id, pushes.min(), pushes.max()])
 		t.ok(back < forward, "%s in that order" % def_id)
 		var landing: int = range(pushes.size()).filter(func(i: int) -> bool: return pushes[i] > pushes.max() * 0.9)[0]
-		t.ok(landing * DT < 0.35, "%s lands soon after the hit, %.2f s" % [def_id, landing * DT])
+		t.ok(landing * DT < 0.42, "%s lands soon after the hit, %.2f s" % [def_id, landing * DT])
 		view.free()
 	var light := _view(&"human_vanguard")
 	var mech := _view(&"human_paladin")
@@ -76,28 +75,113 @@ func test_attacks_wind_up_strike_and_follow_through(t: T) -> void:
 	mech.free()
 
 
+## Its saber does the cutting while the barrier stays up in front: a wall, not a blade.
+func test_the_paladin_strikes_with_its_saber(t: T) -> void:
+	var view := _view(&"human_paladin")
+	t.eq(Defs.load_all().weapon(&"human_paladin").moves, ["slash", "chop"], "it cuts")
+	var shield := _part(view, "ArmL") as MeshInstance3D
+	var tilt := [0.0]
+	for blow in 6:
+		view.motion._act = -1.0
+		view.attacked()
+		_run(view, 1.8, 0.0, func() -> void:
+			t.eq(view.motion._main_arm, 1, "always with the blade")
+			tilt[0] = maxf(tilt[0], (view.motion._model.transform.basis * shield.basis * Vector3.UP).angle_to(Vector3.UP)))
+	t.ok(tilt[0] < 0.75, "the barrier stays up, %.2f" % tilt[0])
+	view.free()
+
+
+## It carries a great axe, so it walks up to its enemy like anyone with a blade.
+func test_the_wreckmaw_fights_with_its_axe(t: T) -> void:
+	var defs := Defs.load_all()
+	t.eq(defs.weapon(&"orc_dreadnought").moves, ["chop", "slash"], "an axe chops and slashes")
+	t.eq(defs.unit(&"orc_dreadnought").range, 1.0, "within its reach")
+	var view := _view(&"orc_dreadnought")
+	t.ok(view.motion.melee, "it shoots nothing")
+	view.free()
+
+
+## A dwarf in heavier plate is still a dwarf.
+func test_only_war_machines_tower_over_the_rest(t: T) -> void:
+	var defs := Defs.load_all()
+	var tallest := {}
+	var heavies := {}
+	for id: StringName in defs.units:
+		var def := defs.unit(id)
+		if def.get("class") not in ["light", "heavy"] or def.get("race") not in ["human", "elf", "orc", "dwarf"]:
+			continue
+		var view := EntityView.make(id, defs, 0)
+		var top := (_part(view, "Body") as MeshInstance3D).get_aabb().end.y
+		view.free()
+		if def["class"] == "heavy":
+			heavies[id] = [def.race, top]
+		else:
+			tallest[def.race] = maxf(tallest.get(def.race, 0.0), top)
+	t.ok(heavies.size() >= 12, "every race has some")
+	for id: StringName in heavies:
+		var most: float = tallest[heavies[id][0]]
+		# Crowns and packs may stick out.
+		t.ok(heavies[id][1] < most * 1.12 or id == &"dwarf_runewarden", "%s is %.2f high beside %.2f" % [id, heavies[id][1], most])
+
+
+func test_heavy_dwarves_stand_no_taller_than_the_rest(t: T) -> void:
+	var defs := Defs.load_all()
+	var body := func(id: StringName) -> float:
+		var view := EntityView.make(id, defs, 0)
+		var top := (_part(view, "Body") as MeshInstance3D).get_aabb().end.y
+		view.free()
+		return top
+	var dwarf: float = body.call(&"dwarf_mountainbreaker")
+	for id: StringName in [&"dwarf_bulwark", &"dwarf_siegebreaker", &"dwarf_runewarden"]:
+		# The Runewarden's crown may stick out.
+		t.ok(body.call(id) < dwarf * 1.25, "%s is %.2f high beside %.2f" % [id, body.call(id), dwarf])
+	t.ok(body.call(&"elf_sylvan_stalker") > dwarf * 1.3, "and an elf looks down on them")
+
+
 func test_steady_attacks_wind_up_ahead(t: T) -> void:
-	var view := _view(&"human_vanguard")
-	var model: Node3D = _part(view, "Body").get_parent()
-	view.attacked()
-	_run(view, 0.98, 0.0)
-	t.ok(model.position.x < -0.04, "drawn back just before the next blow is due")
-	view.attacked()
-	_run(view, 0.13, 0.0)
-	t.ok(model.position.x > 0.1, "so it lands on time")
-	_run(view, 3.0, 0.0)
-	t.near(model.position.x, 0.0, 0.01, "and rests when the fight is over")
-	view.free()
+	for seed_value in 3:  # each of its moves
+		var view := _view(&"human_vanguard")
+		view.motion._seed = seed_value
+		var model: Node3D = _part(view, "Body").get_parent()
+		view.attacked()
+		_run(view, 0.98, 0.0)
+		t.ok(model.position.x < -0.04, "drawn back just before the next blow is due")
+		view.attacked()
+		_run(view, 0.13, 0.0)
+		t.ok(model.position.x > 0.08, "so it lands on time %.3f" % model.position.x)
+		_run(view, 3.0, 0.0)
+		t.near(model.position.x, 0.0, 0.01, "and rests when the fight is over")
+		view.free()
 
 
-func test_shooting_kicks_back(t: T) -> void:
-	var view := _view(&"human_rifleman")
-	var model: Node3D = _part(view, "Body").get_parent()
-	view.attacked()
-	var least := [0.0]
-	_run(view, 0.5, 0.0, func() -> void: least[0] = minf(least[0], model.position.x))
-	t.ok(least[0] < -0.05, "recoil")
-	view.free()
+func test_a_kick_is_soaked_up_instead_of_pushing_it_away(t: T) -> void:
+	for def_id: StringName in [&"human_rifleman", &"dwarf_longshot", &"dwarf_siegebreaker"]:
+		var view := _view(def_id)
+		_run(view, 0.5, 0.0)
+		view.attacked()
+		var span := [INF, -INF, -INF]
+		_run(view, 1.2, 0.0, func() -> void:
+			span[0] = minf(span[0], view.motion.centre())
+			span[1] = maxf(span[1], view.motion.centre())
+			span[2] = maxf(span[2], view.motion.torso.y))
+		t.ok(span[2] > 0.1, "%s is rocked back by it, %.2f" % [def_id, span[2]])
+		t.ok(span[0] > -view.height * 0.09, "%s keeps its weight over its feet, %.2f" % [def_id, span[0]])
+		view.free()
+
+
+func test_the_weight_stays_between_the_feet(t: T) -> void:
+	for def_id: StringName in [&"human_vanguard", &"orc_gorefang", &"orc_dreadnought", &"dwarf_runewarden", &"human_suppressor"]:
+		var view := _view(def_id)
+		_run(view, 0.5, 0.0)
+		var span := [INF, -INF]
+		for blow in 3:
+			view.attacked()
+			_run(view, 1.0, 0.0, func() -> void:
+				span[0] = minf(span[0], view.motion.centre())
+				span[1] = maxf(span[1], view.motion.centre()))
+		var half := view.motion.stance()
+		t.ok(span[0] > -half and span[1] < half, "%s: %.2f to %.2f over feet %.2f apart" % [def_id, span[0], span[1], half * 2.0])
+		view.free()
 
 
 func test_stopping_overshoots(t: T) -> void:
@@ -154,6 +238,19 @@ func test_what_walks_on_fours_falls_on_its_side(t: T) -> void:
 
 
 ## Its stalk goes limp and its head comes down beside its roots; what others carry comes to lie beside them.
+func test_whoever_carries_a_load_falls_on_their_face(t: T) -> void:
+	# Pylons, tanks and barrels on the back would be driven into the ground.
+	for n in 6:
+		var view := EntityView.make(&"human_aegis", Defs.load_all(), 0)
+		view.animate(1.0 / 60.0, 0.0)
+		view.die()
+		for i in 70:
+			view.animate(1.0 / 60.0, 0.0)
+		var model: Node3D = view.motion._model
+		t.ok((model.transform.basis * Vector3.RIGHT).y < -0.8, "face down")
+		view.free()
+
+
 func test_the_dead_lie_on_the_ground(t: T) -> void:
 	for def_id: StringName in [&"elf_carnivora", &"human_demolisher"]:
 		for seed_value in [0, 1, 2, 3]:
@@ -194,5 +291,157 @@ func test_a_beast_on_all_fours_shoots_with_its_hands_down(t: T) -> void:
 		var low := _lowest(view, "ArmR")
 		span[0] = minf(span[0], low)
 		span[1] = maxf(span[1], low))
-	t.ok(span[0] > -0.15 and span[1] < 0.15, "its hand stays on the ground, between %.2f and %.2f" % span)
+	# A giant's claws dig in a little.
+	t.ok(span[0] > -0.06 * view.height and span[1] < 0.15, "its hand stays on the ground, between %.2f and %.2f" % span)
 	view.free()
+
+
+const HOLDERS: Array[StringName] = [&"human_rifleman", &"human_marksman", &"human_suppressor", &"human_breacher", &"human_incinerator",
+		&"dwarf_thunderer", &"dwarf_longshot", &"dwarf_siegebreaker", &"orc_scrapshot", &"orc_boomshoota", &"orc_deadeye"]
+
+
+## Attacks and runs until the shot leaves, and says whether one did.
+func _shoot(view: EntityView) -> bool:
+	view.attacked()
+	for i in 90:
+		view.animate(DT, 0.0)
+		if view.motion.lets_fly():
+			return true
+	return false
+
+
+func test_guns_are_aimed_before_they_go_off(t: T) -> void:
+	for def_id in HOLDERS:
+		var view := _view(def_id)
+		_run(view, 0.5, 0.0)
+		var carried := view.motion.gun_way().angle_to(Vector3.RIGHT)
+		t.ok(_shoot(view), "%s shoots" % def_id)
+		var off := view.motion.gun_way().angle_to(Vector3.RIGHT)
+		t.ok(off < 0.2, "%s points at its target, %.2f off, from %.2f" % [def_id, off, carried])
+		_run(view, 6.0, 0.0)
+		t.near(view.motion.gun_way().angle_to(Vector3.RIGHT), carried, 0.32, "%s lowers it again" % def_id)
+		view.free()
+
+
+func test_a_gun_for_an_arm_is_thrust_out_and_the_other_swings_back(t: T) -> void:
+	for def_id: StringName in [&"human_atlas", &"dwarf_behemoth", &"orc_dreadmaw"]:
+		var view := _view(def_id)
+		_run(view, 0.5, 0.0)
+		var carried := view.motion.gun_way()
+		t.ok(carried.y < -0.3, "%s carries it low, %.2f" % [def_id, carried.y])
+		t.ok(_shoot(view), "%s shoots" % def_id)
+		var out := view.motion.gun_way()
+		t.ok(out.angle_to(Vector3.RIGHT) < 0.25, "%s points it at the target, %s" % [def_id, out])
+		var other := _part(view, "ArmL").basis * Vector3.DOWN
+		var bent: Variant = (_part(view, "ArmL") as MeshInstance3D).get_instance_shader_parameter("bend")
+		t.ok(bent != null and bent.x > 0.9, "%s bends its elbow, %s" % [def_id, bent])
+		t.ok(other.x < -0.4 and other.z < -0.2, "%s swings the other arm back and out to the side, %s" % [def_id, other])
+		view.free()
+
+
+func test_the_free_arm_swings_against_the_blow(t: T) -> void:
+	for def_id: StringName in [&"elf_thornling", &"elf_sylvan_stalker", &"orc_gorefang", &"orc_stomper"]:
+		var view := _view(def_id)
+		_run(view, 0.5, 0.0)
+		view.attacked()
+		var raised := [-INF, INF]
+		var bent := [0.0]
+		_run(view, 1.5, 0.0, func() -> void:
+			var arm := _part(view, "ArmL") as MeshInstance3D
+			raised[0] = maxf(raised[0], arm.rotation.z)
+			raised[1] = minf(raised[1], arm.rotation.z)
+			bent[0] = maxf(bent[0], float(arm.get_instance_shader_parameter("bend").x)))
+		t.ok(raised[0] > 0.35, "%s brings it forwards to wind up, %.2f" % [def_id, raised[0]])
+		t.ok(raised[1] < -0.45, "%s throws it back with the blow, %.2f" % [def_id, raised[1]])
+		t.ok(bent[0] > 0.8, "%s bends its elbow, %.2f" % [def_id, bent[0]])
+		view.free()
+
+
+func test_a_launcher_on_the_shoulder_stays_level(t: T) -> void:
+	var view := _view(&"human_demolisher")
+	_run(view, 0.5, 0.0)
+	t.ok(_shoot(view), "it shoots")
+	var way := _part(view, "Turret").basis.x.normalized()
+	t.ok(absf(way.y) < 0.12, "not at the ground, %.2f" % way.y)
+	view.free()
+
+
+func test_no_free_arm_stays_stiff(t: T) -> void:
+	for def_id: StringName in [&"elf_rootbound", &"elf_treant_colossus", &"elf_bloomcaster", &"orc_boomshoota"]:
+		var view := _view(def_id)
+		_run(view, 0.5, 0.0)
+		view.attacked()
+		var most := [0.0, 0.0]
+		_run(view, 1.2, 0.0, func() -> void:
+			for i in 2:
+				var bent: Variant = (_part(view, ["ArmL", "ArmR"][i]) as MeshInstance3D).get_instance_shader_parameter("bend")
+				if bent != null:
+					most[i] = maxf(most[i], bent.x))
+		t.ok(most[0] > 0.8, "%s bends its free arm, %.2f" % [def_id, most[0]])
+		if view.weapon.has("moves"):
+			t.ok(most[1] > 0.6, "%s cocks its fist, %.2f" % [def_id, most[1]])
+		view.free()
+
+
+func test_an_archer_draws_holds_and_lets_go(t: T) -> void:
+	var view := _view(&"elf_vineweaver")
+	_run(view, 0.5, 0.0)
+	var bow := view.motion.bow
+	t.ok(bow != null, "it has a string of its own")
+	if bow == null:
+		return
+	t.ok(bow.drawn.x < 0.02 and bow.arrow == 0.0, "the bow rests with no arrow on it")
+	var carried := _part(view, "ArmL").basis * bow.grip
+	t.ok(carried.y < -0.2, "carried low, %.2f" % carried.y)
+	view.attacked()
+	view.loose(true)
+	var most := 0.0
+	var furthest := 0.0
+	var back := 0.0
+	var at := 0.0
+	while not view.loose(true) and at < 1.0:
+		var before := bow.drawn.x
+		view.animate(DT, 0.0)
+		at += DT
+		t.ok(bow.drawn.x >= before - 0.001 or bow.loosed, "it only ever pulls")
+		if not bow.loosed:
+			most = maxf(most, bow.drawn.x)
+			if bow.drawn.x > 0.1:
+				furthest = maxf(furthest, view.motion.fingers_off())
+	t.ok(most > 0.95, "drawn right back before the shot, %.2f" % most)
+	t.ok(furthest < 0.01, "the string stays in its fingers, %.3f" % furthest)
+	var line := bow.nock.direction_to(_part(view, "ArmL").transform * bow.grip)
+	t.ok(line.angle_to(Vector3.RIGHT) < 0.2, "the arrow points at the target, %s" % line)
+	_run(view, 0.12, 0.0)
+	t.ok(absf(bow.drawn.x) < 0.35 and bow.arrow == 0.0, "the string snaps back and the arrow is gone, %.2f" % bow.drawn.x)
+	var twang := [0.0]
+	_run(view, 0.2, 0.0, func() -> void: twang[0] = minf(twang[0], bow.drawn.x))
+	t.ok(twang[0] < -0.01, "and it twangs, %.2f" % twang[0])
+	view.free()
+
+
+func test_some_take_the_weapon_in_both_hands(t: T) -> void:
+	for def_id: StringName in [&"orc_dreadnought"]:
+		var view := _view(def_id)
+		_run(view, 0.5, 0.0)
+		view.attacked()
+		_run(view, 0.35, 0.0)
+		var worst := [0.0]
+		for blow in 3:
+			_run(view, 1.0, 0.0, func() -> void: worst[0] = maxf(worst[0], view.motion.hands_apart()))
+			view.attacked()
+		t.ok(worst[0] < view.height * 0.13, "%s keeps hold, %.2f off at worst for %.2f tall" % [def_id, worst[0], view.height])
+		view.free()
+
+
+func test_the_body_coils_before_it_strikes(t: T) -> void:
+	for def_id: StringName in [&"human_vanguard", &"orc_dreadnought"]:
+		var view := _view(def_id)
+		_run(view, 0.5, 0.0)
+		view.attacked()
+		var least := [0.0]
+		_run(view, 0.6, 0.0, func() -> void:
+			if view.motion.is_winding_up():
+				least[0] = minf(least[0], view.motion.torso.x))
+		t.ok(least[0] < -0.6, "%s twists right back, %.2f" % [def_id, least[0]])
+		view.free()

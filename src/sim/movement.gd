@@ -4,7 +4,12 @@ extends RefCounted
 
 const PATHS_PER_STEP := 8
 const SHARE_DISTANCE := 12.0
-const SPACING := 1.1
+## How far apart the spots of a group are, as a share of the room the widest of them wants.
+const SPACING := 1.25
+## How firmly friends make room for each other. Bodies that touch push harder.
+const NUDGE := 0.15
+## Room too little to be worth a step.
+const CLOSE_ENOUGH := 0.08
 const STUCK_CHECK_STEPS := 20
 const SHORT := 1.5
 
@@ -65,7 +70,7 @@ static func send_group(sim: Sim, group: Array[Entity], goal: Vector2) -> void:
 	var widest := 0.0
 	for e in group:
 		middle += e.pos / group.size()
-		widest = maxf(widest, e.radius)
+		widest = maxf(widest, e.room)
 	var leader := group[0]
 	for e in group:
 		if e.pos.distance_squared_to(middle) < leader.pos.distance_squared_to(middle):
@@ -78,13 +83,19 @@ static func send_group(sim: Sim, group: Array[Entity], goal: Vector2) -> void:
 		return a.pos.distance_squared_to(middle) < b.pos.distance_squared_to(middle))
 	for i in ordered.size():
 		var e: Entity = ordered[i]
-		var ring := sqrt(float(i)) * SPACING * widest / 0.4 * 0.75
+		var ring := sqrt(float(i)) * SPACING * widest
 		var spot := sim.nav.nearest_free(center + Vector2.from_angle(i * 2.39996) * ring)
 		send(e, spot)
 		e.order.spot = spot
 		if e.pos.distance_to(leader.pos) < SHARE_DISTANCE and sim.nav.line_clear(e.pos, shared[0]):
+			# Side by side as they will stand, instead of in single file.
 			var own := shared.duplicate()
-			own.append(spot)
+			for k in own.size():
+				var beside := own[k] + spot - center
+				if sim.nav.is_walkable(beside) and sim.nav.line_clear(own[k], beside) \
+						and sim.nav.line_clear(own[k - 1] if k > 0 else e.pos, beside):
+					own[k] = beside
+			own[-1] = spot
 			follow(e, own)
 			e.needs_path = false
 
@@ -159,15 +170,23 @@ static func _separate(sim: Sim, e: Entity) -> void:
 	if e.anchored or not e.can_act():
 		return
 	var push := Vector2.ZERO
-	for other in sim.units_near(e.pos, e.radius):
+	var nudge := Vector2.ZERO
+	for other in sim.units_near(e.pos, e.room + Entity.MOST_ELBOW_ROOM):
 		if other == e or other.airborne:
 			continue
 		var away := e.pos - other.pos
 		var overlap := e.radius + other.radius - away.length()
-		if overlap <= 0.0:
-			continue
 		if away == Vector2.ZERO:
 			away = Vector2.from_angle(e.id * 2.39996)
-		push += away.normalized() * overlap * 0.5
+		if overlap > 0.0:
+			push += away.normalized() * overlap * 0.5
+		var short := e.room + other.room - away.length()
+		if other.team == e.team and short > CLOSE_ENOUGH:
+			nudge += away.normalized() * (short - CLOSE_ENOUGH) * NUDGE
+	var enemy: Entity = sim.entities.get(e.target_id)
+	if enemy != null and e.path.is_empty():
+		# Someone in a fight only steps aside, or it would have to come back for its next blow.
+		nudge = nudge.slide((enemy.pos - e.pos).normalized()) if enemy.pos != e.pos else Vector2.ZERO
+	push += nudge
 	if push != Vector2.ZERO:
 		move_by(sim, e, push.limit_length(0.3))

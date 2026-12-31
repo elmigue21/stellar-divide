@@ -1,7 +1,7 @@
 extends Node3D
 ## The match on screen: draws what ClientState knows and turns input into orders.
 
-const DRAG_START := 6.0
+const DRAG_START := 10.0
 const CROWD := 160
 
 var state: ClientState
@@ -31,6 +31,8 @@ var _ropes := Ropes.new()
 var _soils: Array[ShaderMaterial] = []
 var _map: MapData
 var _drag_from := Vector2.INF
+## Who was under the mouse as it went down: they may have walked on before it comes up.
+var _pressed := -1
 ## Whether Shift has already placed a building since the current one was chosen, so the last one waits its turn too.
 var _chained := false
 
@@ -86,6 +88,7 @@ func _process(delta: float) -> void:
 		if not e.finished:
 			var known: Dictionary = state.own.get("buildings", {}).get(id, {})
 			progress = clampf(known.get("progress", (e.hp - 0.1) / 0.9), 0.0, 0.99)
+		var shake := view.set_change(e.changing and not e.remembered, e.anchored, delta)
 		view.set_progress(progress)
 		view.set_arrival(e, state.now)
 		view.feel(e.hp + e.shield)
@@ -93,14 +96,19 @@ func _process(delta: float) -> void:
 		var on_screen := rig.camera.is_position_in_frustum(view.position + Vector3.UP) \
 				or rig.camera.is_position_in_frustum(view.position + Vector3.UP * view.height)
 		if on_screen:
+			if shake > 0.0:
+				_shots.quake(view.position, view.radius, shake)
 			# In a big crowd each one moves every other frame, which nobody can see.
-			var hauled := _hauled_by(id) if e.working else -1
+			var hauled := _hauled_by(id) if e.working and view.motion != null else -1
 			if view.motion != null:
 				view.motion.hauling = hauled >= 0
 			if hauled >= 0:
 				_ropes.pull(view, _views[hauled])
 			if not crowded or (id + Engine.get_process_frames()) % 2 == 0:
-				view.animate(delta * (2.0 if crowded else 1.0), e.facing, e.working)
+				view.animate(delta * (2.0 if crowded else 1.0), e.facing, e.working and not e.remembered)
+		if on_screen and view.workshop != null:
+			for puff: Array in view.workshop.take():
+				_shots.fume(puff[0], view.on_model(puff[1]))
 		if view.loose(on_screen):
 			var target := _aimed_at(id)
 			_shots.fire(view, view.weapon, target)
@@ -126,6 +134,10 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_mouse = event.position
+		# Seen here too when the mouse has moved over the console.
+		rig.drag_to(_mouse)
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE and not event.pressed:
+			rig.let_go()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -141,14 +153,17 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 			rig.zoom(-1)
 		MOUSE_BUTTON_WHEEL_DOWN:
 			rig.zoom(1)
+		MOUSE_BUTTON_MIDDLE when event.pressed:
+			rig.grab(event.position)
 		MOUSE_BUTTON_RIGHT when event.pressed:
 			if _mode != &"":
 				_end_mode()
 			else:
-				var order := selection.order_for_click(entity_at(event.position), _ground(event.position))
+				var target := entity_at(event.position)
+				var order := selection.order_for_click(target, _ground(event.position))
 				if not order.is_empty():
 					Session.send_order(order)
-					_show_order(order, entity_at(event.position))
+					_show_order(order, target)
 		MOUSE_BUTTON_LEFT when event.pressed:
 			_ripples.append({at = event.position, age = 0.0, text = ""})
 			if _mode != &"":
@@ -157,6 +172,7 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 				_pick_kind(entity_at(event.position))
 			else:
 				_drag_from = event.position
+				_pressed = entity_at(event.position)
 		MOUSE_BUTTON_LEFT:
 			if _drag_from != Vector2.INF:
 				_finish_select(event.position, event.shift_pressed)
@@ -228,14 +244,14 @@ func _look_at(spot: Vector2) -> void:
 
 func _finish_select(to: Vector2, adding: bool) -> void:
 	if _drag_from.distance_to(to) < DRAG_START:
-		var id := entity_at(to)
+		var id := _pressed if _views.has(_pressed) else entity_at(to)
 		if adding and id >= 0 and selection.is_mine(id):
 			selection.add([id])
 		elif not adding:
 			selection.pick([id] if id >= 0 else [])
 		return
 	var box := Rect2(_drag_from, to - _drag_from).abs()
-	var inside := _views.keys().filter(func(id: int) -> bool: return box.has_point(_on_screen(id)))
+	var inside := _views.keys().filter(func(id: int) -> bool: return Picking.touches(box, _outline(id)))
 	selection.pick_box(inside)
 
 
@@ -427,26 +443,29 @@ func _snap(pos: Vector2) -> Vector2:
 
 # --- Things on the map ---
 
-## What is drawn under a point on the screen, or -1.
 ## The spot on the map under a point on the screen, or the nearest one when that is past the edge.
 func _ground(screen: Vector2) -> Vector2:
 	return rig.ground_at(screen).clamp(Vector2.ONE * 0.5, Vector2.ONE * (_map.size - 0.5))
 
 
+## What is drawn under a point on the screen, or -1.
 func entity_at(screen: Vector2) -> int:
-	var best := -1
-	var best_score := 1.0
-	var right := rig.camera.global_basis.x
-	for id in _views:
-		var view := _views[id]
-		var middle := view.position + Vector3.UP * view.height * 0.4
-		var reach := view.radius * 1.15 + 0.15
-		var edge := rig.camera.unproject_position(middle + right * reach)
-		var score := _on_screen(id).distance_to(screen) / maxf(edge.distance_to(_on_screen(id)), 1.0)
-		if score < best_score:
-			best = id
-			best_score = score
-	return best
+	return Picking.at(screen, _views.keys().map(_outline))
+
+
+## How something looks on the screen, for Picking.
+func _outline(id: int) -> Dictionary:
+	var view := _views[id]
+	var unit := selection.is_unit(id)
+	var middle := _on_screen(id)
+	var side := view.position + Vector3.UP * view.height * 0.4 + rig.camera.global_basis.x * (view.radius * 1.15 + 0.15)
+	return {
+		id = id,
+		feet = rig.camera.unproject_position(view.position) if unit else middle,
+		head = rig.camera.unproject_position(view.position + Vector3.UP * view.height * 0.95) if unit else middle,
+		half = rig.camera.unproject_position(side).distance_to(middle),
+		unit = unit,
+	}
 
 
 func _on_screen(id: int) -> Vector2:
@@ -455,10 +474,11 @@ func _on_screen(id: int) -> Vector2:
 
 
 func _show(id: int) -> void:
-	if _views.has(id):
-		_views[id].queue_free()
 	var e := state.entities[id]
 	var view := EntityView.make(e.def_id, defs, e.side)
+	if _views.has(id):
+		view.take_over(_views[id])
+		_views[id].queue_free()
 	view.position = Vector3(e.pos.x, 0, e.pos.y)
 	add_child(view)
 	if not e.finished:

@@ -14,6 +14,8 @@ var edge_pan := true
 ## Keeps the mouse in the window during play, so it stops at the edge instead of slipping out.
 var hold_mouse := true
 var _distance := 34.0
+## The ground the mouse has hold of, or INF.
+var _held := Vector2.INF
 var _spots: Dictionary[int, Vector2] = {}
 
 
@@ -32,7 +34,7 @@ func _process(delta: float) -> void:
 	var mode := Input.MOUSE_MODE_CONFINED if steering else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != mode:
 		Input.mouse_mode = mode
-	if steering:
+	if steering and _held == Vector2.INF:
 		push += edge_push(view.get_mouse_position(), view.get_visible_rect().size)
 	if push != Vector2.ZERO:
 		look_at_spot(Vector2(position.x, position.z) + push.limit_length() * _distance * 1.1 * delta)
@@ -51,6 +53,20 @@ static func edge_push(mouse: Vector2, area: Vector2) -> Vector2:
 
 func look_at_spot(spot: Vector2) -> void:
 	position = Vector3(clampf(spot.x, 0, map_size), 0, clampf(spot.y, 0, map_size))
+
+
+## Takes hold of the ground under the mouse, to pull the map along until it is let go.
+func grab(screen: Vector2) -> void:
+	_held = ground_at(screen)
+
+
+func drag_to(screen: Vector2) -> void:
+	if _held != Vector2.INF:
+		look_at_spot(Vector2(position.x, position.z) + _held - ground_at(screen))
+
+
+func let_go() -> void:
+	_held = Vector2.INF
 
 
 func save_spot(number: int) -> void:

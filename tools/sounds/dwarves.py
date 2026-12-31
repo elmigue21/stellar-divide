@@ -105,16 +105,19 @@ FIGHTS = {
     # An axe and a shield that knocks against the breastplate.
     "dwarf_ironguard_chop": lambda r: [(cut(r, 0.26, 260, 1700, 0.4), 1.0), (clank(r, 330, 0.05), 0.6, 0.075)],
     "dwarf_ironguard_thrust": lambda r: [(cut(r, 0.2, 340, 2300), 1.0), (clank(r, 400, 0.04), 0.55, 0.06)],
+    "dwarf_ironguard_slash": lambda r: [(cut(r, 0.32, 210, 1400, 0.42), 1.0), (clank(r, 290, 0.06), 0.6, 0.1)],
     # Two axes: one ring runs into the other, over burning runes.
     "dwarf_rune_berserker_slash": lambda r: [(cut(r, 0.24, 360, 2600, 0.35), 0.8), (cut(r, 0.24, 420, 3000, 0.4), 0.6, 0.07), (iron(r, 470, 0.07), 0.5, 0.05), (iron(r, 590, 0.06), 0.4, 0.12), (rune(r, 0.35, 294), 0.3)],
     "dwarf_rune_berserker_chop": lambda r: [(cut(r, 0.26, 300, 2200, 0.35), 0.9), (iron(r, 430, 0.08), 0.55, 0.075), (iron(r, 520, 0.06), 0.45, 0.1), (rune(r, 0.35, 262), 0.3)],
     # A steam hammer: the piston slams the head forward.
     "dwarf_mountainbreaker_chop": lambda r: [(cut(r, 0.34, 170, 1100, 0.28), 1.0), (shut(r, 200), 0.7), (steam(r, 0.3, 3000), 0.3, 0.09)],
+    "dwarf_mountainbreaker_slash": lambda r: [(cut(r, 0.42, 140, 950, 0.36), 1.0), (shut(r, 165), 0.65, 0.04), (steam(r, 0.34, 2600), 0.3, 0.12)],
     # A door with a dwarf behind it.
     "dwarf_bulwark_thrust": lambda r: [(cut(r, 0.36, 130, 900, 0.33), 0.9), (iron(r, 126, 0.11, 0.78), 0.9, 0.1), (clank(r, 260, 0.05), 0.45, 0.02)],
     # A staff of black iron, humming with runes.
     "dwarf_runewarden_slash": lambda r: [(cut(r, 0.4, 230, 1700, 0.29), 0.9), (iron(r, 215, 0.13, 0.7), 0.6, 0.08), (rune(r, 0.5, 147), 0.5)],
     "dwarf_runewarden_thrust": lambda r: [(cut(r, 0.26, 300, 2100, 0.45), 0.9), (iron(r, 245, 0.11, 0.7), 0.65, 0.09), (rune(r, 0.45, 165), 0.5)],
+    "dwarf_runewarden_chop": lambda r: [(cut(r, 0.36, 190, 1300, 0.33), 0.95), (iron(r, 180, 0.15, 0.75), 0.7, 0.1), (rune(r, 0.5, 131), 0.5)],
     "dwarf_iron_golem_chop": lambda r: [(cut(r, 0.5, 90, 700, 0.28), 1.0), (grinding(r, 0.45, 24, 50), 0.6), (iron(r, 92, 0.17, 0.75), 0.75, 0.1), (rune(r, 0.6, 65), 0.35)],
 }
 for _name, _layers in FIGHTS.items():

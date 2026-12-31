@@ -51,6 +51,42 @@ static func help(sim: Sim, side_id: int, what: Variant, on: Variant) -> String:
 	return ""
 
 
+## Puts up one of each of a side's buildings around its hall, ready to use, for a match that begins as a sandbox.
+static func set_up(sim: Sim, side_id: int) -> void:
+	var side := sim.sides[side_id]
+	var home := sim.map.starts[side_id]
+	var ore: Entity = null
+	for e in sim.near(home, 40.0):
+		if e.kind == Entity.Kind.DEPOSIT and (ore == null or e.pos.distance_to(home) < ore.pos.distance_to(home)):
+			ore = e
+	for id: StringName in sim.defs.buildings:
+		var def := sim.defs.building(id)
+		if def.race != String(side.race) or def.role == "town_hall":
+			continue
+		var spot := ore.pos if def.role == "resource" and ore != null else _room_for(sim, side, int(def.size), home, ore)
+		if spot != Vector2.INF:
+			sim.spawn(id, side_id, spot)
+	Construction.clear_ground(sim)
+
+
+## The nearest spot to its hall with room to walk all round it, clear of the way to the crystals.
+static func _room_for(sim: Sim, side: Side, size: int, home: Vector2, ore: Entity) -> Vector2:
+	var best := Vector2.INF
+	for y in range(-18, 19):
+		for x in range(-18, 19):
+			var spot := NavGrid.snapped_center(home + Vector2(x, y), size)
+			if spot.distance_squared_to(home) >= best.distance_squared_to(home) \
+					or not sim.nav.is_free(NavGrid.corner(spot, size) - Vector2i.ONE, size + 2) \
+					or Construction.deposit_at(sim, spot, size + 2) != null:
+				continue
+			if side.race == &"elf" and not Network.holds([Vector3(home.x, home.y, Network.REACH)], spot, size):
+				continue
+			if ore != null and Geometry2D.get_closest_point_to_segment(spot, home, ore.pos).distance_to(spot) < size / 2.0 + 1.0:
+				continue
+			best = spot
+	return best
+
+
 ## Stands a dummy somewhere. Past the limit, the oldest one goes.
 static func place(sim: Sim, pos: Vector2) -> String:
 	if not sim.practice:

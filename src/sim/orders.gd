@@ -41,6 +41,8 @@ static func issue(sim: Sim, side_id: int, order: Dictionary) -> String:
 			return _plant(sim, side_id, order, &"human_rally_flag")
 		&"dummy":
 			return Practice.place(sim, order.pos) if _has_pos(sim, order) else "That is not on the map."
+		&"aliens":
+			return Aliens.respawn(sim)
 		&"help":
 			return Practice.help(sim, side_id, order.get("what"), order.get("on"))
 		&"sprout":

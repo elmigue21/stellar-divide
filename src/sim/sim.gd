@@ -138,7 +138,8 @@ func _become(e: Entity, def_id: StringName) -> void:
 		e.kind = Entity.Kind.UNIT
 		if e.def.race == "alien":
 			e.team = Aliens.TEAM
-		e.radius = Entity.RADIUS[e.def["class"]]
+		e.radius = Entity.radius_of(e.def)
+		e.room = e.radius + Entity.ELBOW_ROOM[e.def["class"]]
 		e.sight = 12.0
 		e.speed = e.def.speed * (1.25 if e.def.effect == "fast" else 1.0)
 	e.max_hp = e.def.hp

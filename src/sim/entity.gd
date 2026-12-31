@@ -5,6 +5,9 @@ extends RefCounted
 enum Kind { UNIT, BUILDING, SPECIAL, DEPOSIT, DROP }
 
 const RADIUS := { "worker": 0.4, "light": 0.4, "heavy": 0.6, "mech": 1.0 }
+## How far beyond that they keep friends away: arms, shields and weapons stick out. Workers hurry past each other.
+const ELBOW_ROOM := { "worker": 0.0, "light": 0.3, "heavy": 0.3, "mech": 0.6 }
+const MOST_ELBOW_ROOM := 0.6
 
 var id := 0
 var side := -1
@@ -17,6 +20,8 @@ var pos := Vector2.ZERO
 var facing := 0.0
 ## Units are circles of this radius; buildings are squares of this half-width.
 var radius := 0.0
+## The radius friends stay out of when they can.
+var room := 0.0
 var speed := 0.0
 var sight := 12.0
 
@@ -35,8 +40,10 @@ var deposit_id := -1
 var carrying := 0.0
 var dig_left := 0.0
 var mines_id := -1
-## Digging or building this very step.
+## Digging or building this very step, or for a building: training or researching.
 var working := false
+## How much longer a building is seen working, however fast it was.
+var busy_left := 0.0
 
 ## Units and upgrades on order: {def, left, upgrade}.
 var queue: Array[Dictionary] = []
@@ -88,6 +95,11 @@ var avoid_id := -1
 var avoid_left := 0.0
 ## Shot at recently, so it goes after enemies from further away.
 var provoked_left := 0.0
+
+
+## How much room a unit takes: that of its class, unless it has its own.
+static func radius_of(def: Dictionary) -> float:
+	return def.get("radius", RADIUS[def["class"]])
 
 
 ## Whether it can move and fight at the moment.

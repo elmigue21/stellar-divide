@@ -14,10 +14,12 @@ A multiplayer RTS made with Godot 4.8 (standard edition).
 Open the project in Godot 4.8 and press F5, or run `godot --path .` with the Godot 4.8 executable.
 After getting new models, open it in the editor once (or run `godot --headless --import`) so they show up.
 
-- **Host a match** opens a lobby. Friends enter your IP address and press **Join**.
-- Over the internet, forward UDP port 7777 on the host's router, or put everyone on a virtual network such as ZeroTier.
-- **Add computer** in the lobby gives you computer opponents or allies; the host picks their race and team.
-- Playing without other people, **Esc**, then **Place an attack dummy**, gives you something to attack that never falls. **Start sandbox** in the lobby begins with unlimited minerals, instant building and instant training; the same menu switches each on or off.
+- **Host a match** opens a lobby. Friends on the same Wi-Fi or virtual network see it in the list on the first screen and click it (UDP port 7778 finds the games, 7777 plays them).
+- Over the internet, press **Invite over the internet** in the lobby: the game asks your router to open UDP port 7777 (UPnP) until you leave, and shows the address to send. If the router refuses, forward that port yourself. If your provider shares one address between customers, use a virtual network such as ZeroTier or Tailscale. The opening lasts five minutes at a time and is renewed while you host, so it closes by itself if the game crashes; on routers without time limits, the next start of the game closes it.
+- To see games from the internet in the list too, someone has to run the small [list server](server/README.md) and put its address in `project.godot`.
+- Hosts you have joined before stay on the first screen, so you type an address only once.
+- **Add computer** in the lobby gives you computer opponents or allies; the host picks their race, team and level. **Easy** thinks slower, keeps a small army and first attacks after 7 minutes; **Normal** attacks after four and a half; **Hard** has no limits and attacks as soon as its army is big enough. All of them play by your rules.
+- Playing without other people, **Esc**, then **Place an attack dummy**, gives you something to attack that never falls. **Start sandbox** in the lobby begins with one of each of your buildings, unlimited minerals, instant building and instant training; the same menu switches each shortcut on or off, and **Respawn the aliens** fills their camps again.
 - A computer takes over for a player who disconnects.
 - Starting alone gives you a match with no opponent that never ends, handy for trying things out.
 
@@ -43,7 +45,7 @@ After getting new models, open it in the editor once (or run `godot --headless -
 | Number | Select a group and go there |
 | Ctrl + F1 to F8, F1 to F8 | Save the view, go back to it |
 | Space, Backspace, N | Go to the selection, the next base, the latest alert |
-| Arrow keys, screen edge, minimap | Move the camera |
+| Arrow keys, screen edge, minimap, dragging with the middle mouse button | Move the camera |
 | F9, F11, F12 | Objectives, scoreboard, list of shortcuts |
 | Click a unit icon in the group | Pick just that one (Ctrl: all of its kind, Shift: drop it) |
 | Mouse wheel | Zoom |

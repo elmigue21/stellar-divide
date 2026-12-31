@@ -26,13 +26,13 @@
 	"dwarf_titanforge": {"name": "Titanforge", "race": "dwarf", "role": "mech", "cost": 420, "time": 22.5, "hp": 1200, "size": 4, "needs": ["dwarf_ironclad_bastion"], "sight": 12},
 	"dwarf_stonebreaker_cannon": {"name": "Stonebreaker Cannon", "race": "dwarf", "role": "ground_tower", "cost": 150, "time": 10, "hp": 600, "size": 2, "needs": ["dwarf_runebound_hall", "dwarf_thunderforge_arsenal"], "sight": 14, "damage": 25, "cooldown": 1.5, "range": 11, "targets": "ground", "mobile": "dwarf_stonebreaker_cannon_mobile"},
 	"dwarf_stormhammer_battery": {"name": "Stormhammer Battery", "race": "dwarf", "role": "air_tower", "cost": 150, "time": 10, "hp": 600, "size": 2, "needs": ["dwarf_runebound_hall", "dwarf_thunderforge_arsenal"], "sight": 14, "damage": 40, "cooldown": 1.0, "range": 13, "targets": "air", "mobile": "dwarf_stormhammer_battery_mobile"},
-	"orc_warlords_landing": {"name": "Warlord's Landing", "race": "orc", "role": "town_hall", "cost": 400, "time": 30, "hp": 1500, "size": 4, "needs": [], "sight": 12},
-	"orc_scrap_harvester": {"name": "Scrap Harvester", "race": "orc", "role": "resource", "cost": 100, "time": 10, "hp": 500, "size": 3, "needs": [], "sight": 12},
-	"orc_bloodpit": {"name": "Bloodpit", "race": "orc", "role": "melee", "cost": 150, "time": 12.5, "hp": 800, "size": 3, "needs": ["orc_warlords_landing"], "sight": 12},
-	"orc_ravagers_den": {"name": "Ravager's Den", "race": "orc", "role": "ranged", "cost": 150, "time": 12.5, "hp": 800, "size": 3, "needs": ["orc_warlords_landing"], "sight": 12},
-	"orc_warboss_foundry": {"name": "Warboss Foundry", "race": "orc", "role": "upgrade", "cost": 200, "time": 15, "hp": 700, "size": 3, "needs": ["orc_bloodpit", "orc_ravagers_den"], "sight": 12},
-	"orc_warcrusher_depot": {"name": "Warcrusher Depot", "race": "orc", "role": "heavy", "cost": 250, "time": 17.5, "hp": 1000, "size": 3, "needs": ["orc_warboss_foundry"], "sight": 12},
-	"orc_scrapworks": {"name": "Scrapworks", "race": "orc", "role": "mech", "cost": 350, "time": 22.5, "hp": 1200, "size": 4, "needs": ["orc_warcrusher_depot"], "sight": 12},
-	"orc_skullbreaker_turret": {"name": "Skullbreaker Turret", "race": "orc", "role": "ground_tower", "cost": 125, "time": 10, "hp": 600, "size": 2, "needs": ["orc_bloodpit", "orc_ravagers_den"], "sight": 14, "damage": 25, "cooldown": 1.5, "range": 11, "targets": "ground"},
-	"orc_skymauler_flak_tower": {"name": "Skymauler Flak Tower", "race": "orc", "role": "air_tower", "cost": 125, "time": 10, "hp": 600, "size": 2, "needs": ["orc_bloodpit", "orc_ravagers_den"], "sight": 14, "damage": 40, "cooldown": 1.0, "range": 13, "targets": "air"}
+	"orc_warlords_landing": {"name": "War Camp", "race": "orc", "role": "town_hall", "cost": 400, "time": 30, "hp": 1500, "size": 4, "needs": [], "sight": 12},
+	"orc_scrap_harvester": {"name": "Scrap Extractor", "race": "orc", "role": "resource", "cost": 100, "time": 10, "hp": 500, "size": 3, "needs": [], "sight": 12},
+	"orc_bloodpit": {"name": "Waaagh! Hut", "race": "orc", "role": "melee", "cost": 150, "time": 12.5, "hp": 800, "size": 3, "needs": ["orc_warlords_landing"], "sight": 12},
+	"orc_ravagers_den": {"name": "Shootin' Post", "race": "orc", "role": "ranged", "cost": 150, "time": 12.5, "hp": 800, "size": 3, "needs": ["orc_warlords_landing"], "sight": 12},
+	"orc_warboss_foundry": {"name": "Madlab", "race": "orc", "role": "upgrade", "cost": 200, "time": 15, "hp": 700, "size": 3, "needs": ["orc_bloodpit", "orc_ravagers_den"], "sight": 12},
+	"orc_warcrusher_depot": {"name": "Armor Pit", "race": "orc", "role": "heavy", "cost": 250, "time": 17.5, "hp": 1000, "size": 3, "needs": ["orc_warboss_foundry"], "sight": 12},
+	"orc_scrapworks": {"name": "Mek Yard", "race": "orc", "role": "mech", "cost": 350, "time": 22.5, "hp": 1200, "size": 4, "needs": ["orc_warcrusher_depot"], "sight": 12},
+	"orc_skullbreaker_turret": {"name": "Spike Bunker", "race": "orc", "role": "ground_tower", "cost": 125, "time": 10, "hp": 600, "size": 2, "needs": ["orc_bloodpit", "orc_ravagers_den"], "sight": 14, "damage": 25, "cooldown": 1.5, "range": 11, "targets": "ground"},
+	"orc_skymauler_flak_tower": {"name": "Skykrump Tower", "race": "orc", "role": "air_tower", "cost": 125, "time": 10, "hp": 600, "size": 2, "needs": ["orc_bloodpit", "orc_ravagers_den"], "sight": 14, "damage": 40, "cooldown": 1.0, "range": 13, "targets": "air"}
 }

@@ -9,8 +9,12 @@ const ALIEN := Color(0.75, 0.3, 0.75)
 const FALL_HEIGHT := 25.0
 const DROP_HEIGHT := 60.0
 const SPROUT_SECONDS := 0.8
+## How much harder the wind blows on a flag than on what people wear.
+const MAST_WIND := 11.0
 ## Metres a building jerks up when it is hauled on.
 const HEAVE := 0.09
+## Metres an Iron Golem sinks its feet in when it anchors.
+const DUG_IN := 0.45
 ## The end of an arm from its shoulder, as shares of the height.
 const HAND := Vector3(0.1, -0.24, 0.0)
 ## Metres an elven worker's beam reaches past its own edge.
@@ -23,6 +27,14 @@ var _race := ""
 ## What stands around a building site: scaffold, roots or landing mark.
 var _site: Node3D
 var _heave := 0.0
+var _model: Node3D
+## What it turns into and back: {tower, walker, def, weapon, size}, or empty.
+var _pair := {}
+var _uprooting: Uprooting
+## Digs in where it stands, without turning into anything else.
+var _anchors := false
+var _sunk := 0.0
+var _change := 0.0
 ## The roots that raise an elven building.
 var _feeders: Array[MeshInstance3D] = []
 static var _tube: CylinderMesh
@@ -46,6 +58,8 @@ var _ring: MeshInstance3D
 var side := -1
 ## What it attacks with, from data/weapons.json.
 var weapon := {}
+## Where its neck is, from data/heads.json.
+var head := []
 ## An attack that has been ordered but has not left the weapon yet.
 var _pending := false
 ## Where the weapon ends: [part, spot on that part], and more for more barrels.
@@ -59,6 +73,13 @@ var _load: Node3D
 var _winch: Node3D
 ## What an elven worker drinks crystals through: where it starts, and the light itself.
 var _siphon: Node3D
+## Cloth on something that stands, such as a flag.
+var cloth: LooseParts
+var _breeze := 0.0
+var blazes: Array[Blaze] = []
+var crackle: Crackle
+## For buildings that train.
+var workshop: Workshop
 var _beam: MeshInstance3D
 
 
@@ -80,9 +101,25 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 	view._race = def.get("race", "")
 	view.side = side
 	view.weapon = defs.weapon(def_id)
+	view.head = defs.head(def_id)
 	var has_model := view._use_model(def_id, side, def)
+	if has_model and (def.has("mobile") or def.has("tower")):
+		var tower: StringName = def.get("tower", def_id)
+		var walker: StringName = def.get("mobile", def_id)
+		view._pair = {tower = tower, walker = walker, def = defs.unit(walker), weapon = defs.weapon(walker), size = int(defs.building(tower).size)}
+	if has_model:
+		view.workshop = Workshop.of(def_id, def, view._model)
+		view.blazes = Blaze.on(def_id)
+		if view.weapon.get("shot", "") == "flames":
+			view.blazes.append(Blaze.pilot())
+		if view.weapon.has("arcs"):
+			view.crackle = Crackle.new()
+			view._body.add_child(view.crackle)
+	for blaze in view.blazes:
+		view._body.add_child(blaze)
+	view._anchors = view._pair.is_empty() and def.get("anchors", false)
 	if def.has("class"):
-		view.radius = Entity.RADIUS[def["class"]]
+		view.radius = Entity.radius_of(def)
 		if not has_model:
 			view._make_unit(def, paint, gray)
 	elif def.has("size"):
@@ -196,8 +233,43 @@ func set_progress(progress: float) -> void:
 		"orc":
 			_body.position.y = DROP_HEIGHT * (1.0 - progress)
 		_:
-			_body.position.y = 0.0 if done else -height * (1.0 - progress) + _heave * HEAVE
+			_body.position.y = -_sunk if done else -height * (1.0 - progress) + _heave * HEAVE
 			_heave = 0.0
+
+
+## Shows it getting up or digging in, for as long as that lasts. Gives how hard the ground shakes right now.
+func set_change(changing: bool, anchored: bool, delta: float) -> float:
+	if _anchors:
+		var before := _change
+		_change = minf(1.0, _change + delta / Fortress.CHANGE_SECONDS) if changing else 0.0
+		_sunk = DUG_IN * (1.0 - Uprooting.lift(_change, anchored) if changing else float(anchored))
+		return Uprooting.shock(before, _change, anchored)
+	if _pair.is_empty():
+		return 0.0
+	if not changing:
+		if _uprooting != null:
+			_uprooting.queue_free()
+			_uprooting = null
+			_model.visible = true
+		return 0.0
+	if _uprooting == null:
+		var slide := Vector3.ZERO
+		if motion != null:
+			# It digs in on the grid, so it steps there on the way.
+			var here := Vector2(position.x, position.z)
+			var spot := NavGrid.snapped_center(here, _pair.size) - here
+			slide = Vector3(spot.x, 0, spot.y)
+		_uprooting = Uprooting.new(_load_model(_pair.tower, side), _load_model(_pair.walker, side), _pair.def, _pair.weapon, motion == null, slide)
+		add_child(_uprooting)
+		_model.visible = false
+	return _uprooting.step(delta, _heading)
+
+
+## Goes on from what stood here before it turned into this, facing the same way.
+func take_over(from: EntityView) -> void:
+	_heading = from._heading
+	_aim = from._heading
+	_felt = from._felt
 
 
 ## Its crew pulls: it comes up a little further with every heave and settles in between.
@@ -210,6 +282,11 @@ func heave(tension: float) -> void:
 func knot(from: Vector3) -> Vector3:
 	var side_on := (from - position).normalized() * radius * 0.6
 	return position + Vector3(side_on.x, maxf(0.1, _body.position.y + height * 0.8), side_on.z)
+
+
+## Where a spot on its model is in the world.
+func on_model(spot: Vector3) -> Vector3:
+	return transform * (_body.transform * (_model.transform * spot))
 
 
 ## Whether it hauls with a drum instead of its hands.
@@ -231,6 +308,12 @@ func _spot_on(part: Node3D, spot: Vector3) -> Vector3:
 		spot = part.transform * spot
 		part = part.get_parent() as Node3D
 	return transform * spot
+
+
+## Where a spot on the weapon in its right hand is now, in the body's space. at is measured from the shoulder.
+func _on_weapon(at: Array) -> Vector3:
+	var spot := motion.in_hand(Vector3(at[0], at[1], at[2]))
+	return _body.transform.affine_inverse() * (transform.affine_inverse() * _spot_on(find_child("ArmR", true, false), spot))
 
 
 ## Shows new troops arriving: orcs fall in pods, elves sprout.
@@ -268,9 +351,20 @@ func animate(delta: float, facing: float, working := false) -> void:
 		motion.update(delta, _speed, wrapf(_heading - before, -PI, PI) / maxf(delta, 0.001), working, _heading - _aim)
 		if _siphon != null:
 			_drink()
+		for blaze in blazes:
+			if blaze.steady:
+				blaze.sit(_body.transform.affine_inverse() * (transform.affine_inverse() * muzzle()), motion.gun_way())
+			blaze.follow(delta, motion, position, motion.is_swinging())
+		if crackle != null:
+			crackle.follow(delta, _on_weapon(weapon.arcs[0]), _on_weapon(weapon.arcs[1]), motion.is_swinging(), motion.dead)
 	else:
 		_heading = lerp_angle(_heading, facing, 1.0 - exp(-delta * 12.0))
 		_stand(delta)
+		if workshop != null:
+			workshop.update(delta, working and _death < 0.0)
+		if cloth != null:
+			_breeze += delta
+			cloth.update(delta, _breeze, position.y, MAST_WIND)
 	if _blink_left > 0.0:
 		_blink_left -= delta
 		_show_ring()
@@ -385,7 +479,8 @@ func _find_muzzles() -> void:
 			holders = [find_child("Body", true, false)]
 	for part in holders:
 		if part is MeshInstance3D:
-			for spot in _foremost(part):
+			var barrel: Array = weapon.get("barrel", [1.0, 0.0, 0.0])
+			for spot in _foremost(part, Vector3(barrel[0], barrel[1], barrel[2]).normalized()):
 				_muzzles.append([part, spot])
 
 
@@ -401,8 +496,8 @@ static func _tops(part: MeshInstance3D) -> Array[Vector3]:
 	return [tops[1], tops[0], tops[2]]
 
 
-## The front end of a part, or both ends when there is one on each side.
-static func _foremost(part: MeshInstance3D) -> Array[Vector3]:
+## The end of a part the way its barrel points, or both ends when there is one on each side.
+static func _foremost(part: MeshInstance3D, way: Vector3) -> Array[Vector3]:
 	var points := PackedVector3Array()
 	for i in part.mesh.get_surface_count():
 		points.append_array(part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
@@ -410,12 +505,12 @@ static func _foremost(part: MeshInstance3D) -> Array[Vector3]:
 	var skip := maxi(1, points.size() / 5000)
 	var front := -INF
 	for i in range(0, points.size(), skip):
-		front = maxf(front, points[i].x)
+		front = maxf(front, points[i].dot(way))
 	var slack := part.mesh.get_aabb().size.x * 0.06
 	var sums: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 	var counts := [0, 0]
 	for i in range(0, points.size(), skip):
-		if points[i].x > front - slack:
+		if points[i].dot(way) > front - slack:
 			var right := int(points[i].z > 0.0)
 			sums[right] += points[i]
 			counts[right] += 1
@@ -443,6 +538,7 @@ func hurt(strength: float) -> void:
 
 func die() -> void:
 	_ring.visible = false
+	set_change(false, _sunk > 0.0, 0.0)
 	if _load != null:
 		_load.visible = false
 	if motion != null:
@@ -665,6 +761,7 @@ func _use_model(def_id: StringName, side: int, def: Dictionary) -> bool:
 ## Puts a model on and finds the parts that move.
 func wear(model: Node3D, def: Dictionary) -> void:
 	_body.add_child(model)
+	_model = model
 	height = 0.5
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var place := part.transform
@@ -679,6 +776,13 @@ func wear(model: Node3D, def: Dictionary) -> void:
 	if def.has("class"):
 		var kind: GDScript = MachineMotion if MachineMotion.suits(model) else UnitMotion
 		motion = kind.new(model, def, height, get_instance_id(), weapon)
+		motion.give_head(head)
+	elif model.find_child("Loose_*", true, false) != null:
+		for part: MeshInstance3D in model.find_children("Loose_*", "MeshInstance3D", true, false):
+			for i in part.mesh.get_surface_count():
+				part.set_surface_override_material(i, UnitMotion._figure_paint(part.get_active_material(i)))
+		cloth = LooseParts.new(model)
+		_breeze = fmod(get_instance_id() * 1.618, 10.0)
 	_winch = model.find_child("Winch", true, false)
 	_siphon = model.find_child("Siphon", true, false)
 

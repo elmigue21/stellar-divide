@@ -89,3 +89,54 @@ func test_instant_building_and_training(t: T) -> void:
 		World.run(sim, 0.2)
 		t.eq(World.of(sim, 0, kind).size(), 1, "%s has the soldier at once" % race)
 		t.ok(hall.finished, "nothing else changes")
+
+
+func test_a_sandbox_starts_with_one_of_each_building(t: T) -> void:
+	var races: Array[StringName] = [&"human", &"elf", &"dwarf", &"orc"]
+	var defs := Defs.load_all()
+	for race in races:
+		for map_seed in 6:
+			var sides: Array[Side] = [Side.make(0, 0, race, "me"), Side.make(1, 1, &"human", "you")]
+			var sim := Sim.new(defs, MapGen.generate(map_seed, 2), sides)
+			Practice.set_up(sim, 0)
+			sim.practice = true
+			for id: StringName in defs.buildings:
+				if defs.building(id).race == String(race):
+					t.eq(World.of(sim, 0, id).size(), 1, "map %d: one %s" % [map_seed, id])
+			var mine := sim.structures.filter(func(e: Entity) -> bool: return e.side == 0)
+			for e: Entity in mine:
+				t.ok(e.finished, "%s stands ready" % e.def_id)
+				for other: Entity in mine:
+					var apart := (e.pos - other.pos).abs()
+					t.ok(e == other or maxf(apart.x, apart.y) >= (e.def.size + other.def.size) / 2.0 + 1.0, "room to walk between %s and %s" % [e.def_id, other.def_id])
+			t.eq(sim.structures.filter(func(e: Entity) -> bool: return e.side == 1).size(), 1, "only for whoever asked")
+			var before := sim.sides[0].minerals
+			World.run(sim, 3.0)
+			t.ok(mine.all(func(e: Entity) -> bool: return e.connected), "%s: all of it works" % race)
+			t.ok(sim.sides[0].minerals > before + 12.0, "%s: something is mined" % race)
+			for e in sim.units:
+				t.ok(sim.nav.is_walkable(e.pos), "nobody is walled in")
+
+
+func test_aliens_come_back_when_asked(t: T) -> void:
+	var sides: Array[Side] = [Side.make(0, 0, &"human", "me"), Side.make(1, 1, &"human", "you")]
+	var sim := Sim.new(Defs.load_all(), MapGen.generate(3, 2), sides)
+	var count := func() -> int: return sim.units.filter(func(e: Entity) -> bool: return e.team == Aliens.TEAM).size()
+	var all: int = count.call()
+	t.ok(all > 3, "there are aliens")
+	t.ok(sim.issue(0, {type = &"aliens"}) != "", "not while others are playing")
+	sim.practice = true
+	t.eq(sim.issue(0, {type = &"aliens"}), "", "fine alone")
+	t.eq(count.call(), all, "nobody was missing, so nobody comes")
+	for e in sim.units.filter(func(e: Entity) -> bool: return e.team == Aliens.TEAM).slice(0, 3):
+		sim.remove(e.id)
+	t.eq(count.call(), all - 3, "three have died")
+	sim.issue(0, {type = &"aliens"})
+	t.eq(count.call(), all, "and three come back")
+	for e in sim.units.filter(func(e: Entity) -> bool: return e.team == Aliens.TEAM):
+		sim.remove(e.id)
+	sim.issue(0, {type = &"aliens"})
+	t.eq(count.call(), all, "or all of them")
+	World.run(sim, 1.0)
+	t.eq(sim.issue(0, {type = &"aliens"}), "", "as often as you like")
+	t.eq(count.call(), all, "never too many")

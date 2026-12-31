@@ -10,6 +10,8 @@ const LEAF := preload("res://src/ui/figure_leaf.gdshader")
 const WEIGHT := {"worker": 0.0, "light": 0.05, "heavy": 0.45, "mech": 1.0}
 const MELEE_REACH := 2.5
 const ALERT_SECONDS := 1.6
+## How far a load sticks out behind, as a share of the height, to count as one.
+const LOAD := 0.19
 const FALL := 1.0
 const SINK := 1.4
 ## How far over something on all fours rolls when it dies.
@@ -29,7 +31,15 @@ const BITE := [[0.35, 0.0, 0.0, 0.34, -0.34, 0.16, 0.35], [-0.3, 0.0, 0.0, -0.5,
 ## Hauling on a rope: reaching out along it, and leaning back with all its weight.
 const HAUL := [[1.45, 0.0, 0.25, -0.34, 0.3, 0.12, 1.3], [0.7, 0.0, -0.3, 0.42, -0.5, 0.34, 0.6]]
 const HAUL_SECONDS := 1.7
+## Something heavy, such as a hammer: heaved right up over the head and dropped with the whole body behind it,
+## or swung wide from far behind as the body turns.
+const SLAM := [[2.95, -0.1, -0.3, 0.3, -0.16, -0.08, -0.3], [0.1, -0.45, 0.25, -0.66, 0.52, 0.44, 0.3]]
+const SWING := [[0.75, -0.6, -0.85, 0.05, -0.14, 0.18, 0.5], [0.7, 0.6, 1.0, -0.2, 0.42, 0.26, -0.5]]
+const HEAVES := {"chop": SLAM, "slash": SWING, "thrust": THRUST}
 const MOVES := {"chop": CHOP, "slash": SLASH, "thrust": THRUST, "bite": BITE}
+## What the free arm does while the other strikes, always the opposite: how far it is raised in the wind-up
+## and as the blow lands, and how far its elbow bends for each.
+const COUNTER := {"chop": [0.85, -0.85, 0.9, 1.35], "slash": [0.95, -0.95, 1.35, 1.1], "thrust": [1.2, -0.75, 0.35, 1.7]}
 ## Ways to shoot: the wind-up pose, the pose as it goes off, seconds of wind-up and of recovery,
 ## how much it shakes while firing, and how much the body swells first.
 const AIMS := {
@@ -41,11 +51,33 @@ const AIMS := {
 	"launch": [[0.05, 0.0, -0.12, -0.14, 0.08, 0.26, 0.2], [0.15, 0.0, 0.12, 0.22, -0.4, 0.12, -0.3], 0.24, 0.55, 0.0, 0.0],
 	"lob": [[-0.5, 0.0, -0.35, -0.2, -0.05, 0.32, -0.4], [0.9, 0.0, 0.4, 0.24, 0.08, -0.05, 0.6], 0.24, 0.5, 0.0, 0.1],
 	"puff": [[-0.4, 0.0, 0.0, 0.3, -0.22, 0.05, -0.4], [0.6, 0.0, 0.0, -0.36, 0.3, 0.16, 0.6], 0.26, 0.45, 0.0, 0.16],
-	"bow": [[0.06, 0.0, -0.2, 0.12, -0.12, 0.16, 0.06], [-0.7, -0.5, 0.16, 0.08, -0.2, 0.06, -0.14], 0.32, 0.5, 0.0, 0.0],
+	"bow": [[0.0, 0.0, 0.0, 0.05, -0.1, 0.06, 0.0], [0.0, 0.0, 0.0, 0.07, -0.12, 0.02, 0.0], 0.7, 0.5, 0.0, 0.0],
 	"cast": [[1.9, -0.6, -0.7, 0.24, -0.2, 0.08, -0.6], [1.2, 0.3, 0.6, -0.3, 0.34, 0.14, 0.7], 0.28, 0.5, 0.0, 0.0],
+	"blast": [[0.0, 0.0, -0.24, 0.06, -0.08, 0.0, 0.25], [0.12, 0.0, 0.06, 0.05, -0.1, -0.06, -0.12], 0.24, 0.55, 0.6, 0.0],
 	"cannon": [[-0.05, 0.0, 0.0, -0.08, 0.06, 0.1, -0.05], [0.16, 0.0, 0.05, 0.1, -0.34, 0.12, 0.16], 0.16, 0.55, 0.0, 0.0],
 	"barrage": [[-0.1, 0.0, 0.0, -0.14, 0.05, 0.22, -0.1], [0.3, 0.0, 0.0, 0.2, -0.22, 0.14, 0.3], 0.22, 0.5, 0.7, 0.05],
 }
+
+## How far the free arm swings back and out to the side, and the gun's shoulder comes forwards, when the arm is the gun.
+const FREE_ARM := -1.2
+const FREE_ARM_OUT := 0.6
+## How far its elbow bends: at ease, and as the gun is thrust out.
+const FREE_ELBOW := Vector2(0.3, 1.35)
+## Elbows of someone who fights with bare fists, drawn back and as the blow lands: the arm that strikes, and the other.
+const FISTS := [[[1.15], [0.05]], [[0.6], [1.35]]]
+## An archer: how far it turns side on at full draw, and which way its bow points when carried and when the arrow goes on.
+const SIDE_ON := -0.75
+const BOW_CARRIED := Vector3(0.45, -0.88, -0.2)
+const BOW_NOCKING := Vector3(0.78, -0.4, 0.5)
+const GUN_SHOULDER := 0.22
+
+## How much deeper the body coils in the wind-up than its pose says, for the lightest and the heaviest.
+const COIL := Vector2(1.4, 1.75)
+
+## Half the stance it fights in, in leg lengths, for the lightest and the heaviest.
+const STANCE := Vector2(0.35, 0.44)
+## How far the hips give way for each radian the upper body leans, in body heights, to stay in balance.
+const COUNTERWEIGHT := 0.18
 
 static var _paints: Dictionary[Material, ShaderMaterial] = {}
 
@@ -58,8 +90,12 @@ var torso := Vector3.ZERO
 var dead := false
 ## Its work is pulling on a rope instead of swinging a tool.
 var hauling := false
+## Metres its hips are lowered on bent knees, with its feet where they are.
+var kneel := 0.0
 ## Its cape, beard and the like.
 var loose: LooseParts
+## Which way its head looks.
+var gaze: Gaze
 
 var _model: Node3D
 var _body: MeshInstance3D
@@ -101,9 +137,47 @@ var _hold := 0.0
 var _gap := 0.0
 var _sweeps := false
 var _throws := false
+## Where its gun points at rest, seen from the arm that holds it, or zero if it doesn't take aim. From data/weapons.json.
+var _barrel := Vector3.ZERO
+## [how far the gun is up on the target, speed].
+var _aimed := Vector2.ZERO
+var _gun_arm := false
+## What the arm without the weapon does in a fight: "swing" against the blow, "both" to take hold of the weapon as well,
+## "bent" at the elbow beside a thrower or launcher, "fists" when both arms strike in turn, or nothing for shields. From data/weapons.json.
+var _free := ""
+## A great hammer in both hands, or null.
+var hammer: TwoHands
+## Where the other hand takes hold, measured from the shoulder of the arm with the weapon.
+var _grip := Vector3.ZERO
+## [how firmly it has hold of it, speed], and how far the free elbow is bent.
+var _held := Vector2.ZERO
+## How the arm with a blade or hammer moves, or null; how much it is out of its rest and into its guard, as [share, speed];
+## and how far its elbow is bent.
+var _stroke: Stroke
+var _drawn := Vector2.ZERO
+var _weapon_elbow := 0.0
+## Its weapon is so heavy that the body has to throw it. From data/weapons.json.
+var _heavy := false
+var _elbow := 0.0
+## Both arms strike in turn, or the free one is kept bent, and how far each elbow is.
+var _fists := false
+var _bent := false
+var _elbows := [0.0, 0.0]
+## The string and arrow of an archer, or null.
+var bow: Bow
+## [how firmly it stands braced for a fight, speed].
+var _brace := Vector2.ZERO
+## Both arms hold the gun, though each is a part of its own.
+var _two_hands := false
+## How far above level it aims, for guns that lob.
+var _elevation := 0.0
+## How far to the side a sweeping nozzle points right now.
+var _swept := 0.0
 ## A blade in each hand.
 var _pair := false
 var _main_arm := 1
+## The arm that strikes every time, or -1 when they take turns.
+var _only := -1
 ## Holds its weapon in the right hand only.
 var _armed := false
 ## How far its wrist turns for the edge to lead a slash: more for a blade that points down.
@@ -136,6 +210,7 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 	_moves = weapon.get("moves", _moves)
 	_pair = weapon.get("pair", false)
 	# Some reach far with a blade or a fist, and some shoot from close by.
+	_heavy = weapon.get("heavy", false)
 	melee = weapon.has("moves") or not weapon.has("pose") and def.get("range", 1.0) <= MELEE_REACH
 	if not melee:
 		_aiming = AIMS[weapon.get("pose", "rifle")]
@@ -143,14 +218,30 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 		_hold = _gap * (weapon.get("rounds", 1) - 1)
 		_sweeps = weapon.get("pose") == "hose"
 		_throws = weapon.get("pose") in ["cast", "lob", "puff"]
+		_gun_arm = weapon.get("gun_arm", false)
+		_two_hands = weapon.get("two_hands", false)
+		_elevation = weapon.get("elevation", 0.0)
 	_cooldown = def.get("cooldown", 1.0)
 	_body = model.find_child("Body", true, false)
 	_turret = model.find_child("Turret", true, false)
 	_arms = [model.find_child("ArmL", true, false), model.find_child("ArmR", true, false)]
+	if not melee and weapon.has("barrel") and _arms[1] != null:
+		_barrel = Vector3(weapon.barrel[0], weapon.barrel[1], weapon.barrel[2]).normalized()
 	if melee and _arms[0] is MeshInstance3D and _arms[1] is MeshInstance3D:
-		_armed = not _pair and _tip_of(_arms[1]).length() > _tip_of(_arms[0]).length() * 1.3
+		_free = weapon.get("free", "")
+		_fists = _free == "fists"
+		if weapon.get("wields", false):
+			_stroke = Stroke.of(_arms[1].mesh, height, Vector3(weapon.tip[0], weapon.tip[1], weapon.tip[2]) if weapon.has("tip") else Vector3.ZERO)
+			_only = 1
+		if weapon.has("grip"):
+			_grip = Vector3(weapon.grip[0], weapon.grip[1], weapon.grip[2])
+	if melee and _arms[0] is MeshInstance3D and _arms[1] is MeshInstance3D:
+		_armed = _free in ["swing", "both"] or not _pair and _tip_of(_arms[1]).length() > _tip_of(_arms[0]).length() * 1.3
 	if melee and _arms[1] is MeshInstance3D:
 		_wrist = clampf(1.3 - 0.9 * _tip_of(_arms[1]).normalized().y, 1.0, 1.7)
+	_bent = weapon.get("free", "") == "bent" and _arms[0] is MeshInstance3D
+	if weapon.has("bow") and _arms[0] is MeshInstance3D and _arms[1] is MeshInstance3D:
+		bow = Bow.new(weapon.bow)
 	_legs = [model.find_child("LegL", true, false), model.find_child("LegR", true, false)]
 	_has_legs = _legs[0] != null and _legs[1] != null
 	for part: Node3D in [_body, _turret, _arms[0], _arms[1], _legs[0], _legs[1]]:
@@ -169,7 +260,17 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 			part.set_surface_override_material(i, _figure_paint(part.get_active_material(i)))
 	if _body != null:
 		_body.set_instance_shader_parameter("build", Vector4(_waist, shoulder, height * 0.24, _rest[_body].origin.y))
-	_on_fours = _has_legs and _arms[1] is MeshInstance3D and _rest[_arms[1]].origin.y + _arms[1].mesh.get_aabb().position.y < height * 0.05
+	if bow != null:
+		_arms[0].get_parent().add_child(bow)
+	# Both hands on the ground: one alone is a staff or a shield.
+	_on_fours = _has_legs and _arms.all(func(arm: Node3D) -> bool:
+		return arm is MeshInstance3D and _rest[arm].origin.y + arm.mesh.get_aabb().position.y < height * 0.05)
+	var great := model.find_child("Hammer", true, false) as MeshInstance3D
+	if great != null and weapon.has("two_handed"):
+		hammer = TwoHands.new(great, _arms[0], _arms[1], weapon.two_handed)
+		if weapon.has("carry"):
+			hammer.carry(weapon.carry)
+		_only = 1
 	loose = LooseParts.new(model)
 	if _has_legs:
 		# Legs stand; roots spread much wider than they are high.
@@ -180,6 +281,11 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 		if _legs[i] != null:
 			_bends[i] = LegJoints.of(_legs[i].mesh)
 			_legs[i].set_instance_shader_parameter("build", Vector4(_bends[i].soft, _bends[i].knee.x, _bends[i].ankle.x, _bends[i].knee.y))
+
+
+## spot is where its neck is, from data/heads.json, or empty for what has none.
+func give_head(spot: Array) -> void:
+	gaze = Gaze.new(_body, _rest[_body].origin if _body != null else Vector3.ZERO, spot, _tall, weight, int(_seed * 1000.0))
 
 
 ## The same look as a material from a model file, but able to bend.
@@ -226,15 +332,22 @@ func flinch(strength: float) -> void:
 	_lean.y += 3.2 * give
 	_sway.y += 2.5 * give * (1.0 if fmod(_age * 7.0, 2.0) < 1.0 else -1.0)
 	_squash.y -= 1.2 * give
+	if gaze != null:
+		gaze.jolt(give)
 
 
 func die() -> void:
 	dead = true
-	_fall_side = 1.0 if fmod(_seed * 3.0, 2.0) < 1.3 else -1.0
+	_fall_side = 1.0 if fmod(_seed * 3.0, 2.0) < 1.3 and not _is_loaded() else -1.0
 	if _on_fours:
 		_lying = -_lowest(Basis(Vector3.RIGHT, ROLL * _fall_side))
 	elif _turret is MeshInstance3D:
 		_droop = _find_droop()
+
+
+## Whether it has so much on its back that it can only fall on its face: tanks, a drum, a rucksack.
+func _is_loaded() -> bool:
+	return _body is MeshInstance3D and not _on_fours and _turret == null and _roots == 0.0 and -_body.mesh.get_aabb().position.x > LOAD * _tall
 
 
 ## The least turn of what it carries that keeps it out of the ground once it has fallen. A limp head comes right down to it.
@@ -294,6 +407,11 @@ static func _tip_of(arm: MeshInstance3D) -> Vector3:
 
 
 ## Whether it has fallen and sunk away.
+## Which way its gun points now, seen from the unit.
+func gun_way() -> Vector3:
+	return (_model.transform.basis * _arms[1].transform.basis * _rest[_arms[1]].basis.inverse() * _barrel).normalized()
+
+
 func is_gone() -> bool:
 	return _death >= FALL + SINK
 
@@ -307,10 +425,12 @@ func _begin_attack() -> void:
 	_attack = _aiming
 	if melee:
 		var both := _arms[0] != null and _arms[1] != null
-		_attack = MOVES[_moves[(_strikes + int(_seed)) % _moves.size()]]
+		_attack = (HEAVES if _heavy else MOVES)[_moves[(_strikes + int(_seed)) % _moves.size()]]
 		# Three moves and every third blow would always fall together.
 		var turn := 4 if _moves.size() % 3 == 0 else 3
 		_main_arm = 0 if both and not _armed and _strikes % turn == 0 else 1
+		if _only >= 0:
+			_main_arm = _only
 
 
 ## Whether the blow lands or the shot goes off right now. True once for each attack.
@@ -323,6 +443,10 @@ func lets_fly() -> bool:
 		return false
 	_loosed = true
 	return true
+
+
+func _is_fighting() -> bool:
+	return _act >= 0.0 or _going < 0.3 and _since_strike < _cooldown + 0.6
 
 
 ## What can be heard of its motion: drawing back, the blow itself, and a worker's tool coming down.
@@ -357,8 +481,10 @@ static func sweep(share: float) -> float:
 
 ## Seconds of wind-up, blow and recovery. Heavy things take longer over each.
 func timing() -> Vector3:
-	var spans := Vector3(0.3, 0.09, 0.4) + Vector3(0.22, 0.05, 0.35) * weight if melee \
-			else Vector3(_aiming[2], 0.05, _aiming[3]) + Vector3(0.12, 0.03, 0.35) * weight
+	var spans := Vector3(0.42, 0.09, 0.4) + Vector3(0.3, 0.05, 0.35) * weight if melee \
+			else Vector3(_aiming[2] + 0.08, 0.05, _aiming[3]) + Vector3(0.2, 0.03, 0.35) * weight
+	if _heavy:
+		spans = Vector3(0.52, 0.13, 0.5) + Vector3(0.2, 0.04, 0.3) * weight
 	return spans * minf(1.0, (_cooldown * 0.94 - _hold) / (spans.x + spans.y + spans.z))
 
 
@@ -368,7 +494,15 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 	_age += delta
 	if dead:
 		_die_away(delta)
+		if gaze != null:
+			gaze.drop(delta, _fall_side)
 		_carry_loose(delta)
+		if hammer != null:
+			hammer.drop()
+		if bow != null:
+			bow.arrow = 0.0
+			bow.drawn = Vector2.ZERO
+			bow.lay(_arms[0], _arms[0].transform * bow.brace())
 		return
 	var push := clampf((speed - _speed) / maxf(delta, 0.001), -12.0, 12.0)
 	_speed = speed
@@ -380,7 +514,17 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 	_lean = _spring(_lean, lerpf(0.24, 0.1, weight) * -_going + push * 0.012 * easy, delta)
 	_sway = _spring(_sway, clampf(turn * 0.05, -0.25, 0.25) * _going, delta)
 	_squash = _spring(_squash, 0.0, delta)
+	_swept = 0.0
 	var pose := _action(delta, working)
+	if _barrel != Vector3.ZERO:
+		_aimed = _spring(_aimed, 1.0 if _is_fighting() and not working else 0.0, delta, 1.8)
+		_take_aim(pose)
+	if bow != null:
+		bow.update(delta, _is_fighting() and not working, _act, timing())
+		pose[2] += SIDE_ON * bow.pull
+	if _has_legs and _roots == 0.0 and not _on_fours:
+		_brace = _spring(_brace, 1.0 if _is_fighting() and not working else 0.0, delta, 1.8)
+		_balance(pose)
 
 	# Steps are as long as the ground covered, so planted feet stay put.
 	var reach := _leg * lerpf(0.55, 0.42, weight) if _roots == 0.0 else _roots * 0.5
@@ -396,7 +540,7 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 	var crouch := (0.1 * _going + 0.07 * alert + 0.015 * (1.0 - breath) * idle + pose[5]) * _leg
 	var shift := -cos((phase - planted * 0.5) * TAU) * _leg * lerpf(0.05, 0.13, weight) * _going \
 			+ sin(_age * 0.45) * _leg * 0.05 * idle
-	var hips := Vector3(pose[4] * _leg, bounce - crouch, shift)
+	var hips := Vector3(pose[4] * _leg, bounce - crouch - kneel, shift)
 	if not _has_legs:
 		hips = Vector3(pose[4] * _leg, (0.12 + 0.1 * sin(_age * 2.2)) * _leg * 0.6, 0)
 	_model.position = hips
@@ -410,23 +554,55 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 			_sway.x + shift / _leg * 0.5)
 	if _body != null:
 		_body.set_instance_shader_parameter("bend", Vector4(torso.x, torso.y, torso.z, 1.0))
+	if gaze != null:
+		_look(delta, turn, working, alert)
+		if _turret != null and not gaze.has_head():
+			aim += gaze.look.x * 0.5 * idle  # It looks around with all that sits on top.
 	var upper := Basis(Vector3.BACK, torso.y) * Basis(Vector3.RIGHT, torso.z) * Basis(Vector3.UP, torso.x)
 	# Arms trail a little behind the legs.
 	var late := cos((phase - 0.07) * TAU) * _going * (0.75 if melee or _on_fours else 0.22) * easy
 	# Hands that carry weight stay on the ground while the body dips.
+	var pointing := _pointing(upper, aim) if _barrel != Vector3.ZERO else Basis.IDENTITY
 	var planted_hands := Vector3(0.0 if melee else -hips.x, -hips.y, 0) if _on_fours else Vector3.ZERO
 	for i in 2:
 		if _arms[i] != null:
 			var sign := 1.0 if i == 1 else -1.0
 			var mine := i == _main_arm or _arms[_main_arm] == null
-			var raise: float = (pose[0] if mine else pose[6]) + late * sign + breath * 0.035 * idle - _lean.y * 0.03
+			var raise: float = (pose[0] if mine or _two_hands else pose[6]) + late * sign + breath * 0.035 * idle - _lean.y * 0.03
+			if not mine and _stroke != null and _free == "":
+				raise -= pose[6] * 0.5  # A shield stays up in front.
 			var sweep: float = pose[1] * sign if mine else 0.0
 			var roll: float = pose[7] * (_wrist if _attack == SLASH else 1.0) * sign if mine and (i == 1 or _pair) else 0.0
-			_place(_arms[i], upper, Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, raise) * Basis(Vector3.DOWN, roll), planted_hands)
+			var own := Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, raise) * Basis(Vector3.DOWN, roll)
+			if i == 1 and _stroke != null and not working:
+				own = _wield(delta, late + breath * 0.035 * idle)
+			if _gun_arm and not mine:
+				own = Basis(Vector3.RIGHT, -FREE_ARM_OUT * _aimed.x * sign) * own
+			if _barrel == Vector3.ZERO:
+				_place(_arms[i], upper, own, planted_hands)
+			else:
+				_place_aiming(i, upper, own * pointing if mine or _two_hands else own, aim)
+			if _gun_arm and not mine:
+				_elbow = lerpf(FREE_ELBOW.x, FREE_ELBOW.y, _aimed.x)
+				_bend_elbow(_arms[i], ArmJoint.of(_arms[i].mesh))
+	if _fists or _bent:
+		_bend_arms(delta, upper, pose, late)
+	elif _free != "":
+		_move_free_arm(delta, upper, pose, late, working)
+	if hammer != null:
+		_drawn = _spring(_drawn, 1.0 if _is_fighting() else 0.0, delta, 1.8)
+		hammer.update(move(), _act, timing(), upper, Vector3(0, _waist, 0), clampf(_drawn.x, 0.0, 1.0))
+	if bow != null:
+		_draw_bow(upper, late)
 	if _turret != null:
 		var kick := Vector3((pose[4] * 0.6 if not melee else 0.0) * _leg, 0, 0)
 		var pitch: float = pose[3] * 1.2 if melee else pose[0] * 0.35
-		_place(_turret, upper, Basis(Vector3.UP, aim) * Basis(Vector3.BACK, pitch), Basis(Vector3.UP, aim) * kick)
+		var facing := Basis(Vector3.UP, aim) * Basis(Vector3.BACK, pitch)
+		if not melee and _has_legs and not _on_fours:
+			# A launcher stays on the target however the body under it bends.
+			var level := smoothstep(0.0, 0.8, _brace.x)
+			facing = Basis(facing.get_rotation_quaternion().slerp((upper.inverse() * facing).get_rotation_quaternion(), level))
+		_place(_turret, upper, facing, Basis(Vector3.UP, aim) * kick)
 	if _has_legs:
 		for i in 2:
 			if _roots > 0.0:
@@ -434,6 +610,233 @@ func update(delta: float, speed: float, turn: float, working: bool, aim := 0.0) 
 			else:
 				_step(i, fposmod(phase + 0.5 * i, 1.0), planted, reach, hips, alert)
 	_carry_loose(delta)
+
+
+## Its head watches the enemy or its work, and wanders when there is neither.
+func _look(delta: float, turn: float, working: bool, alert: float) -> void:
+	var busy := maxf(alert, 1.0 if working or _is_fighting() else 0.0)
+	var extra := Vector3.ZERO
+	if working:
+		extra.y = -0.25  # Down at what it is making.
+	elif _act >= 0.0:
+		# The chin goes down as it gathers itself, and forwards into the blow.
+		var spans := timing()
+		extra.y = -0.14 * smoothstep(0.0, spans.x, _act) * (1.0 - smoothstep(spans.x + spans.y, spans.x + spans.y + spans.z, _act))
+	if _barrel != Vector3.ZERO and not _gun_arm:
+		extra += Vector3(0, -0.06, 0.14) * clampf(_aimed.x, 0.0, 1.0)  # Cheek to the stock.
+	gaze.update(delta, torso, busy, _going, turn, phase, extra)
+
+
+## Half the length of its stance, in metres.
+func stance() -> float:
+	return lerpf(STANCE.x, STANCE.y, weight) * _leg * (0.6 if _gun_arm else 1.0)  # Tall behind a gun for an arm.
+
+
+## Where its weight rests, forwards of the middle of its feet: the hips and what leans over them.
+func centre() -> float:
+	return _model.position.x - COUNTERWEIGHT * _tall * torso.y
+
+
+## Keeps the weight over the feet. A kick is taken up by the knees and the back instead of pushing it away, a lunge
+## goes from the back foot to the front one and no further, and the hips give way to whatever leans over them.
+func _balance(pose: Array[float]) -> void:
+	var firm := smoothstep(0.0, 0.6, _brace.x) * (1.0 - _going)
+	var push := pose[4]
+	if not melee and push < 0.0:
+		pose[5] -= push * 0.45 * firm
+		pose[3] -= push * 0.3 * firm
+		push *= 0.25
+	var most := stance() / _leg * 0.75
+	push = most * tanh(push / most)
+	pose[4] = lerpf(pose[4], push + COUNTERWEIGHT * _tall * pose[3] / _leg, firm)
+	pose[5] += 0.05 * firm
+
+
+## The arm without the weapon swings against the blow with its elbow bent, or its hand goes to the weapon too.
+func _move_free_arm(delta: float, upper: Basis, pose: Array[float], late: float, working: bool) -> void:
+	var arm: MeshInstance3D = _arms[0]
+	var joint := ArmJoint.of(arm.mesh)
+	var rest := _rest[arm]
+	var fighting := not working and _is_fighting()
+	var own := Basis(Vector3.BACK, pose[6] - late)
+	var bend := 0.3 * _going
+	if _free == "both":
+		_held = _spring(_held, 1.0 if fighting else 0.0, delta, 1.8)
+		var waist := Vector3(0, _waist, 0)
+		_draw_in(upper, joint.hand_at(joint.bend_for(INF)).length() * 0.98, clampf(_held.x, 0.0, 1.0))
+		var main := _arms[1].transform
+		var at := upper.inverse() * (main * _hold_at() - waist) + waist - rest.origin
+		var reach := joint.bend_for(at.length())
+		var turn := _reaching(joint, reach, at, Vector3(-0.35, -0.8, -0.6))  # The elbow hangs outwards and down.
+		var firm := clampf(_held.x, 0.0, 1.0)
+		own = Basis(own.get_rotation_quaternion().slerp(turn.get_rotation_quaternion(), firm))
+		bend = lerpf(bend, reach, firm)
+	elif not working:
+		var counter: Array = COUNTER.get(move(), COUNTER.chop)
+		var beat := _blend([[counter[0], counter[2]], [counter[1], counter[3]]], _act if _act >= 0.0 else 1000.0, timing())
+		own = Basis(Vector3.BACK, beat[0] - late)
+		bend = maxf(bend, beat[1])
+	_elbow = lerpf(_elbow, bend, 1.0 - exp(-delta * 30.0))
+	_place(arm, upper, own)
+	_bend_elbow(arm, joint)
+
+
+## Turns the arm with the weapon along its stroke, and to its guard between blows. sway is what it does at rest.
+func _wield(delta: float, sway: float) -> Basis:
+	_drawn = _spring(_drawn, 1.0 if _is_fighting() else 0.0, delta, 1.8)
+	var spans := timing()
+	var firm := clampf(_drawn.x, 0.0, 1.0)
+	if _act >= 0.0:
+		firm = maxf(firm, smoothstep(0.0, 0.6, _act / spans.x))
+	var now := _stroke.pose(move(), _act, spans, _heavy, _free == "both")
+	_weapon_elbow = float(now[1]) * firm
+	_stroke.show(_arms[1], _weapon_elbow)
+	return Basis(Basis(Vector3.BACK, sway).get_rotation_quaternion().slerp((now[0] as Basis).get_rotation_quaternion(), firm))
+
+
+## Where the other hand takes hold right now.
+func _hold_at() -> Vector3:
+	return _stroke.bent(_grip, _weapon_elbow) if _stroke != null else _grip
+
+
+## Where a spot on the weapon is once the elbow above it is bent, measured from the shoulder.
+func in_hand(spot: Vector3) -> Vector3:
+	return _stroke.bent(spot, _weapon_elbow) if _stroke != null else spot
+
+
+## Elbows for bare fists, and for the arm beside a thrower or a launcher.
+func _bend_arms(delta: float, upper: Basis, pose: Array[float], late: float) -> void:
+	for i in 2 if _fists else 1:
+		var bend := 0.3 * _going + 0.15
+		if _fists:
+			bend += _blend(FISTS[0 if i == _main_arm else 1], _act if _act >= 0.0 else 1000.0, timing())[0]
+		else:
+			var firm := clampf(_brace.x, 0.0, 1.0)
+			bend = lerpf(bend, FREE_ELBOW.y, firm)
+			_place(_arms[i], upper, Basis(Vector3.RIGHT, 0.35 * firm) * Basis(Vector3.BACK, pose[6] - late - 0.75 * firm))
+		_elbows[i] = lerpf(_elbows[i], bend, 1.0 - exp(-delta * 30.0))
+		_elbow = _elbows[i]
+		_bend_elbow(_arms[i], ArmJoint.of(_arms[i].mesh))
+
+
+## Turns an arm for its hand to be at a spot seen from the shoulder, with its elbow towards one side.
+static func _reaching(joint: ArmJoint, bend: float, at: Vector3, elbow_to: Vector3) -> Basis:
+	var axis := at.normalized()
+	var turn := Basis(Quaternion(joint.hand_at(bend).normalized(), axis))
+	var out := (turn * joint.elbow).slide(axis)
+	var want := elbow_to.slide(axis)
+	if out.length() > 0.001 and want.length() > 0.001:
+		turn = Basis(axis, out.signed_angle_to(want, axis)) * turn
+	return turn
+
+
+func _bend_elbow(arm: MeshInstance3D, joint: ArmJoint) -> void:
+	bend_elbow(arm, joint, _elbow)
+
+
+static func bend_elbow(arm: MeshInstance3D, joint: ArmJoint, bend: float) -> void:
+	var way := joint.hand.normalized()
+	arm.set_instance_shader_parameter("bend", Vector4(bend, way.x, way.y, 5.0))
+	arm.set_instance_shader_parameter("build", Vector4(joint.elbow.x, joint.elbow.y, joint.elbow.z, joint.soft))
+
+
+## An archer pushes the bow out as it pulls the string to its cheek, lets go, and its hand flies back past its ear.
+func _draw_bow(upper: Basis, late: float) -> void:
+	var waist := Vector3(0, _waist, 0)
+	var left: MeshInstance3D = _arms[0]
+	var right: MeshInstance3D = _arms[1]
+	var shoulder := waist + upper * (_rest[left].origin - waist)
+	var cheek := waist + upper * (_rest[left].origin + bow.cheek - waist)
+	var firm := clampf(bow.held.x, 0.0, 1.0)
+	var pull := smoothstep(0.0, 1.0, bow.pull)
+	# At full draw the bow stands straight ahead of the cheek, however the body turns.
+	var off := cheek - shoulder
+	var far := bow.grip.length()
+	off.x = sqrt(maxf(far * far - off.y * off.y - off.z * off.z, far * far * 0.3))
+	var way := (upper * Basis(Vector3.BACK, late) * BOW_CARRIED.normalized()).slerp(BOW_NOCKING.normalized(), firm).slerp(off.normalized(), pull)
+	_place(left, upper, upper.inverse() * Basis(Quaternion(bow.grip.normalized(), way.normalized())))
+	var brace := left.transform * bow.brace()
+	var string := brace.lerp(cheek, bow.drawn.x)
+	# After the shot the hand flies on backwards, then comes round for the next arrow.
+	var goal := string
+	if bow.loosed:
+		var flick := smoothstep(1.0, 0.8, bow.pull) * 0.5 + 0.5
+		goal = brace.lerp(cheek + Vector3(-0.16, 0.02, 0.1) * flick, pull)
+	var joint := ArmJoint.of(right.mesh)
+	var at := upper.inverse() * (goal - waist) + waist - _rest[right].origin
+	var bend := joint.bend_for(at.length())
+	var turn := _reaching(joint, bend, at, Vector3(-0.3, -0.8, 0.6).lerp(Vector3(-0.8, 0.25, 0.5), pull))
+	var loose_arm := Basis(Vector3.BACK, -late)
+	_elbow = lerpf(0.15 + 0.3 * _going, bend, firm)
+	_place(right, upper, Basis(loose_arm.get_rotation_quaternion().slerp(turn.get_rotation_quaternion(), firm)))
+	_bend_elbow(right, joint)
+	bow.lay(left, string if bow.loosed or firm < 0.8 else right.transform * joint.hand_at(_elbow))
+
+
+## How far the string is from the fingers that should hold it.
+func fingers_off() -> float:
+	return (_arms[1].transform * ArmJoint.of((_arms[1] as MeshInstance3D).mesh).hand_at(_elbow)).distance_to(bow.nock)
+
+
+## Brings the weapon across the chest just far enough for the other hand to reach it.
+func _draw_in(upper: Basis, reach: float, firm: float) -> void:
+	var main := _arms[1]
+	var basis := upper.inverse() * main.transform.basis
+	var grip := basis * _hold_at()
+	var across: Vector3 = _rest[_arms[0]].origin - _rest[main].origin
+	var widest := acos(clampf((grip.length_squared() + across.length_squared() - reach * reach) / (2.0 * grip.length() * across.length()), -1.0, 1.0))
+	var over := grip.angle_to(across) - widest
+	if over > 0.0:
+		main.transform.basis = upper * Basis(grip.cross(across).normalized(), over * firm) * basis
+
+
+## Where its free hand is and where the weapon would have it, for telling whether it has hold.
+func hands_apart() -> float:
+	var joint := ArmJoint.of((_arms[0] as MeshInstance3D).mesh)
+	return (_arms[0].transform * joint.hand_at(_elbow)).distance_to(_arms[1].transform * _hold_at())
+
+
+## Turns the body behind the gun. A gun for an arm is thrust out with its shoulder, and the other arm swings back.
+func _take_aim(pose: Array[float]) -> void:
+	if _gun_arm:
+		pose[2] += GUN_SHOULDER * _aimed.x
+		pose[3] -= 0.08 * _aimed.x
+		pose[6] += FREE_ARM * _aimed.x
+		var spans := timing()
+		if _act >= 0.0 and _act < spans.x:
+			# Drawn back before it is thrust out.
+			pose[0] -= 0.22 * sin(PI * _act / spans.x)
+	else:
+		# The shoulder behind the gun goes back, so that the barrel comes round to the front.
+		pose[2] += atan2(_barrel.z, _barrel.x) * 0.5 * _aimed.x
+		pose[3] -= 0.05 * _aimed.x
+
+
+## What turns the gun from where it is carried onto the target, however the body bends.
+func _pointing(upper: Basis, aim: float) -> Basis:
+	var held := upper * Basis(Vector3.UP, aim) if _turret != null else upper
+	var ahead := Basis(Vector3.UP, _swept) * Vector3(cos(_elevation), sin(_elevation), 0.0)
+	if _turret != null:
+		ahead = Basis(Vector3.UP, aim) * ahead
+	var turn := Quaternion(_barrel, (held.inverse() * ahead).normalized())
+	return Basis(Quaternion.IDENTITY.slerpni(turn, clampf(_aimed.x, 0.0, 1.1)))
+
+
+## Hangs an arm that aims: on the turret if there is one, and with the other hand kept on the gun.
+func _place_aiming(i: int, upper: Basis, own: Basis, aim: float) -> void:
+	var rest := _rest[_arms[i]]
+	var waist := Vector3(0, _waist, 0)
+	var spot := rest.origin
+	if _two_hands and i != 1:
+		var gun: Vector3 = _rest[_arms[1]].origin
+		spot = gun + own * (rest.origin - gun)
+	if _turret != null:
+		var hub: Vector3 = _rest[_turret].origin
+		spot = hub + Basis(Vector3.UP, aim) * (spot - hub)
+		own = Basis(Vector3.UP, aim) * own
+	if not _gun_arm:
+		spot.y += 0.035 * _tall * _aimed.x  # The stock comes up into the shoulder.
+	_arms[i].transform = Transform3D(upper * own * rest.basis, waist + upper * (spot - waist))
 
 
 ## Loose things hang on the body, so they go wherever it bends to before they swing.
@@ -444,11 +847,18 @@ func _carry_loose(delta: float) -> void:
 			var share := _share_at(part.rest.origin)
 			var bent := Basis(Vector3.BACK, torso.y * share) * Basis(Vector3.RIGHT, torso.z * share) * Basis(Vector3.UP, torso.x * share)
 			var up := waist - _rest[_body].origin
-			part.node.transform = Transform3D(bent * part.rest.basis, up + bent * (part.rest.origin - up))
+			var rest := gaze.carry(part.rest, String(part.node.name).contains("Beard")) if gaze != null else part.rest
+			part.node.transform = Transform3D(bent * rest.basis, up + bent * (rest.origin - up))
 			# Knees push cloth out of the way.
 			var ahead := signf(part.outwards.x)
 			part.pushed = 0.0 if dead else maxf(0.0, maxf(_swings[0] * ahead, _swings[1] * ahead)) * (0.8 if part.rest.origin.y < _waist * 1.15 else 0.3)
 	loose.update(delta, _age, _ground())
+
+
+## Where a spot on its upper body is once that has bent, seen from whatever the model stands on.
+func on_body(spot: Vector3) -> Vector3:
+	var waist := Vector3(0, _waist, 0)
+	return _model.transform * (waist + Basis(Vector3.BACK, torso.y) * Basis(Vector3.RIGHT, torso.z) * Basis(Vector3.UP, torso.x) * (spot - waist))
 
 
 ## How high the ground under it is.
@@ -473,7 +883,10 @@ func _place(part: Node3D, upper: Basis, own: Basis, offset := Vector3.ZERO) -> v
 func _step(i: int, at: float, planted: float, reach: float, hips: Vector3, alert: float) -> void:
 	var foot := foot_at(at, planted, reach) * _going
 	# Feet apart when fighting, a little when standing.
-	foot.x += (0.22 * alert + 0.05 * (1.0 - _going)) * _leg * (1.0 if i == 0 else -1.0)
+	var firm := smoothstep(0.0, 0.6, _brace.x) * (1.0 - _going)
+	var apart := maxf(lerpf(0.22 * alert + 0.05 * (1.0 - _going), stance() / _leg, firm), 0.0)
+	foot.x += apart * _leg * (1.0 if i == 0 else -1.0)
+	foot.y += 0.3 * firm * (1.0 - firm) * _leg  # It steps into its stance instead of sliding.
 	var joints := _bends[i]
 	var far := (joints.thigh + joints.shin) * 0.998
 	var to := joints.ankle + Vector2(foot.x - hips.x, foot.y - hips.y)
@@ -492,7 +905,7 @@ func _step(i: int, at: float, planted: float, reach: float, hips: Vector3, alert
 	var fold := shin - _from_down(joints.ankle - joints.knee) - swing
 	_swings[i] = way
 	var leg := _legs[i]
-	leg.transform = Transform3D(Basis(Vector3.RIGHT, hips.z / _leg) * Basis(Vector3.BACK, swing) * _rest[leg].basis, _rest[leg].origin)
+	leg.transform = Transform3D(Basis(Vector3.RIGHT, hips.z / _leg + 0.09 * firm * (1.0 if i == 0 else -1.0)) * Basis(Vector3.BACK, swing) * _rest[leg].basis, _rest[leg].origin)
 	leg.set_instance_shader_parameter("bend", Vector4(fold, foot.z - swing - fold, joints.ankle.y, 2.0))
 
 
@@ -537,16 +950,24 @@ func _action(delta: float, working: bool) -> Array[float]:
 		return _blend(_attack, 1000.0, spans)
 	if _let_go:
 		# Late to the wind-up: hurry it along.
-		_act += delta * (3.0 if _act < spans.x else 1.0)
+		# Guns never pass the moment they go off, or the kick would be over before the shot.
+		if _act < spans.x:
+			_act = _act + delta * 3.0 if melee else minf(_act + delta * 3.0, spans.x)
+		else:
+			_act += delta
+		if _barrel != Vector3.ZERO and _aimed.x < 0.93 and not _loosed:
+			_act = minf(_act, spans.x - 0.001)  # Not before the gun is on the target.
 	else:
 		_act = minf(_act + delta, spans.x)
 		if _since_strike > _cooldown + 0.35:
 			_act = -1.0
 	if _act >= spans.x + spans.y and _act - delta < spans.x + spans.y and melee:
-		_squash.y -= 0.6
+		_squash.y -= 1.0 if _heavy else 0.6
 	if _act >= spans.x + spans.y + _hold + spans.z:
 		_act = -1.0
-	var pose := _blend(_attack, _act if _act >= 0.0 else 1000.0, spans, _hold)
+	var pose := _blend(_attack, _act if _act >= 0.0 else 1000.0, spans, _hold, lerpf(COIL.x, COIL.y, weight), _heavy)
+	if _barrel != Vector3.ZERO and _act >= 0.0 and _act <= spans.x:
+		pose[0] *= 1.0 - smoothstep(0.6, 0.95, _act / spans.x)  # The body stays coiled while the gun comes to bear.
 	if not melee and _act >= 0.0:
 		_add_shooting(pose, spans)
 		if _on_fours:
@@ -578,28 +999,42 @@ func _add_shooting(pose: Array[float], spans: Vector3) -> void:
 		pose[0] += 0.07 * jolt
 		pose[6] += 0.07 * jolt
 		if _sweeps:
-			pose[2] += sweep(clampf(since / _hold, 0.0, 1.0)) * smoothstep(0.0, 0.1, since)
+			_swept = sweep(clampf(since / _hold, 0.0, 1.0)) * smoothstep(0.0, 0.1, since)
+			pose[2] += _swept
 
 
-## Eases into the wind-up, snaps through the blow, holds it a moment and swings back past rest.
-static func _blend(attack: Array, at: float, spans: Vector3, hold := 0.0) -> Array[float]:
+## Eases into the wind-up and sinks deeper the longer it lasts, snaps through the blow, holds it a moment and
+## swings back past rest. coil is how much more than the arms the body winds up.
+static func _blend(attack: Array, at: float, spans: Vector3, hold := 0.0, coil := 1.0, heavy := false) -> Array[float]:
 	var pose: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var ready := 0.0
 	var struck := 0.0
+	var trailing := -1.0
 	if at < spans.x:
 		var u := at / spans.x
-		ready = 1.0 - (1.0 - u) * (1.0 - u)
+		ready = 1.0 - (1.0 - u) * (1.0 - u) + 0.12 * u * u * u
 	elif at < spans.x + spans.y:
 		var u := (at - spans.x) / spans.y
 		struck = u * u
-		ready = 1.0 - struck
+		if heavy:
+			# The body goes first and drags the weapon after it.
+			trailing = pow(u, 3.0)
+			struck = pow(u, 1.3)
+		ready = 1.12 * (1.0 - struck)
 	elif at < spans.x + spans.y + hold:
 		struck = 1.0
 	elif at < spans.x + spans.y + hold + spans.z:
 		var u := (at - spans.x - spans.y - hold) / spans.z
+		if heavy:
+			u = maxf(0.0, (u - 0.25) / 0.75)  # The weight has to be stopped before it can be lifted again.
 		struck = 1.0 + 0.06 * u / 0.2 if u < 0.2 else 1.06 * _settle((u - 0.2) / 0.8)
 	for i in attack[0].size():
-		pose[i] = attack[0][i] * ready + attack[1][i] * struck
+		# Twist, lean, shift and crouch.
+		var body: bool = i >= 2 and i <= 5
+		if trailing >= 0.0 and not body:
+			pose[i] = lerpf(attack[0][i] * 1.12, attack[1][i], trailing)
+			continue
+		pose[i] = attack[0][i] * ready * (coil if body else 1.0) + attack[1][i] * struck
 	return pose
 
 
@@ -608,9 +1043,9 @@ static func _settle(u: float) -> float:
 	return (1.0 - smoothstep(0.0, 0.75, u)) - 0.1 * sin(PI * clampf((u - 0.6) / 0.4, 0.0, 1.0))
 
 
-func _spring(now: Vector2, target: float, delta: float) -> Vector2:
+func _spring(now: Vector2, target: float, delta: float, damping := 1.0) -> Vector2:
 	var stiff := lerpf(190.0, 70.0, weight)
-	var damp := lerpf(11.0, 7.5, weight)
+	var damp := lerpf(11.0, 7.5, weight) * damping
 	# Small steps keep it steady when the picture stutters.
 	var left := minf(delta, 0.1)
 	while left > 0.0:

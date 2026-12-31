@@ -106,7 +106,7 @@ func test_a_drop_finds_its_own_squad(t: T) -> void:
 	var s := _mine([&"orc_warlords_landing"])
 	s.pick([])
 	t.eq(s.can_drop(), [], "nobody there")
-	t.ok(s.why_not_drop().contains("Warlord's Landing"), "and it says so")
+	t.ok(s.why_not_drop().contains("War Camp"), "and it says so")
 	for i in 12:
 		s.state.apply(&"event", {type = &"show", id = 50 + i, def = &"orc_gretchin_raider", side = 0,
 				pos = s.state.entities[1].pos + Vector2(3.0 + i * 0.5, 0), finished = true})

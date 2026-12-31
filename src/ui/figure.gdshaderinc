@@ -12,11 +12,17 @@ uniform float bump = 0.0;
 uniform float cutoff = 0.0;
 // Body: twist, lean, tilt, 1. Leg: knee, ankle, how high the ankle is, 2. Belt of a track: metres rolled, 0, 0, -1.
 // Loose: how far its upper half has turned, 3. Roots: step cycle, how far they reach and how high, 4.
+// Arm: how far the elbow bends and which way the arm points (x, y), 5. Bow: how far its ends are drawn back, how long a limb is, 0, 6.
 instance uniform vec4 bend = vec4(0.0);
 // Body: waist, shoulder, girth, and how high the part's own zero is. Leg: over how much of it a joint bends, how far forward knee and ankle are, how high the knee is.
 // Loose: how far its lower half has turned, and how much it ripples.
 // Roots: what keeps their tips in place while the body moves, and how far out they hold the ground.
+// Arm: where the elbow is, and over how much of it the sleeve bends. Bow: where its grip is, and how much its ends close in.
 instance uniform vec4 build = vec4(1.0);
+// Where the neck is, how far it leans forwards and how far the head reaches from there, or 0 for none.
+instance uniform vec4 head = vec4(0.0);
+// Which way the head looks: to the left, up and tilted, and over how much of the neck it bends.
+instance uniform vec4 look = vec4(0.0);
 
 mat3 turn_z(float a) {
 	float c = cos(a), s = sin(a);
@@ -44,7 +50,30 @@ vec3 turned(vec3 v, vec3 by) {
 }
 
 void vertex() {
-	if (bend.w > 3.5) {
+	if (head.w > 0.0) {
+		// Horns, hats and crests above it belong to it too.
+		vec2 out_of = vec2(sin(head.z), cos(head.z));
+		vec2 off = VERTEX.xy - head.xy;
+		vec3 from = vec3(off - out_of * head.w, VERTEX.z);
+		from.yz *= mix(1.0, 0.35, smoothstep(-0.3 * head.w, 0.3 * head.w, from.y));
+		float share = smoothstep(-look.w - 0.0001, look.w + 0.0001, dot(off, out_of)) * (1.0 - smoothstep(head.w, head.w * 1.2, length(from)));
+		mat3 nod = turn_z(look.y * share) * turn_x(look.z * share) * turn_y(look.x * share);
+		VERTEX = nod * (VERTEX - vec3(head.xy, 0.0)) + vec3(head.xy, 0.0);
+		NORMAL = nod * NORMAL;
+		TANGENT = nod * TANGENT;
+	}
+	if (bend.w > 5.5) {
+		// Limbs give more and more towards their ends.
+		float along = (VERTEX.y - build.y) / bend.y;
+		VERTEX -= vec3(bend.x, bend.x * build.w * sign(along), 0.0) * min(along * along, 1.5) * smoothstep(0.25, 0.0, build.x - bend.y * 0.45 - VERTEX.x);
+	} else if (bend.w > 4.5) {
+		vec3 elbow = build.xyz;
+		vec3 way = vec3(bend.yz, 0.0);
+		mat3 fore = turn_z(bend.x * smoothstep(-build.w, build.w, dot(VERTEX - elbow, way)));
+		VERTEX = fore * (VERTEX - elbow) + elbow;
+		NORMAL = fore * NORMAL;
+		TANGENT = fore * TANGENT;
+	} else if (bend.w > 3.5) {
 		// The front, side and back root reach, take hold and pull in turn; near the stem they hardly move.
 		float grip = smoothstep(build.w * 0.16, build.w, length(VERTEX.xz));
 		float way = atan(abs(VERTEX.z), VERTEX.x);

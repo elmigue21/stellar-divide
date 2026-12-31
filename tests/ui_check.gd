@@ -59,6 +59,7 @@ func _play() -> void:
 	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
 	get_window().size = Vector2i(1600, 900)
 	Session.port = port
+	Session.finder = GameFinder.new(port + 200)
 	# Edge panning holds the mouse in the window, which would take it from whoever is using this PC.
 	get_tree().node_added.connect(func(node: Node) -> void:
 		if node is CameraRig:
@@ -68,6 +69,7 @@ func _play() -> void:
 	await _frames(5)
 	await _shot("1_menu")
 	if race == &"menus":
+		await _find_online()
 		await _join_as_guest()
 		await _play_computer()
 		_check_sounds()
@@ -146,6 +148,17 @@ func _practise() -> void:
 	check(hall.queue.is_empty() and sim.sides[0].minerals > 90000.0, "without waiting or running out")
 	await _frames(3)
 	await _shot("d0_menu")
+	for id: StringName in sim.defs.buildings:
+		if sim.defs.building(id).race == "human":
+			check(_own(sim, id).size() == 1, "one %s stands ready" % id)
+	var aliens := func() -> int: return sim.units.filter(func(e: Entity) -> bool: return e.team == Aliens.TEAM).size()
+	var many: int = aliens.call()
+	for e in sim.units.filter(func(e: Entity) -> bool: return e.team == Aliens.TEAM).slice(0, 4):
+		sim.remove(e.id)
+	await _press("Respawn the aliens")
+	await _until(func() -> bool: return aliens.call() == many, "the aliens come back")
+	await _key(KEY_ESCAPE)
+	await _frames(3)
 	await _press("Place an attack dummy")
 	await _click(game.rig.camera.unproject_position(Vector3(place.x, 0, place.y)))
 	await _until(func() -> bool: return not sim.specials.is_empty(), "a dummy stands there")
@@ -323,7 +336,10 @@ func _shortcuts(game: Node, sim: Sim) -> void:
 	await _until(ordered.call(&"hold"), "X holds")
 	var hall: Entity = _own(sim, &"human_command_nexus")[0]
 	await _key(KEY_G)
-	await _click(there)
+	var bare := Vector2(300, 120)
+	while game.entity_at(bare) >= 0 and bare.x < 1100.0:
+		bare.x += 40.0
+	await _click(bare)
 	check(game._mode == &"guard", "open ground can't be guarded, so it goes on asking")
 	game.rig.look_at_spot(hall.pos)
 	await _frames(3)
@@ -404,6 +420,11 @@ func _controls(game: Node, sim: Sim) -> void:
 	check(game.selection.ids.size() >= army.size(), "dragging a box selects the army")
 	await _key(KEY_1, true)
 	var chosen: Array = game.selection.ids.duplicate()
+	var seen: Vector3 = game.rig.position
+	await _mouse(Vector2(700, 300), MOUSE_BUTTON_MIDDLE, true)
+	await _mouse(Vector2(620, 260), MOUSE_BUTTON_MIDDLE, false)
+	check(game.rig.position.x > seen.x + 0.5, "the middle button drags the map")
+	check(game.selection.ids == chosen, "and leaves the selection alone")
 	await _click(Vector2(1000, 60))
 	await _key(KEY_1)
 	check(game.selection.ids == chosen, "Ctrl+1 then 1 brings the group back")
@@ -444,7 +465,11 @@ func _controls(game: Node, sim: Sim) -> void:
 	await _click(game.rig.camera.unproject_position(Vector3(goal.x, 0, goal.y)))
 	await _until(func() -> bool: return sim.specials.size() == 1, "flag planted")
 	var barracks: Entity = _own(sim, &"human_war_academy")[0]
-	await _click(game._on_screen(barracks.id))
+	for attempt in 5:  # A soldier may be walking past in front of it.
+		await _click(game._on_screen(barracks.id))
+		if game.selection.ids == [barracks.id]:
+			break
+		await _frames(30)
 	await _click(Vector2(500, 350), MOUSE_BUTTON_RIGHT)
 	await _until(func() -> bool: return barracks.rally != Vector2.INF, "right-click sets a rally point")
 	var map: Control = game.hud.minimap
@@ -490,11 +515,43 @@ func _scene() -> String:
 	return get_tree().current_scene.name if get_tree().current_scene != null else ""
 
 
+## With the real list server, and a host that can't be found any other way.
+func _find_online() -> void:
+	var url := "http://127.0.0.1:%d" % (port + 100)
+	OS.set_environment("PORT", str(port + 100))
+	OS.set_environment("ALLOW_PRIVATE", "1")
+	_helpers.append(OS.create_process("python", [ProjectSettings.globalize_path("res://server/list_server.py")]))
+	await get_tree().create_timer(1.5).timeout
+	_helpers.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+			"-s", "tests/net_check.gd", "--", "online_host", str(port), url]))
+	Session.online._url = url
+	Session.search()
+	await _until(func() -> bool: return Session.open_games().any(func(g: Dictionary) -> bool: return g.name == "Webby"), "a game on the internet is listed")
+	await _frames(5)
+	await _shot("7_online_games")
+	await _press("Webby's game  (1 player, online)")
+	await _until(func() -> bool: return _scene() == "lobby", "and joined with a click")
+	await _until(func() -> bool: return _scene() == "menu", "back when its host leaves")
+	await _until(func() -> bool: return not Session.open_games().any(func(g: Dictionary) -> bool: return g.name == "Webby"), "then it is off the list")
+	Session.online._url = "http://127.0.0.1:1"
+	Session.host("Lost")
+	Session.list_online()
+	await _until(func() -> bool: return Session.online.problem != "", "says when the list doesn't answer")
+	await _frames(3)
+	await _shot("7b_no_list")
+	Session.leave()
+	Session.online._url = ""
+	get_tree().change_scene_to_file("res://src/ui/menu.tscn")
+	await _frames(5)
+
+
 func _join_as_guest() -> void:
 	_helpers.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
 			"-s", "tests/net_check.gd", "--", "brief_host", str(port)]))
-	await get_tree().create_timer(4.0).timeout
-	await _press("Join")
+	await _until(func() -> bool: return Session.finder.games().any(func(g: Dictionary) -> bool: return g.name == "Brief"), "the open game is listed")
+	await _frames(5)
+	await _shot("8_open_games")
+	await _press("Brief's game  (1 player)")
 	await _until(func() -> bool: return _scene() == "match" and not Session.state.own.is_empty(), "joined and playing")
 	check(Session.my_side() == 1, "as the second side")
 	await _frames(30)
@@ -526,7 +583,15 @@ func _play_computer() -> void:
 	await _press("Add computer")
 	await _until(func() -> bool: return Session.players.size() == 2, "computer added")
 	await _frames(5)
+	check(_scene() == "lobby" and get_tree().current_scene.find_children("*", "OptionButton", true, false).any(func(b: OptionButton) -> bool: return b.text == "Normal"), "its level can be chosen")
 	await _shot("10_computer_lobby")
+	# What the router would say; it isn't asked in tests.
+	get_tree().current_scene.show_reach("", "Your router refused to open the port. Forward UDP port 7777 to this PC in its settings.")
+	await _frames(3)
+	await _shot("10_refused")
+	get_tree().current_scene.show_reach("203.0.113.9", "")
+	await _frames(3)
+	await _shot("10_invited")
 	await _press("Start match")
 	await _until(func() -> bool: return _scene() == "match", "playing a computer")
 	await get_tree().create_timer(6.5).timeout

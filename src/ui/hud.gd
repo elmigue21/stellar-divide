@@ -59,6 +59,7 @@ var _menu := PanelContainer.new()
 var _screens: Screens
 ## Only there when nobody else is playing.
 var _dummy := Button.new()
+var _aliens := Button.new()
 var _helps: Dictionary[StringName, Button] = {}
 var _commands := GridContainer.new()
 ## The one thing only this race can do: a flag, a sprout, a drop, or towers that walk.
@@ -633,6 +634,11 @@ func _make_menu(screen: Control) -> void:
 		_menu.hide()
 		wants_spot.emit(&"dummy", &""))
 	box.add_child(_dummy)
+	_aliens.text = "Respawn the aliens"
+	_aliens.pressed.connect(func() -> void:
+		_menu.hide()
+		order.emit({type = &"aliens"}))
+	box.add_child(_aliens)
 	for what in Practice.HELPS:
 		var help := Button.new()
 		help.pressed.connect(func() -> void:
@@ -717,7 +723,7 @@ func _make_skill(screen: Control) -> void:
 		_skill.about = "The selected towers get up and walk. Used again, they dig in where they stand, and so does an Iron Golem."
 	elif plant == &"":
 		_skill.set_up("Death from Above (%d)" % Drops.SQUAD_COST, Style.icon("drop"), int(Drops.SQUAD_COST))
-		_skill.about = "Drops up to %d infantry on any spot you have explored: the selected ones, or those waiting beside a Warlord's Landing." % Drops.SQUAD
+		_skill.about = "Drops up to %d infantry on any spot you have explored: the selected ones, or those waiting beside a War Camp." % Drops.SQUAD
 	else:
 		var def := _selection.defs.special(plant)
 		_skill.set_up("%s (%d)" % [def.name, def.cost], Style.icon(String(PLANTS[plant])), def.cost)
@@ -747,6 +753,7 @@ func use_skill() -> void:
 
 func _show_helps() -> void:
 	_dummy.visible = _state.own.get("practice", false)
+	_aliens.visible = _dummy.visible
 	var names := {&"money": "Unlimited minerals", &"build": "Instant building", &"train": "Instant training"}
 	for what in _helps:
 		_helps[what].visible = _dummy.visible

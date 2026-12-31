@@ -20,6 +20,7 @@ func _initialize() -> void:
 		root.add_child(session)
 	if OS.get_cmdline_user_args().size() > 1:
 		session.port = int(OS.get_cmdline_user_args()[1])
+		session.finder = GameFinder.new(session.port + 200)
 	# The window test's guest has to outlast that test.
 	var limit := 130.0 if OS.get_cmdline_user_args().has("guest") else LIMIT_SECONDS
 	create_timer(limit).timeout.connect(func() -> void:
@@ -56,6 +57,16 @@ func _play() -> void:
 			session.join("127.0.0.1", "Guest")
 			await session.match_started
 			await session.state.ended
+		"online_host":
+			# Only to be found through the list whose address comes third.
+			session.online._url = OS.get_cmdline_user_args()[2]
+			session.host("Webby")
+			session.finder.stop()
+			session.list_online()
+			await _until(func() -> bool: return session.players.size() == 2)
+			await create_timer(2.0).timeout
+			session.leave()
+			await create_timer(1.0).timeout
 		"brief_host":
 			session.host("Brief")
 			await _until(func() -> bool: return session.players.size() == 2)
@@ -94,12 +105,17 @@ func _host() -> void:
 	session.add_computer()
 	session.add_computer()
 	session.set_computer_choice(-2, &"orc", 0)
+	check(session.players[2].level == &"normal", "computers start at normal")
+	session.set_computer_level(-2, &"easy")
+	session.set_computer_level(-2, &"cheater")
+	check(session.players[2].level == &"easy" and not session.players[0].has("level"), "and take the level they are given")
 	check(session.players.map(func(p: Dictionary) -> String: return p.name) == ["Host", "Computer 1", "Computer 2"], "adds computers")
 	check(session.players[2].race == &"orc" and session.players[2].team == 0, "the host picks for them")
 	session.remove_computer(-1)
 	session.start_match()
 	await create_timer(1.0).timeout
 	check(session._host.sim.sides.size() == 2 and session._host._computers.keys() == [1], "and plays against them")
+	check(session._host._computers[1]._level == Computer.LEVELS[&"easy"], "at their level")
 	session.host("Host")
 	var orphan := _launch("orphan")
 	await _until(func() -> bool: return session.players.size() == 2)

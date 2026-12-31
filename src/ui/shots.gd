@@ -264,6 +264,11 @@ func _strike(view: EntityView, weapon: Dictionary, to: Vector3) -> void:
 	var ahead := Vector3(to.x - view.position.x, 0, to.z - view.position.z).normalized()
 	if weapon.hit == "smash":
 		_blast(to - ahead * 0.3, view.position.y, color, size, "rock", 0.0)
+	elif weapon.hit == "shock":
+		# The charge leaps over and crawls to the ground.
+		for n in 3:
+			_bit(BOLT, to + _scatter() * 0.15, (_scatter() + Vector3.DOWN) * 0.8 * size, color, 0.16, 0.4 * size, 0.4 * size, {bright = 1.7, after = n * 0.05})
+		_bit(GLOW, to, Vector3.ZERO, color, 0.22, 1.0 * size, 0.4 * size, {bright = 1.6})
 	else:
 		_bit(CRESCENT, to - ahead * 0.7, ahead * 1.5, color, 0.16, size * 0.7, size, {bright = 1.4})
 		_bit(STAR, to, ahead, color, 0.14, 0.5 * size, 0.8 * size, {bright = 1.4})
@@ -308,6 +313,35 @@ func _blast(at: Vector3, ground: float, color: Color, size: float, kind: String,
 			_bit(RING, floor_, Vector3.ZERO, color, 0.3, 0.3, 1.8 * size, {after = after})
 			_sparks(at, Vector3.UP, color, 7, after)
 	_later(after, _shine.bind(at, color, 1.5 + 1.5 * size))
+
+
+## What comes out of a building at work: steam, smoke, sparks, spores or a burst of flame.
+func fume(what: StringName, at: Vector3) -> void:
+	match what:
+		&"steam":
+			_bit(SMOKE, at, Vector3(randf_range(-0.2, 0.3), 1.5, randf_range(-0.2, 0.2)), Color(0.82, 0.86, 0.9), 1.3, 0.18, 0.75, {drag = 0.9})
+		&"smoke":
+			_bit(SMOKE, at, Vector3(randf_range(0.0, 0.4), 1.3, randf_range(-0.2, 0.2)), SOOT, 1.9, 0.22, 0.95, {drag = 0.6})
+		&"sparks":
+			_sparks(at, Vector3.UP, Color(1.0, 0.72, 0.3), 8)
+			_bit(GLOW, at, Vector3.ZERO, Color(1.0, 0.62, 0.25), 0.25, 0.8, 0.3, {bright = 1.5})
+		&"spores":
+			_bit(GLOW, at + _scatter() * 0.35, Vector3(randf_range(-0.3, 0.3), 0.6, randf_range(-0.3, 0.3)), Color(0.7, 1.0, 0.5), 2.2, 0.13, 0.05, {drag = 0.4, bright = 1.3})
+		&"flames":
+			for n in 4:
+				_bit(FIRE, at, Vector3.UP * 2.4 + _scatter() * 0.5, Color(1.0, 0.5, 0.15), 0.45, 0.25, 0.6, {after = n * 0.05, drag = 1.5, bright = 1.3})
+			_shine(at, Color(1.0, 0.5, 0.15), 1.6)
+
+
+## Something heavy tears loose or comes down: dirt flies up all around it and dust rolls away.
+func quake(at: Vector3, radius: float, strength: float) -> void:
+	for n in _some(roundi(14 * strength)):
+		var way := Vector3.RIGHT.rotated(Vector3.UP, n * 2.4 + randf() * 0.5)
+		var rim := at + way * radius * randf_range(0.8, 1.05) + Vector3.UP * 0.08
+		if n % 2 == 0:
+			_bit(SMOKE, rim, way * 1.6 * strength + Vector3.UP * 0.5, DUST.lightened(0.15), randf_range(0.7, 1.2), 0.25, 0.9 * strength, {drag = 2.2})
+		else:
+			_bit(SOLID, rim, way * randf_range(0.8, 2.0) + Vector3.UP * randf_range(2.5, 4.5) * strength, DUST, 0.6, 0.11, 0.09, {long = 0.12, fall = 13.0})
 
 
 func _sparks(at: Vector3, way: Vector3, color: Color, count: int, after := 0.0) -> void:

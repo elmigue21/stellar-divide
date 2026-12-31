@@ -161,3 +161,10 @@ func test_the_paladin_and_the_golem_fight_up_close(t: T) -> void:
 		World.run(sim, 5.0)
 		t.ok(giant.gap_to(enemy) <= 1.2, "%s walks up, %.1f m away" % [id, giant.gap_to(enemy)])
 		t.ok(enemy.hp < enemy.max_hp, "%s then hits it" % id)
+
+
+func test_heavy_dwarves_need_little_more_room_than_the_rest(t: T) -> void:
+	var defs := Defs.load_all()
+	for id: StringName in [&"dwarf_bulwark", &"dwarf_siegebreaker", &"dwarf_runewarden"]:
+		t.near(Entity.radius_of(defs.unit(id)), 0.45, 0.001, id)
+	t.near(Entity.radius_of(defs.unit(&"human_aegis")), Entity.RADIUS.heavy, 0.001, "others go by their class")

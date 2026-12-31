@@ -67,3 +67,67 @@ func test_stop(t: T) -> void:
 	var at := unit.pos
 	World.run(sim, 1.0)
 	t.ok(unit.pos.distance_to(at) < 0.1, "stays put")
+
+
+## How far each is from whoever is nearest to it, on average, and for the two that are closest.
+func _spacing(group: Array[Entity]) -> Vector2:
+	var sum := 0.0
+	var least := INF
+	for a in group:
+		var nearest := INF
+		for b in group:
+			if a != b:
+				nearest = minf(nearest, a.pos.distance_to(b.pos))
+		sum += nearest / group.size()
+		least = minf(least, nearest)
+	return Vector2(sum, least)
+
+
+func test_those_who_stand_leave_room_for_their_models(t: T) -> void:
+	for pair: Array in [[&"human_vanguard", 1.2], [&"dwarf_siegebreaker", 1.35], [&"orc_stomper", 2.9]]:
+		var sim := World.make()
+		var group: Array[Entity] = []
+		for i in 15:
+			group.append(sim.spawn(pair[0], 0, Vector2(48 + 0.2 * (i % 5), 48 + 0.2 * (i / 5))))
+		World.run(sim, 5.0)
+		var spread := _spacing(group)
+		t.ok(spread.y > pair[1], "%s: a heap comes apart, %.2f" % [pair[0], spread.y])
+		var was := group.map(func(e: Entity) -> Vector2: return e.pos)
+		World.run(sim, 1.0)
+		for i in group.size():
+			t.ok(group[i].pos.distance_to(was[i]) < 0.12, "%s stands still, %.2f" % [pair[0], group[i].pos.distance_to(was[i])])
+
+
+func test_a_group_on_the_march_keeps_its_width(t: T) -> void:
+	var sim := World.make()
+	var group: Array[Entity] = []
+	for i in 15:
+		group.append(sim.spawn(&"human_vanguard", 0, Vector2(28 + 1.5 * (i % 5), 45 + 1.5 * (i / 5))))
+	sim.issue(0, {type = &"move", units = World.ids(group), pos = Vector2(66, 48)})
+	for i in 5:
+		World.run(sim, 1.0)
+		var spread := _spacing(group)
+		t.ok(spread.x > 1.05, "after %d s they walk %.2f apart" % [i + 1, spread.x])
+	World.run(sim, 9.0)
+	t.ok(_spacing(group).y > 1.15, "and stop %.2f apart" % _spacing(group).y)
+
+
+func test_shooters_do_not_shuffle_while_they_fire(t: T) -> void:
+	var sim := World.make()
+	var group: Array[Entity] = []
+	for i in 12:
+		group.append(sim.spawn(&"human_rifleman", 0, Vector2(40 + 0.7 * (i % 3), 44 + 0.7 * (i / 3))))
+	var target := sim.spawn(&"orc_stomper", 1, Vector2(48, 45))
+	target.hp = 1000000.0
+	target.speed = 0.0
+	sim.issue(0, {type = &"attack", units = World.ids(group), target = target.id})
+	World.run(sim, 6.0)
+	var walked := 0.0
+	for i in 40:
+		var was := group.map(func(e: Entity) -> Vector2: return e.pos)
+		sim.step()
+		for k in group.size():
+			if sim.entities.has(group[k].id):
+				walked += group[k].pos.distance_to(was[k]) / group.size()
+	t.ok(walked < 0.15, "they hold their places, %.2f m in 2 s" % walked)
+	t.ok(_spacing(group).x > 1.0, "%.2f apart" % _spacing(group).x)

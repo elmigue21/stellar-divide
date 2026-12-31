@@ -135,5 +135,25 @@ func test_cloth_of_the_fallen_lies_down(t: T) -> void:
 				var end := place * (loose.tip(1) * loose.long)
 				var what := "%s's %s" % [def_id, loose.node.name]
 				t.ok(end.y > minf(place.origin.y, 0.0) - 0.05, "%s isn't in the ground, %.2f" % [what, end.y])
-				t.ok(end.y < place.origin.y + 0.15, "%s doesn't stand up, %.2f above" % [what, end.y - place.origin.y])
+				t.ok(end.y < place.origin.y + 0.1 * view.motion._tall, "%s doesn't stand up, %.2f above" % [what, end.y - place.origin.y])
 			view.free()
+
+
+func test_a_planted_flag_waves(t: T) -> void:
+	var view := EntityView.make(&"human_rally_flag", Defs.load_all(), 0)
+	t.ok(view.cloth != null and view.cloth.parts.size() == 1, "it has its cloth")
+	if view.cloth != null and view.cloth.parts.size() == 1:
+		var flag := view.cloth.parts[0]
+		var least := INF
+		var most := 0.0
+		for i in 600:
+			view.animate(DT, 0.0)
+			if i > 60:
+				least = minf(least, flag.turn[1].length())
+				most = maxf(most, flag.turn[1].length())
+		t.ok(most > 0.15 and most < 0.9, "the wind lifts it, but doesn't throw it about: %.2f" % most)
+		t.ok(most - least > 0.1, "in gusts, %.2f to %.2f" % [least, most])
+		view.position.x += 0.001
+		view.animate(DT, 2.0)
+		t.near(view.cloth.parts[0].node.get_parent().rotation.y, 0.0, 0.001, "the mast doesn't turn")
+	view.free()

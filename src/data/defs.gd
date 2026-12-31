@@ -10,6 +10,8 @@ var upgrades: Dictionary = {}
 var specials: Dictionary = {}
 ## How each unit and tower attacks: how its body moves and what its weapon shoots. Only for show.
 var weapons: Dictionary = {}
+## Where each unit's neck is, seen from the side: forwards, up, how far it leans forwards, and how big the head is.
+var heads: Dictionary = {}
 
 
 static func load_all() -> Defs:
@@ -19,6 +21,7 @@ static func load_all() -> Defs:
 	d.upgrades = _read("res://data/upgrades.json")
 	d.specials = _read("res://data/specials.json")
 	d.weapons = _read("res://data/weapons.json")
+	d.heads = _read("res://data/heads.json")
 	return d
 
 
@@ -40,6 +43,10 @@ func special(id: StringName) -> Dictionary:
 
 func weapon(id: StringName) -> Dictionary:
 	return weapons.get(id, {})
+
+
+func head(id: StringName) -> Array:
+	return heads.get(id, [])
 
 
 ## Ids in file order, without hidden ones such as walking towers. `kind` is unit, building or upgrade.

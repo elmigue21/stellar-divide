@@ -19,7 +19,7 @@ func _drop(sim: Sim, def_id: StringName, pos: Vector2) -> String:
 func test_start(t: T) -> void:
 	var sim := _orcs()
 	t.eq(sim.units.filter(func(e: Entity) -> bool: return e.side == 0).size(), 0, "no workers")
-	t.eq(World.of(sim, 0, LANDING).size(), 1, "one Warlord's Landing")
+	t.eq(World.of(sim, 0, LANDING).size(), 1, "one War Camp")
 
 
 func test_building_falls(t: T) -> void:
@@ -153,7 +153,7 @@ func test_paratrooper_refusals(t: T) -> void:
 	var try := func(id: StringName, at: Vector2) -> String:
 		return sim.issue(0, {type = &"paratroop", units = [sim.spawn(id, 0, at).id], pos = goal})
 	t.ok(try.call(&"orc_stomper", Vector2(20, 20)) != "", "no mechs")
-	t.ok(try.call(RAIDER, Vector2(50, 50)) != "", "too far from a Warlord's Landing")
+	t.ok(try.call(RAIDER, Vector2(50, 50)) != "", "too far from a War Camp")
 	t.ok(try.call(&"orc_crusher", Vector2(20, 20)) != "", "heavies need the upgrade")
 	sim.sides[0].upgrades[&"orc_heavy_pods"] = true
 	t.eq(try.call(&"orc_crusher", Vector2(20, 20)), "", "allowed with it")

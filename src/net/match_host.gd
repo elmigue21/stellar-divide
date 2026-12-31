@@ -38,9 +38,9 @@ func advance(delta: float) -> void:
 		_report()
 
 
-## Lets a computer play a side from now on. `replaces_player` tells everyone that someone has left.
-func take_over(side_id: int, replaces_player := false) -> void:
-	_computers[side_id] = Computer.new(sim, side_id)
+## Lets a computer play a side from now on, as well as `level` says. `replaces_player` tells everyone that someone has left.
+func take_over(side_id: int, replaces_player := false, level: StringName = &"hard") -> void:
+	_computers[side_id] = Computer.new(sim, side_id, level)
 	if replaces_player and sim.sides[side_id].alive:
 		_tell_all({type = &"taken_over", side = side_id})
 

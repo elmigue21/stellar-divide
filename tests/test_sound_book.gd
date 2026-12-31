@@ -95,7 +95,7 @@ func test_landings_suit_the_weapon_and_the_victim(t: T) -> void:
 	t.eq(book.landing(&"human_vanguard", &"orc_gorefang", false), [&"hit_glow_flesh"], "a blade of light sizzles")
 	t.eq(book.landing(&"human_vanguard", &"training_dummy", false), [&"hit_glow_metal"], "on a dummy too")
 	t.eq(book.landing(&"elf_sylvan_stalker", &"human_aegis", true), [&"hit_steel_metal", &"hit_shield"], "steel rings even on a shield")
-	t.eq(book.landing(&"human_paladin", &"orc_gorefang", false), [&"hit_blazing_flesh"], "the great sword blazes")
+	t.eq(book.landing(&"human_paladin", &"orc_gorefang", false), [&"hit_blazing_flesh"], "a great blade of light")
 	t.eq(book.landing(&"human_incinerator", &"elf_thornling", false), [&"hit_flames"], "fire burns anything")
 	t.eq(book.landing(&"elf_thornspire", &"orc_gorefang", false), [&"hit_thorn_flesh"], "thorns stick")
 	t.eq(book.landing(&"elf_vineweaver", &"orc_gorefang", false), [&"hit_thorn_flesh", &"hit_vine"], "an arrow sticks and its vines take hold")

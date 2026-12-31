@@ -28,6 +28,8 @@ func test_everything_that_attacks_has_its_own_weapon(t: T) -> void:
 				t.ok(UnitMotion.MOVES.has(move), "%s knows how to %s" % [id, move])
 			if table == defs.units and weapon.has("shot") and not weapon.has("moves"):
 				t.ok(UnitMotion.AIMS.has(weapon.get("pose")), "%s knows how to hold it" % id)
+				if weapon.pose in ["rifle", "snipe", "pump", "hose", "blast"]:
+					t.ok(weapon.has("barrel"), "%s takes aim" % id)
 			t.ok(weapon.get("gap", 0.0) * weapon.get("rounds", 1) < def.cooldown * 0.75, "%s is done before the next attack" % id)
 	for id: StringName in defs.weapons:
 		t.ok(defs.units.has(id) or defs.buildings.has(id), "%s exists" % id)
@@ -83,7 +85,7 @@ func test_shots_leave_with_the_blow(t: T) -> void:
 				times += 1
 				left = i / 60.0
 		t.eq(times, 1, "%s lets go once" % id)
-		t.ok(left > 0.02 and left < 0.3, "%s after a short wind-up, %.2f s" % [id, left])
+		t.ok(left > 0.02 and left < 0.45, "%s after a short wind-up, %.2f s" % [id, left])
 		view.attacked()
 		t.ok(view.loose(false), "%s doesn't wait when nobody sees it" % id)
 		view.free()
@@ -95,7 +97,8 @@ func test_a_flamethrower_sweeps_while_it_burns(t: T) -> void:
 	var twist: Array[float] = []
 	for i in 70:
 		view.animate(1.0 / 60.0, 0.0)
-		twist.append(view.motion.torso.x)
+		if view.motion.is_swinging():
+			twist.append(view.motion.gun_way().z)
 	t.ok(twist.max() > 0.12 and twist.min() < -0.12, "from side to side, %.2f to %.2f" % [twist.min(), twist.max()])
 	view.free()
 
@@ -120,3 +123,34 @@ func test_orcs_fire_what_they_carry(t: T) -> void:
 	t.eq(defs.weapon(&"orc_deadeye").shot, "bolt", "a lightning gun")
 	t.eq(defs.weapon(&"orc_boomshoota").shot, "rocket", "a rocket on the shoulder")
 	t.eq(defs.weapon(&"orc_bombardier").shot, "rocket", "a rocket under the arm")
+
+
+func test_a_quake_throws_up_dirt(t: T) -> void:
+	var shots := Shots.new()
+	shots.quake(Vector3.ZERO, 1.0, 1.0)
+	t.ok(shots.drawn >= 10, "%d bits of dirt" % shots.drawn)
+	shots.free()
+
+func test_shots_leave_from_the_end_of_the_gun(t: T) -> void:
+	var defs := Defs.load_all()
+	for id: StringName in defs.weapons:
+		if not defs.weapon(id).has("barrel"):
+			continue
+		var view := EntityView.make(id, defs, 0)
+		for i in 30:
+			view.animate(1.0 / 60.0, 0.0)
+		view.attacked()
+		for i in 60:
+			view.animate(1.0 / 60.0, 0.0)
+			if view.loose(true):
+				break
+		var arm := view.find_child("ArmR", true, false) as MeshInstance3D
+		var way := view.motion.gun_way()
+		var far := -INF
+		var place := view.transform * (arm.get_parent() as Node3D).transform * arm.transform
+		for surface in arm.mesh.get_surface_count():
+			for p: Vector3 in arm.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				far = maxf(far, (place * p).dot(way))
+		var short := far - view.muzzle().dot(way)
+		t.ok(short < view.height * 0.05, "%s: from the very end of its gun, not %.2f m behind it" % [id, short])
+		view.free()

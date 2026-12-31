@@ -174,9 +174,9 @@
 			"acting": "A tall woman in her thirties with a full, low voice; proud and sincere, controlled breath, anger only just held in when she attacks."
 		},
 		"lines": {
-			"select": ["Paladin stands ready.", "My blade is bright.", "By light and steel."],
+			"select": ["Paladin stands ready.", "My shield is bright.", "By light and steel."],
 			"move": ["I walk with purpose.", "To their side.", "The road is ours."],
-			"attack": ["Face the light!", "Judged and found wanting.", "One clean stroke!"]
+			"attack": ["Face the light!", "Judged and found wanting.", "Break upon my shield!"]
 		}
 	},
 	"elf_worker": {
@@ -680,13 +680,13 @@
 			"age": "50s",
 			"pitch": "low",
 			"pace": "barking",
-			"mood": "gunner boss who never stops shooting",
-			"acting": "A big-bellied orc boss; a brutal deep bark, giving orders over gunfire, hoarse from years of screaming."
+			"mood": "axe-swinging boss who fights in the front row",
+			"acting": "A big-bellied orc boss; a brutal deep bark that carries over a whole battle, hoarse from years of roaring."
 		},
 		"lines": {
-			"select": ["More bullets!", "Guns! My guns!", "Who said quiet?"],
+			"select": ["Hear me!", "Me axe is thirsty!", "Who said quiet?"],
 			"move": ["Stomp on, lads!", "Grah! Haul it!", "Walk an' roar!"],
-			"attack": ["Shoot! Don't stop!", "Lead in his face!", "Fill 'im with holes!"]
+			"attack": ["Split 'em down the middle!", "Chop! Chop!", "One swing, two halves!"]
 		}
 	},
 	"orc_stomper": {

@@ -26,3 +26,29 @@ func test_saved_places(t: T) -> void:
 	t.eq(rig.position, Vector3(70, 0, 70), "each has its own")
 	rig.camera.free()
 	rig.free()
+
+
+## Sees 0.05 m of ground to a pixel, as it can't look through a camera outside a scene.
+class PlainRig extends CameraRig:
+	func ground_at(screen: Vector2) -> Vector2:
+		return Vector2(position.x, position.z) + screen * 0.05
+
+
+func test_the_middle_button_drags_the_map(t: T) -> void:
+	var rig := PlainRig.new()
+	rig.look_at_spot(Vector2(48, 48))
+	var from := Vector2(700, 400)
+	var held := rig.ground_at(from)
+	rig.drag_to(from + Vector2(50, 0))
+	t.eq(rig.position, Vector3(48, 0, 48), "nothing happens before it is held")
+	rig.grab(from)
+	for step in 5:
+		rig.drag_to(from + Vector2(-30, -20) * (step + 1))
+	t.ok(rig.ground_at(from + Vector2(-150, -100)).distance_to(held) < 0.01, "the ground stays under the mouse")
+	t.ok(rig.position.x > 48.5 and rig.position.z > 48.5, "so the camera goes the other way")
+	rig.let_go()
+	var at := rig.position
+	rig.drag_to(from)
+	t.eq(rig.position, at, "and stops when let go")
+	rig.camera.free()
+	rig.free()

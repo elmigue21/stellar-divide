@@ -14,10 +14,14 @@ const RACES: Array[StringName] = [&"human", &"elf", &"dwarf", &"orc"]
 var port := 7777
 var version: String = ProjectSettings.get_setting("application/config/version")
 
-## Each is {id, name, race, team}; computers have ids below 0. A player's place in this list becomes their side.
+## Each is {id, name, race, team}; computers have ids below 0 and a level, from Computer.LEVELS. A player's place in this list becomes their side.
 var players: Array = []
 var info: Dictionary = {}
 var state: ClientState
+## Tells others on the network about this lobby, and asks the router to let friends in from outside.
+var finder := GameFinder.new()
+var opener := PortOpener.new()
+var online := OnlineList.new()
 
 var _host: MatchHost
 var _name := ""
@@ -26,6 +30,10 @@ var _sides: Dictionary[int, int] = {}
 
 
 func _ready() -> void:
+	add_child(online)
+	opener.finished.connect(func(address: String, _problem: String) -> void:
+		if address != "":
+			list_online())
 	get_tree().root.theme = Style.theme()
 	Style.point("arrow")
 	multiplayer.connected_to_server.connect(_on_connected)
@@ -35,7 +43,14 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 
 
+func _exit_tree() -> void:
+	finder.stop()
+	opener.close()
+
+
 func _process(delta: float) -> void:
+	finder.poll(delta)
+	opener.poll(delta)
 	if _joining > 0.0:
 		_joining -= delta
 		if _joining <= 0.0:
@@ -62,15 +77,16 @@ func host(player_name: String) -> String:
 		return "Could not host: port %d is already in use. Is another copy of the game open?" % port
 	multiplayer.multiplayer_peer = peer
 	players = [_player(HOST, player_name)]
+	finder.announce(_about)
 	lobby_changed.emit(players)
 	return ""
 
 
 ## Starts joining. Returns what went wrong, or "". Later trouble arrives through `failed`.
-func join(ip: String, player_name: String) -> String:
+func join(ip: String, player_name: String, at_port := port) -> String:
 	leave()
 	var peer := ENetMultiplayerPeer.new()
-	if ip.strip_edges() == "" or peer.create_client(ip.strip_edges(), port) != OK:
+	if ip.strip_edges() == "" or peer.create_client(ip.strip_edges(), at_port) != OK:
 		return "Could not reach that address."
 	multiplayer.multiplayer_peer = peer
 	_name = player_name
@@ -79,6 +95,9 @@ func join(ip: String, player_name: String) -> String:
 
 
 func leave() -> void:
+	finder.stop()
+	opener.close()
+	online.stop()
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -90,6 +109,30 @@ func leave() -> void:
 	_sides = {}
 
 
+## What others get to know of this game before they join.
+func _about() -> Dictionary:
+	return {id = finder.id, name = players[0].name, port = port, players = players.size(), version = version, started = _host != null}
+
+
+## Shows this game to everyone in the list on the internet, for as long as it is open. Host only.
+func list_online() -> void:
+	if is_host() and online.enabled():
+		online.publish(_about)
+
+
+## Looks for open games, nearby and on the internet.
+func search() -> void:
+	finder.search()
+	online.search()
+
+
+## The games found, each once: {id, ip, port, name, players, version, started} and online if it isn't nearby.
+func open_games() -> Array:
+	var near: Array = finder.games()
+	var ids := near.map(func(g: Dictionary) -> int: return g.id)
+	return near + online.games().filter(func(g: Dictionary) -> bool: return not ids.has(g.id))
+
+
 ## Adds a computer player. Host only.
 func add_computer() -> void:
 	if not is_host() or _host != null:
@@ -97,7 +140,9 @@ func add_computer() -> void:
 	var number := 1
 	while players.any(func(p: Dictionary) -> bool: return p.id == -number):
 		number += 1
-	players.append(_player(-number, "Computer %d" % number))
+	var player := _player(-number, "Computer %d" % number)
+	player.level = &"normal"
+	players.append(player)
 	_share_lobby()
 
 
@@ -112,6 +157,15 @@ func set_computer_choice(id: int, race: StringName, team: int) -> void:
 		_set_choice(id, race, team)
 
 
+func set_computer_level(id: int, level: StringName) -> void:
+	if not is_host() or _host != null or not Computer.LEVELS.has(level):
+		return
+	for p: Dictionary in players:
+		if p.id == id and id < 0:
+			p.level = level
+	_share_lobby()
+
+
 func set_choice(race: StringName, team: int) -> void:
 	if multiplayer.is_server():
 		_set_choice(HOST, race, team)
@@ -119,7 +173,7 @@ func set_choice(race: StringName, team: int) -> void:
 		_choice.rpc_id(HOST, race, team)
 
 
-## A sandbox is a match for one person that begins with every shortcut from Practice switched on.
+## A sandbox is a match for one person that begins with one of each building, and every shortcut from Practice switched on.
 func start_match(sandbox := false) -> void:
 	if not is_host() or _host != null:
 		return
@@ -131,12 +185,15 @@ func start_match(sandbox := false) -> void:
 		sides.append(Side.make(i, p.team, p.race, p.name))
 		shared.append({name = p.name, race = p.race, team = p.team})
 	var map_seed := randi()
-	_host = MatchHost.new(Sim.new(Defs.load_all(), MapGen.generate(map_seed, sides.size()), sides))
+	var sim := Sim.new(Defs.load_all(), MapGen.generate(map_seed, sides.size()), sides)
+	if sandbox:
+		Practice.set_up(sim, _sides[HOST])
+	_host = MatchHost.new(sim)
 	_host.outgoing.connect(_deliver)
 	for p: Dictionary in players:
 		var details := {map_seed = map_seed, sides = shared, you = _sides[p.id]}
 		if p.id < 0:
-			_host.take_over(_sides[p.id])
+			_host.take_over(_sides[p.id], false, p.level)
 		elif p.id == HOST:
 			_start(details)
 		else:

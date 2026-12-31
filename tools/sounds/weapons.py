@@ -80,6 +80,8 @@ def swing(r, move, size, pitch=1.0):
         return mix((whoosh(r, lands * 2.0, 700 * heft, 4200 * heft, 0.5, 0.45), 1.0), (thump(0.12, 260 * heft, 90 * heft, 0.03), 0.4, lands * 0.8))
     if move == "slash":
         return mix((whoosh(r, lands * 3.8, 420 * heft, 2900 * heft, 0.27, 0.8), 1.0), (whoosh(r, lands * 3.4, 1800 * heft, 5200 * heft, 0.32, 0.4), 0.35))
+    if move == "bash":  # A wall pushes the air ahead of it.
+        return mix((whoosh(r, lands * 2.6, 260 * heft, 1700 * heft, 0.38, 1.0), 1.0), (whoosh(r, lands * 2.0, 1100 * heft, 2600 * heft, 0.5, 0.6), 0.3))
     if move == "bite":
         n = count(lands * 1.6)
         hiss = moving_noise(r, n, [(0, 1100 * heft), (0.6, 3600 * heft), (1, 1500 * heft)], 0.7) * swell(n, 0.5, 0.1, 0.4)
@@ -141,6 +143,7 @@ FIGHTERS = {
     "orc_gorefang": ("light",),
     "orc_warbrute": ("light", 0.5, 1.0, lambda r: [(rattle(r, 0.2, 9, 1100, 2100, BAR, 0.015), 0.3, 0), (grunt(r, 76, 0.68, 0.95, 0.3, 1), 0.55, 0), (thump(0.35, 125, 48, 0.09), 0.6, 0.07)]),
     "orc_crusher": ("heavy", 0.8, 0.8, lambda r: [(steam(r, 0.3, 2200), 0.35, 0.09), (struck(r, 0.4, 210 * vary(r), PLATE, 0.06, 0.88, 0.07), 0.45, 0.1)]),
+    "orc_dreadnought": ("heavy", 0.62, 1.0, lambda r: [(grunt(r, 58 * vary(r, 0.06), 0.55, 0.95, 0.42, 1), 0.6, 0), (thump(0.6, 92, 36, 0.15), 0.9, 0.1), (rattle(r, 0.18, 5, 500, 1100, BAR, 0.02), 0.2, 0.03)]),
     "orc_stomper": ("mech", 0.9, 0.6, lambda r: [(struck(r, 0.7, 92 * vary(r), PLATE, 0.13, 0.85, 0.06), 0.6, 0.12), (thump(0.9, 95, 32, 0.22), 0.9, 0.12), (steam(r, 0.4, 1800), 0.25, 0.14)]),
     "alien_small": ("light", 1.4, 0.7, lambda r: [(fm(count(0.2), curve(count(0.2), (0, 900), (0.4, 1900 * vary(r, 0.1)), (1, 700), log=True), 0.51, 3.0) * swell(count(0.2), 0.2, 0.2, 0.6), 0.45, 0),
                                                   *[(tick(r, r.uniform(1800, 3200), 0.02), 0.5, 0.06 + i * 0.02) for i in range(4)]]),
@@ -357,13 +360,6 @@ def orc_bombardier(r, take):
     whistle = fm(n, curve(n, (0, 420 * k), (0.4, 780 * k), (1, 360 * k), log=True) * twirl, 1.5, 1.6) * swell(n, 0.1, 0.4, 0.5)
     pipe = struck(r, 0.4, 120 * k, [1, 2.05, 3.1, 4.3, 5.2], 0.08, 0.65, 0.05)
     return room(r, mix((blast(r, 0.6, 58 * k, 2600, 0.22, 0.8, 4.5), 1.0), (pipe, 0.5), (burn(r, 0.9, 1900, 0.8) * (0.6 + 0.4 * twirl / 1.35), 0.8), (whistle, 0.2, 0.03)), 0.7, 0.2, 2800)
-
-
-@sound
-def orc_dreadnought(r, take):
-    """Two lead-spitters hammering out of step."""
-    shots = [(blast(r, 0.16, (118 if i % 2 else 88) * vary(r, 0.06), 3200, 0.05, 0.9, 5.0), r.uniform(0.75, 1.0), t) for i, t in enumerate(rounds("orc_dreadnought"))]
-    return room(r, mix(*shots, (rattle(r, 0.8, 10, 1400, 3200, PLATE, 0.015), 0.12)), 0.4, 0.14, 3000)
 
 
 @sound
