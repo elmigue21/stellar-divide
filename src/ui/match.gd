@@ -461,21 +461,25 @@ func _ground(screen: Vector2) -> Vector2:
 
 ## What is drawn under a point on the screen, or -1.
 func entity_at(screen: Vector2) -> int:
-	return Picking.at(screen, _views.keys().map(_outline))
+	var from := rig.camera.project_ray_origin(screen)
+	var way := rig.camera.project_ray_normal(screen)
+	return Picking.at(screen, _views.keys().map(func(id: int) -> Dictionary:
+		var thing := _outline(id)
+		if not thing.unit and _views[id].radius >= 1.0:
+			thing.hit = _views[id].struck(from, way)
+		return thing))
 
 
 ## How something looks on the screen, for Picking.
 func _outline(id: int) -> Dictionary:
 	var view := _views[id]
-	var unit := selection.is_unit(id)
-	var middle := _on_screen(id)
 	var side := view.position + Vector3.UP * (view.lift + view.height * 0.4) + rig.camera.global_basis.x * (view.radius * 1.15 + 0.15)
 	return {
 		id = id,
-		feet = rig.camera.unproject_position(view.position + Vector3.UP * view.lift) if unit else middle,
-		head = rig.camera.unproject_position(view.position + Vector3.UP * (view.lift + view.height * 0.95)) if unit else middle,
-		half = rig.camera.unproject_position(side).distance_to(middle),
-		unit = unit,
+		feet = rig.camera.unproject_position(view.position + Vector3.UP * view.lift),
+		head = rig.camera.unproject_position(view.position + Vector3.UP * (view.lift + view.height * 0.95)),
+		half = rig.camera.unproject_position(side).distance_to(_on_screen(id)),
+		unit = selection.is_unit(id),
 	}
 
 

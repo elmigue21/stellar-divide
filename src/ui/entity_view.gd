@@ -19,6 +19,8 @@ const DUG_IN := 0.45
 const HAND := Vector3(0.1, -0.24, 0.0)
 ## Metres an elven worker's beam reaches past its own edge.
 const BEAM := 0.9
+## How much further off a building's ground counts than the building itself, to whoever clicks.
+const ON_GROUND := 1000.0
 
 var height := 1.0
 ## How high above its place it flies.
@@ -279,6 +281,29 @@ func set_change(changing: bool, anchored: bool, delta: float) -> float:
 func climb(age: float) -> void:
 	lift = FlyerMotion.HEIGHT * smoothstep(0.0, FlyerMotion.CLIMB_SECONDS, age)
 	motion.lift = lift
+
+
+## How far along a line this building, deposit or beacon is hit, or INF. Its ground counts too, but only where nothing
+## really stands in the way: that is as if it were ON_GROUND further off.
+func struck(from: Vector3, way: Vector3) -> float:
+	var middle := position + Vector3.UP * height / 2.0
+	if Geometry3D.get_closest_point_to_segment_uncapped(middle, from, from + way).distance_to(middle) > radius * 1.6 + height / 2.0:
+		return INF
+	var nearest := INF
+	for part: MeshInstance3D in (_model if _model != null else _body).find_children("*", "MeshInstance3D", true, false):
+		var place := LooseParts.place_of(part)
+		var back := place.affine_inverse()
+		var hit := part.mesh.generate_triangle_mesh().intersect_ray(back * from, (back.basis * way).normalized())
+		if not hit.is_empty():
+			var at: Vector3 = place * hit.position
+			if at.y > -0.1:  # What is still in the ground can't be seen.
+				nearest = minf(nearest, from.distance_to(at))
+	if nearest < INF:
+		return nearest
+	var wide := radius + 0.1
+	var ground := AABB(position - Vector3(wide, 0.1, wide), Vector3(wide * 2.0, 0.1 + height * (0.6 if _site != null else 0.15), wide * 2.0))
+	var edge: Variant = ground.intersects_ray(from, way)
+	return from.distance_to(edge) + ON_GROUND if edge != null else INF
 
 
 ## Goes on from what stood here before it turned into this, facing the same way.
