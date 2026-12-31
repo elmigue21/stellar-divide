@@ -21,7 +21,7 @@ The owner wants everything in the game early, in small form, and to improve each
 ## Non-goals for this version
 
 - Final art, animation, sound, music or story.
-- Flying units. Planned for later.
+- Flying units. Added since, together with Corepower, supply and more workers: see [two resources and air](2026-12-31-two-resources-and-air-design.md), which goes before this document wherever they differ.
 - Heroes and leveling. Aliens are for resources.
 - Campaign or planet-to-planet play.
 - Accounts, matchmaking, dedicated servers, replays, saved games, reconnecting.

@@ -211,7 +211,8 @@ func _practise() -> void:
 
 func _build_everything(game: Node, sim: Sim) -> void:
 	Engine.time_scale = 5.0 if race == &"human" else 10.0
-	sim.sides[0].ore = 50000
+	# Endless resources, and room for one of every unit.
+	sim.sides[0].helps[&"money"] = true
 	var home := sim.map.starts[0]
 	game.rig.zoom(3)
 	# Keeps the first deposit out from under the panel.
@@ -219,16 +220,21 @@ func _build_everything(game: Node, sim: Sim) -> void:
 	await _frames(3)
 	for id in game.defs.ids_for(race, &"building"):
 		var def: Dictionary = game.defs.building(id)
+		if def.get("hidden", false):
+			continue
+		game.rig.look_at_spot(home.lerp((sim.map.cores if def.role == "core" else sim.map.deposits)[0], 0.7))
 		await _select_workers(game)
 		var spot := Vector2.INF
 		for i in 400:
 			var at := home + Vector2.from_angle(i * 2.4) * (4.0 + i * 0.02)
 			if def.role == "resource":
 				at = sim.map.deposits[0]
+			elif def.role == "core":
+				at = sim.map.cores[0]
 			at = Construction.snap(sim, def, at)
 			var screen: Vector2 = game.rig.camera.unproject_position(Vector3(at.x, 0, at.y))
 			# Leave a walkway around it.
-			var roomy: bool = def.role == "resource" or sim.nav.is_free(NavGrid.corner(at, int(def.size) + 2), int(def.size) + 2)
+			var roomy: bool = def.role in ["resource", "core"] or sim.nav.is_free(NavGrid.corner(at, int(def.size) + 2), int(def.size) + 2)
 			if roomy and Construction.can_place(sim, 0, id, at) == "" and Rect2(20, 50, 1240, 400).has_point(screen):
 				spot = at
 				break
@@ -236,7 +242,7 @@ func _build_everything(game: Node, sim: Sim) -> void:
 		await _press("Build (B)")
 		if def.role == "melee":
 			await _shot("3a_build_page")
-		await _press("%s (%d)" % [def.name, def.cost])
+		await _press("%s (%s)" % [def.name, Style.price(def)])
 		check(game.hud._commands.get_children().any(func(b: Control) -> bool: return b is CommandButton and (b.label == "Build (B)" or race == &"orc")), "the page closes again")
 		if def.role == "melee":
 			await _mouse(game.rig.camera.unproject_position(Vector3(spot.x, 0, spot.y)), MOUSE_BUTTON_LEFT, false)
@@ -258,7 +264,7 @@ func _train_everything(game: Node, sim: Sim) -> void:
 		await _click(game._on_screen(building.id))
 		check(game.selection.ids == [building.id], "clicking selects %s" % building.def.name)
 		var before := building.queue.size()
-		await _press("%s (%d)" % [def.name, def.cost])
+		await _press("%s (%s)" % [def.name, Style.price(def)])
 		await _until(func() -> bool: return building.queue.size() == before + 1, "queued %s" % def.name)
 	await _shot("4b_queue")
 	for id in game.defs.ids_for(race, &"unit"):
@@ -274,6 +280,24 @@ func _try_elf(game: Node, sim: Sim) -> void:
 	await _until(func() -> bool: return sim.specials.size() == 1, "sprout planted")
 	await get_tree().create_timer(1.5).timeout
 	await _shot("7_sprout")
+	var carrier: Entity = _own(sim, &"elf_seed_carrier")[0]
+	game.selection.pick([carrier.id])
+	await _frames(3)
+	await _press("Bio-seed (25)")
+	var ground := sim.nav.nearest_free(_side_hall(sim, 0).pos.lerp(Vector2.ONE * sim.map.size / 2, 0.55))
+	sim.vision.reveal(0, ground, 14.0)
+	game.rig.look_at_spot(ground)
+	await _frames(20)
+	await _mouse(Vector2(640, 300), MOUSE_BUTTON_LEFT, false)
+	await _frames(3)
+	check(game._ghost_problem == "", "a seed needs no roots: %s" % game._ghost_problem)
+	await _click(Vector2(640, 300))
+	Engine.time_scale = 5.0
+	await _until(func() -> bool: return not _own(sim, &"elf_bio_seed").is_empty(), "a Bio-seed far from home")
+	await _until(func() -> bool: return _own(sim, &"elf_bio_seed")[0].finished, "it grows")
+	Engine.time_scale = 1.0
+	await _frames(10)
+	await _shot("8_seed")
 
 
 func _try_dwarf(game: Node, sim: Sim) -> void:
@@ -402,8 +426,23 @@ func _shortcuts(game: Node, sim: Sim) -> void:
 func _controls(game: Node, sim: Sim) -> void:
 	var lab: Entity = _own(sim, &"human_military_research_complex")[0]
 	await _click(game._on_screen(lab.id))
-	await _press("Weapons I (150)")
+	await _press("Weapons I (150 + 75)")
 	await _until(func() -> bool: return lab.queue.size() == 1, "researching")
+	var drone: Entity = _own(sim, &"human_engineer_drone")[0]
+	lab.hp *= 0.5
+	game.selection.pick([drone.id])
+	await _until(func() -> bool: return Session.state.entities[lab.id].hp < 0.9, "it is damaged")
+	await _click(game._on_screen(lab.id), MOUSE_BUTTON_RIGHT)
+	await _until(func() -> bool: return drone.order.get("type") == &"repair", "right-click on something damaged repairs it")
+	await _until(func() -> bool: return lab.hp >= lab.max_hp, "until it is whole")
+	var jet: Entity = _own(sim, &"human_interceptor")[0]
+	game.rig.look_at_spot(jet.pos)
+	await _frames(20)
+	await _click(game._on_screen(jet.id))
+	check(game.selection.ids == [jet.id], "aircraft are picked where they fly")
+	await _shot("5f_aircraft")
+	game.rig.look_at_spot(_side_hall(sim, 0).pos.lerp(sim.map.deposits[0], 0.7))
+	await _frames(3)
 	var army: Array = sim.units.filter(func(e: Entity) -> bool: return e.side == 0 and e.def.pop == 1)
 	var trooper: Entity = army[0]
 	await _click(game._on_screen(trooper.id))

@@ -23,7 +23,7 @@ Attacks must still match the rules of the match: the blow shows when the damage 
 
 ## Workers that drive or hover
 
-A worker whose model has `Wheel_*`, `Track*` or `Fin_*` nodes moves by `src/ui/machine_motion.gd` instead of walking. Every part's origin is its joint, and parts sit directly under the model unless a parent is named.
+A worker whose model has `Wheel_*`, `Track*`, `Fin_*` or `Rotor_*` nodes moves by `src/ui/machine_motion.gd` instead of walking. Every part's origin is its joint, and parts sit directly under the model unless a parent is named.
 
 | Part | What it does |
 |---|---|
@@ -35,6 +35,7 @@ A worker whose model has `Wheel_*`, `Track*` or `Fin_*` nodes moves by `src/ui/m
 | `Drill` in `Tool` | Spins around x |
 | `Winch` | The drum that hauling ropes wind onto, turning around z |
 | `Fin_*` | Beat in a wave from front to back |
+| `Rotor_*` | Spin around y, neighbours against each other: fans that carry a drone |
 | `Siphon` | Empty; the harvesting beam starts there |
 | `Bed` | Empty; the carried crystals sit there |
 
@@ -65,6 +66,7 @@ Capes, beards and the like are `Loose_<Kind>_<n>` nodes, hung on `Body` or anoth
 
 - `src/ui/leg_joints.gd` finds a leg's knee and ankle from its shape: the knee is where the leg stands out furthest in front, and the ankle is the slimmest place above the foot. The foot lies flat in the model.
 - A unit whose right arm reaches much further than its left holds its weapon there, and strikes with that arm only. Others use both.
+- Insects with several legs in `LegL` and `LegR` have `"many_legs": true` in `data/weapons.json`: the front and the back leg of a side step by turns.
 - A blade's flat faces ±z in the model. The wrist turns further the lower the blade points, so the edge always leads.
 
 ## Towers that get up

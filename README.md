@@ -2,7 +2,7 @@
 
 A multiplayer RTS made with Godot 4.8 (standard edition).
 
-Two resources pay for everything. **Ore** lies next to every start and at more places around the map. **Corepower**, the violet one, lies further out, with aliens around most of it; stronger units, aircraft and upgrades need it. In the middle of the map is the Worldcore, the richest source of all, with the strongest aliens on top of it.
+Two resources pay for everything. **Ore**, the blue one, and **Corepower**, the violet one, which stronger units, aircraft and upgrades need. A deposit of each lies next to every start, and richer ground further out is guarded by aliens. In the middle of the map is the Worldcore, the richest source of all, with the strongest aliens on top of it.
 
 - **Supply**: soldiers take up room, war machines more. Halls and supply buildings make room, up to 80 for an army; workers have their own limit of 16.
 - **Workers** come in three kinds each: one that mines and builds, and two that do one thing better, such as carrying more, building faster, repairing, scouting or, for the elves, planting a seed where no root has grown. Damaged machines and buildings can be repaired (**R**, or right-click them).
