@@ -141,7 +141,7 @@ static func _chase(sim: Sim, e: Entity, target: Entity) -> void:
 		goal = e.pos.clamp(target.pos - margin, target.pos + margin)
 	if not e.path.is_empty() and e.path[-1].distance_to(goal) < 1.5:
 		return
-	if e.pos.distance_to(goal) < 15.0 and sim.nav.line_clear(e.pos, goal):
+	if e.flies or e.pos.distance_to(goal) < 15.0 and sim.nav.line_clear(e.pos, goal):
 		if e.path.is_empty():
 			Movement.set_off(e)
 		Movement.follow(e, PackedVector2Array([goal]))
@@ -206,22 +206,24 @@ static func _harmless(other: Entity) -> bool:
 static func can_hit(e: Entity, other: Entity) -> bool:
 	if other.kind == Entity.Kind.DEPOSIT or other.team == e.team or other.kind == Entity.Kind.DROP:
 		return false
-	return e.def.targets == "both" or (e.def.targets == "air") == other.airborne
+	return e.def.targets == "both" or (e.def.targets == "air") == other.in_air()
 
 
 static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
 	var amount: float = e.def.damage
 	if e.side >= 0:
-		amount *= 1.0 + sim.sides[e.side].upgrade_total(sim, "weapons")
+		amount *= 1.0 + sim.sides[e.side].upgrade_total(sim, "air_weapons" if e.flies else "weapons")
 	if e.flagged:
 		amount *= 1.0 + sim.defs.special(&"human_rally_flag").damage
 	match e.def.get("effect", ""):
 		"anti_armor" when victim.def.get("class") in ["heavy", "mech"]:
 			amount *= 1.5
+		"anti_air" when victim.flies:
+			amount *= 2.0
 		"siege" when victim.kind == Entity.Kind.BUILDING:
 			amount *= 2.0
 	if victim.kind == Entity.Kind.UNIT and victim.side >= 0:
-		amount *= 1.0 - sim.sides[victim.side].upgrade_total(sim, "armor")
+		amount *= 1.0 - sim.sides[victim.side].upgrade_total(sim, "air_armor" if victim.flies else "armor")
 	if victim.side >= 0:
 		amount *= 1.0 - Side.FORGE_ARMOR * sim.sides[victim.side].forge_level()
 	if victim.def.get("effect") == "tough":

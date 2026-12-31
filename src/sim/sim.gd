@@ -79,6 +79,7 @@ func step() -> void:
 	Mining.step(self)
 	Construction.step(self)
 	Production.step(self)
+	Upkeep.step(self)
 	Network.step(self)
 	vision.step(self)
 	Victory.step(self)
@@ -142,9 +143,10 @@ func _become(e: Entity, def_id: StringName) -> void:
 		e.kind = Entity.Kind.UNIT
 		if e.def.race == "alien":
 			e.team = Aliens.TEAM
+		e.flies = e.def.get("flies", false)
 		e.radius = Entity.radius_of(e.def)
 		e.room = e.radius + Entity.ELBOW_ROOM[e.def["class"]]
-		e.sight = 12.0
+		e.sight = e.def.get("sight", 12.0)
 		e.speed = e.def.speed * (1.25 if e.def.effect == "fast" else 1.0)
 	e.max_hp = e.def.hp
 	e.max_shield = e.max_hp * 0.3 if e.def.get("effect") == "shield" else 0.0
@@ -284,8 +286,8 @@ func structures_near(pos: Vector2, radius: float) -> Array[Entity]:
 ## Units whose edge is within `radius` of `pos`, as of the start of this step.
 func units_near(pos: Vector2, radius: float) -> Array[Entity]:
 	var found: Array[Entity] = []
-	var low := _cell(pos - Vector2.ONE * (radius + 1.0), UNIT_CELL)
-	var high := _cell(pos + Vector2.ONE * (radius + 1.0), UNIT_CELL)
+	var low := _cell(pos - Vector2.ONE * (radius + Entity.MOST_RADIUS), UNIT_CELL)
+	var high := _cell(pos + Vector2.ONE * (radius + Entity.MOST_RADIUS), UNIT_CELL)
 	for y in range(low.y, high.y + 1):
 		for x in range(low.x, high.x + 1):
 			for e: Entity in _unit_cells.get(Vector2i(x, y), []):
@@ -297,8 +299,8 @@ func units_near(pos: Vector2, radius: float) -> Array[Entity]:
 ## Units of other teams whose edge is within `radius` of `pos`. Skips ground held only by `team`.
 func enemy_units_near(team: int, pos: Vector2, radius: float) -> Array[Entity]:
 	var found: Array[Entity] = []
-	var low := _cell(pos - Vector2.ONE * (radius + 1.0), CROWD_CELL)
-	var high := _cell(pos + Vector2.ONE * (radius + 1.0), CROWD_CELL)
+	var low := _cell(pos - Vector2.ONE * (radius + Entity.MOST_RADIUS), CROWD_CELL)
+	var high := _cell(pos + Vector2.ONE * (radius + Entity.MOST_RADIUS), CROWD_CELL)
 	for y in range(low.y, high.y + 1):
 		for x in range(low.x, high.x + 1):
 			var cell := Vector2i(x, y)

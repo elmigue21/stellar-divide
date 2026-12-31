@@ -55,7 +55,7 @@ static func _land(sim: Sim, drop: Entity) -> void:
 		sim.sides[drop.side].get_back(drop.def)
 		return
 	for e in sim.near(drop.pos, drop.radius * 1.5):
-		if e.kind != Entity.Kind.DEPOSIT and e.team != drop.team and not e.airborne and e.kind != Entity.Kind.DROP \
+		if e.kind != Entity.Kind.DEPOSIT and e.team != drop.team and not e.in_air() and e.kind != Entity.Kind.DROP \
 				and _area(drop).grow(e.radius).has_point(e.pos):
 			Combat.hurt(sim, e, CRUSH_DAMAGE, drop.side)
 	var building := sim.spawn(drop.def_id, drop.side, drop.pos)

@@ -190,5 +190,5 @@ static func place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) -> E
 ## Nudges units off ground that has just been built on.
 static func clear_ground(sim: Sim) -> void:
 	for e in sim.units:
-		if not sim.nav.is_walkable(e.pos):
+		if not e.flies and not sim.nav.is_walkable(e.pos):
 			e.pos = sim.nav.nearest_free(e.pos)

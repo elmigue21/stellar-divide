@@ -4,10 +4,12 @@ extends RefCounted
 
 enum Kind { UNIT, BUILDING, SPECIAL, DEPOSIT, DROP }
 
-const RADIUS := { "worker": 0.4, "light": 0.4, "heavy": 0.6, "mech": 1.0 }
+const RADIUS := { "worker": 0.4, "light": 0.4, "heavy": 0.6, "mech": 1.0, "air": 1.0 }
 ## How far beyond that they keep friends away: arms, shields and weapons stick out. Workers hurry past each other.
-const ELBOW_ROOM := { "worker": 0.0, "light": 0.3, "heavy": 0.3, "mech": 0.6 }
+const ELBOW_ROOM := { "worker": 0.0, "light": 0.3, "heavy": 0.3, "mech": 0.6, "air": 0.4 }
 const MOST_ELBOW_ROOM := 0.6
+## The widest unit there is.
+const MOST_RADIUS := 1.6
 
 var id := 0
 var side := -1
@@ -48,7 +50,10 @@ var busy_left := 0.0
 ## Units and upgrades on order: {def, left, upgrade}.
 var queue: Array[Dictionary] = []
 var rally := Vector2.INF
+## Falling from the sky, for a moment.
 var airborne := false
+## At home in the air: over the ground's obstacles, and out of reach of most things there.
+var flies := false
 var landing_left := 0.0
 ## When it was made, and how often it has jumped somewhere or changed shape.
 var born := 0
@@ -105,6 +110,11 @@ static func radius_of(def: Dictionary) -> float:
 ## Whether it can move and fight at the moment.
 func can_act() -> bool:
 	return change_left <= 0.0 and not airborne
+
+
+## Whether only what shoots upwards can hit it.
+func in_air() -> bool:
+	return airborne or flies
 
 
 func move_speed() -> float:

@@ -95,7 +95,7 @@ static func can_train(sim: Sim, building: Entity, def_id: StringName) -> String:
 static func can_research(sim: Sim, building: Entity, upgrade_id: StringName) -> String:
 	var side := sim.sides[building.side]
 	var def := sim.defs.upgrade(upgrade_id)
-	if def.is_empty() or def.race != String(side.race) or building.def.get("role") != "upgrade":
+	if def.is_empty() or def.race != String(side.race) or building.def.get("role") != def.get("at", "upgrade"):
 		return "That can't be researched here."
 	if not building.finished:
 		return "That building isn't finished."

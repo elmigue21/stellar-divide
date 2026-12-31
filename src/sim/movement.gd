@@ -49,7 +49,7 @@ static func _find_paths(sim: Sim) -> void:
 static func send(e: Entity, goal: Vector2) -> void:
 	e.path = PackedVector2Array([goal])
 	e.path_index = 0
-	e.needs_path = true
+	e.needs_path = not e.flies
 	e.path_short = false
 	set_off(e)
 
@@ -75,6 +75,15 @@ static func send_group(sim: Sim, group: Array[Entity], goal: Vector2) -> void:
 	for e in group:
 		if e.pos.distance_squared_to(middle) < leader.pos.distance_squared_to(middle):
 			leader = e
+	var walkers := group.filter(func(e: Entity) -> bool: return not e.flies)
+	if walkers.is_empty():
+		_fly_group(group, middle, goal, widest)
+		return
+	if walkers.size() < group.size():
+		# Those above need no way round, and nobody has to wait for them.
+		send_group(sim, group.filter(func(e: Entity) -> bool: return e.flies), goal)
+		send_group(sim, walkers, goal)
+		return
 	var shared := sim.nav.path(leader.pos, goal)
 	var center := shared[-1]
 	# Outer units take outer spots, so they cross each other less.
@@ -98,6 +107,16 @@ static func send_group(sim: Sim, group: Array[Entity], goal: Vector2) -> void:
 			own[-1] = spot
 			follow(e, own)
 			e.needs_path = false
+
+
+static func _fly_group(group: Array[Entity], middle: Vector2, goal: Vector2, widest: float) -> void:
+	var ordered := group.duplicate()
+	ordered.sort_custom(func(a: Entity, b: Entity) -> bool:
+		return a.pos.distance_squared_to(middle) < b.pos.distance_squared_to(middle))
+	for i in ordered.size():
+		var spot := goal + Vector2.from_angle(i * 2.39996) * sqrt(float(i)) * SPACING * widest
+		send(ordered[i], spot)
+		ordered[i].order.spot = spot
 
 
 static func follow(e: Entity, points: PackedVector2Array) -> void:
@@ -135,7 +154,7 @@ static func _check_stuck(e: Entity) -> void:
 	if e.pos.distance_to(e.path[-1]) < 3.0 or e.repaths > 4:
 		_arrive(e)
 	else:
-		e.needs_path = true
+		e.needs_path = not e.flies
 
 
 static func _arrive(e: Entity) -> void:
@@ -158,6 +177,9 @@ static func _arrive(e: Entity) -> void:
 ## Moves without entering blocked cells, sliding along their edges instead.
 static func move_by(sim: Sim, e: Entity, offset: Vector2) -> void:
 	var to := e.pos + offset
+	if e.flies:
+		e.pos = to.clamp(Vector2.ZERO, Vector2.ONE * (sim.map.size - 0.01))
+		return
 	if sim.nav.is_walkable(to) or not sim.nav.is_walkable(e.pos):
 		e.pos = to
 	elif sim.nav.is_walkable(Vector2(to.x, e.pos.y)):
@@ -172,7 +194,7 @@ static func _separate(sim: Sim, e: Entity) -> void:
 	var push := Vector2.ZERO
 	var nudge := Vector2.ZERO
 	for other in sim.units_near(e.pos, e.room + Entity.MOST_ELBOW_ROOM):
-		if other == e or other.airborne:
+		if other == e or other.airborne or other.flies != e.flies:
 			continue
 		var away := e.pos - other.pos
 		var overlap := e.radius + other.radius - away.length()

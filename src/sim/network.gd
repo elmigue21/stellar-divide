@@ -93,7 +93,7 @@ static func holds(patches: Array[Vector3], pos: Vector2, size: int) -> bool:
 
 ## Pays each elf player for something that died among their roots.
 static func absorb(sim: Sim, victim: Entity) -> void:
-	if victim.kind != Entity.Kind.UNIT or victim.def["class"] == "mech":
+	if victim.kind != Entity.Kind.UNIT or victim.def["class"] in ["mech", "air"]:
 		return
 	for side in sim.sides:
 		if side.race == &"elf" and side.alive and covers(sim, side.id, victim.pos):
