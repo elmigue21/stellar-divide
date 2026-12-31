@@ -293,3 +293,30 @@ func test_aircraft_upgrades_are_sold_where_aircraft_are(t: T) -> void:
 					t.eq(defs.upgrade(item[1]).get("at", "upgrade"), role, "%s at its place" % item[1])
 					sold.append(item[1])
 		t.eq(sold.size(), defs.ids_for(race, &"upgrade").size(), "%s: every upgrade is sold once" % race)
+
+
+func test_an_extractor_hides_its_deposit(t: T) -> void:
+	for pair: Array in [[&"deposit", &"human_extraction_refinery"], [&"core_deposit", &"human_core_extractor"], [&"worldcore", &"human_core_extractor"]]:
+		for owner in [0, 1, 2]:
+			var s := _make()
+			var show := func(id: int, def_id: StringName, side: int, finished: bool) -> void:
+				s.state.apply(&"event", {type = &"show", id = id, def = def_id, side = side, pos = Vector2(40, 40), finished = finished})
+			show.call(20, pair[0], -1, true)
+			t.eq(s.cover_of(20), -1, "a bare %s can be selected" % pair[0])
+			s.pick([20])
+			s.save_group(4)
+			show.call(21, pair[1], owner, false)
+			t.eq(s.cover_of(20), 21, "not once something is being built on it, by side %d" % owner)
+			t.eq(s.ids, [], "it is let go of")
+			t.ok(not s.recall_group(4), "and can't be called back")
+			t.eq(s.cover_of(21), -1, "the building itself can be selected")
+			s.state.apply(&"event", {type = &"died", id = 21})
+			t.eq(s.cover_of(20), -1, "and so can the deposit when that is gone")
+
+
+func test_workers_dig_at_an_allys_refinery(t: T) -> void:
+	var s := _make()
+	s.state.apply(&"event", {type = &"show", id = 20, def = &"deposit", side = -1, pos = Vector2(40, 40), finished = true})
+	s.state.apply(&"event", {type = &"show", id = 21, def = &"human_extraction_refinery", side = 2, pos = Vector2(40, 40), finished = true})
+	s.pick([2])
+	t.eq(s.order_for_click(21, HERE), {type = &"gather", units = [2], target = 20}, "the refinery stands for its deposit")

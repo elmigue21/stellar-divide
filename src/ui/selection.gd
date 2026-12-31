@@ -21,6 +21,7 @@ func _init(state_: ClientState, defs_: Defs, sides_: Array, my_side_: int) -> vo
 	sides = sides_
 	my_side = my_side_
 	state.gone.connect(_forget)
+	state.shown.connect(_let_go_under)
 
 
 func pick(list: Array) -> void:
@@ -206,15 +207,25 @@ func order_for_click(target_id: int, pos: Vector2) -> Dictionary:
 	return {type = &"move", units = units, pos = pos}
 
 
-## The deposit that was clicked, or that a clicked refinery of the player's stands on, or -1.
+## The deposit that was clicked, or that a clicked refinery of the player's team stands on, or -1.
 func _deposit_under(id: int) -> int:
 	var e := state.entities[id]
 	if Defs.DEPOSITS.has(e.def_id):
 		return id
-	if is_mine(id) and e.finished and defs.building(e.def_id).get("role") in ["resource", "core"]:
+	if can_guard(id) and e.finished and defs.building(e.def_id).get("role") in ["resource", "core"]:
 		for other: ClientState.Seen in state.entities.values():
 			if Defs.DEPOSITS.has(other.def_id) and other.pos.distance_to(e.pos) < 1.0:
 				return other.id
+	return -1
+
+
+## The building that stands on a deposit, or -1. Such a deposit can't be selected: every click is for the building.
+func cover_of(id: int) -> int:
+	if not state.entities.has(id) or not Defs.DEPOSITS.has(state.entities[id].def_id):
+		return -1
+	for other: ClientState.Seen in state.entities.values():
+		if other.pos.distance_to(state.entities[id].pos) < 1.0 and is_building(other.id):
+			return other.id
 	return -1
 
 
@@ -254,6 +265,13 @@ func how_many(building: int, def_id: StringName) -> int:
 	var places: int = Production.WORKER_CAP - state.own.get("workers", 0) if def.pop == 0 \
 			else (state.own.get("supply", Production.ARMY_CAP) - state.own.get("army", 0)) / int(def.pop)
 	return maxi(1, mini(room, mini(paid, places)))
+
+
+func _let_go_under(id: int) -> void:
+	if is_building(id):
+		for other: int in state.entities:
+			if cover_of(other) == id:
+				_forget(other, false)
 
 
 func _forget(id: int, _died: bool) -> void:

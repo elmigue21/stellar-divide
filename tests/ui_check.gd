@@ -104,6 +104,7 @@ func _play() -> void:
 	await _frames(20)
 	await _shot("3_start")
 	await _build_everything(game, sim)
+	await _sweep_extractors(game, sim)
 	await _shot("4_base")
 	await _train_everything(game, sim)
 	await _shot("5_army")
@@ -150,6 +151,32 @@ func _click_all_over(game: Node, sim: Sim) -> void:
 	await _key(KEY_ESCAPE)
 	await _shot("k7_menu")
 	await _key(KEY_ESCAPE)
+
+
+## Nowhere on an extractor does the mouse find the deposit under it.
+func _sweep_extractors(game: Node, sim: Sim) -> void:
+	var view: Vector3 = game.rig.position
+	for role: String in ["resource", "core"]:
+		var building: Entity = _own(sim, game.defs.building_for(race, role))[0]
+		game.rig.look_at_spot(building.pos)
+		await _frames(3)
+		var middle: Vector2 = game._on_screen(building.id)
+		var found := {}
+		for x in range(-120, 121, 8):
+			for y in range(-120, 121, 8):
+				var under: int = game.entity_at(middle + Vector2(x, y))
+				if under >= 0:
+					found[game.state.entities[under].def_id] = found.get(game.state.entities[under].def_id, 0) + 1
+		check(found.get(building.def_id, 0) > 20, "the mouse finds %s" % building.def_id)
+		check(not found.keys().any(func(id: StringName) -> bool: return Defs.DEPOSITS.has(id)), "but nothing under it: %s" % found)
+		game.selection.pick([])
+		await _click(middle)
+		check(game.selection.ids.size() == 1 and (game.selection.ids[0] == building.id or game.selection.is_unit(game.selection.ids[0])),
+				"a click selects %s" % building.def_id)
+		await _shot("4c_%s" % role)
+	game.selection.pick([])
+	game.rig.look_at_spot(Vector2(view.x, view.z))
+	await _frames(3)
 
 
 ## A deposit looks emptier the more is taken, and can still be clicked when nothing is left.

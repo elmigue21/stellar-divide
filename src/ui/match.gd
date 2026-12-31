@@ -392,6 +392,8 @@ func _show_order(order: Dictionary, target := -1) -> void:
 	var pos: Vector2 = order.get("pos", Vector2.INF)
 	var size := 3.4 * rig.zoom_share()
 	target = order.get("target", target if order.type == &"rally" else -1)
+	if selection.cover_of(target) >= 0:
+		target = selection.cover_of(target)
 	if _views.has(target):
 		pos = Vector2(_views[target].position.x, _views[target].position.z)
 		size = maxf(size, _views[target].radius * 3.4)
@@ -466,7 +468,7 @@ func _ground(screen: Vector2) -> Vector2:
 func entity_at(screen: Vector2) -> int:
 	var from := rig.camera.project_ray_origin(screen)
 	var way := rig.camera.project_ray_normal(screen)
-	return Picking.at(screen, _views.keys().map(func(id: int) -> Dictionary:
+	return Picking.at(screen, _views.keys().filter(func(id: int) -> bool: return selection.cover_of(id) < 0).map(func(id: int) -> Dictionary:
 		var thing := _outline(id)
 		if not thing.unit and _views[id].radius >= 1.0:
 			thing.hit = _views[id].struck(from, way)
