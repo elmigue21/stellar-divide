@@ -7,6 +7,10 @@ signal changed(text: String)
 
 var file := "user://window.cfg"
 var on := false
+## Whether the edges of the window move the camera right now, so that the mouse has to stop there.
+var steering := false
+## Checks and tools bring their own windows, whose size is nobody's choice.
+var _follows := OS.get_cmdline_user_args().is_empty()
 ## What it was before the button filled the screen: a window, or a maximized one.
 var _before := Window.MODE_WINDOWED
 var _window: Window = Engine.get_main_loop().root
@@ -14,15 +18,21 @@ var _window: Window = Engine.get_main_loop().root
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
-	# Checks and tools bring their own windows.
-	if OS.get_cmdline_user_args().is_empty():
+	if _follows:
 		restore()
-	else:
-		set_process(false)
 
 
 func _process(_delta: float) -> void:
-	saw(_window.mode)
+	if _follows:
+		saw(_window.mode)
+	var mode := Input.MOUSE_MODE_CONFINED if keeps_mouse(DisplayServer.window_is_focused()) else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != mode:
+		Input.mouse_mode = mode
+
+
+## Whether the mouse has to stay in the window: always in full screen, or it slips onto the next monitor.
+func keeps_mouse(focused: bool) -> bool:
+	return focused and (on or steering)
 
 
 ## Takes note of how the window is.

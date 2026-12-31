@@ -56,3 +56,15 @@ func test_its_button_tells_how_it_is(t: T) -> void:
 	button.free()
 	it.free()
 	DirAccess.remove_absolute(FILE)
+
+
+func test_when_the_mouse_is_kept_in(t: T) -> void:
+	var it := SCRIPT.new()
+	t.ok(not it.keeps_mouse(true), "a window lets it out in the menus")
+	it.steering = true
+	t.ok(it.keeps_mouse(true), "but not while its edge moves the camera")
+	it.steering = false
+	it.on = true
+	t.ok(it.keeps_mouse(true), "full screen keeps it everywhere")
+	t.ok(not it.keeps_mouse(false), "until the player goes to another program")
+	it.free()

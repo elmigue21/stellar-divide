@@ -31,9 +31,7 @@ func _process(delta: float) -> void:
 	var push := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	var view := get_viewport()
 	var steering := edge_pan and hold_mouse and get_window().has_focus()
-	var mode := Input.MOUSE_MODE_CONFINED if steering else Input.MOUSE_MODE_VISIBLE
-	if Input.mouse_mode != mode:
-		Input.mouse_mode = mode
+	FullScreen.steering = steering
 	if steering and _held == Vector2.INF:
 		push += edge_push(view.get_mouse_position(), view.get_visible_rect().size)
 	if push != Vector2.ZERO:
@@ -41,7 +39,7 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	FullScreen.steering = false
 
 
 ## Which way a mouse at the edge of the window pushes the camera.

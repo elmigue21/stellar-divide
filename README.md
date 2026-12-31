@@ -56,7 +56,7 @@ After getting new models, open it in the editor once (or run `godot --headless -
 | Space, Backspace, N | Go to the selection, the next base, the latest alert |
 | Arrow keys, screen edge, minimap, dragging with the middle mouse button | Move the camera |
 | F9, F11, F12 | Objectives, scoreboard, list of shortcuts |
-| Alt+Enter | Full screen on or off, also in the menus; the game remembers it |
+| Alt+Enter | Full screen on or off, also in the menus; the game remembers it. The mouse can't leave the game in full screen |
 | Click a unit icon in the group | Pick just that one (Ctrl: all of its kind, Shift: drop it) |
 | Mouse wheel | Zoom |
 | Esc | Cancel placing or leave the page of buildings; otherwise open or close the menu, with surrender (F10 always does). Without other people the match is paused while the menu is open |
