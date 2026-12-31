@@ -187,7 +187,7 @@ Each unit takes its role's numbers **(call)** plus one effect from a shared list
 | Heavy 1 / 2 / 3 | 150 / 170 / 190 | 22 / 24 / 26 s | 320 / 280 / 300 | 18 / 28 / 24 | 1.5 s | melee, or 7 m if ranged | 3 |
 | Mech 1 / 2 | 350 / 350 | 40 s | 800 / 1000 | 50 / 35 | 2.0 s | melee, or 9 m if ranged | 2.5 |
 
-Race adjustment: humans none; elves 10% faster, 10% less health; dwarves 15% more health, 10% slower; orcs 10% cheaper, 10% less health.
+Race adjustment: humans none; elves 10% faster, same health; dwarves about 10% more health, 10% slower; orcs 10% cheaper, 10% less health. Heavies and mechs that fight hand to hand have a good deal more health than those that shoot. The exact numbers are in `data/units.json`, set by computer matches (see the two-resources design).
 
 **Effects:** *shield* (extra 30% health that regrows out of combat), *splash* (hits within 2 m), *slow* (30% for 2 s), *root* (can't move for 1.5 s, at most once every 6 s per target), *poison* (3 per second for 4 s), *anti-armor* (50% more to heavies and mechs), *siege* (100% more to buildings), *tough* (takes 20% less damage), *fast* (25% faster), *frenzy* (attacks 30% faster below half health).
 

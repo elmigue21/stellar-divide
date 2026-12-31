@@ -85,3 +85,14 @@ Dwarven buildings take the names in the document.
 - Changing keys in the settings: the document lists it for "eventually".
 - Travel between planets: the document leaves open how it works.
 - Tech Laboratory and Logistics Hub: only in the human picture, not in the documents.
+
+## Balance
+Judged by 48 computer matches: every pairing of different races on eight maps (seeds 3 to 10), all ending with a winner.
+Wins of 24 each: human 13, elf 13, dwarf 13, orc 9. What it took:
+
+- Dwarven extractors work 25% faster, not 50%, and dwarven units have about 10% more health, not 15%.
+- Elves have no health penalty: living off roots is handicap enough. A Seed Carrier costs 25 Ore and 8 s, a Bio-seed has 400
+  health, and its roots grow as fast as an Elderheart's.
+- Heavies and mechs that fight hand to hand are tougher; the Incinerator reaches 5 m, not 7.
+- Computers send no second party after a lost one for 150 s, settle for smaller waves the longer they wait, and look for new Ore
+  before the old runs dry.

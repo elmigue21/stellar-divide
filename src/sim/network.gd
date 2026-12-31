@@ -39,7 +39,7 @@ static func _refresh(sim: Sim, side_id: int) -> void:
 			continue
 		if e.connected:
 			# The first of them come up all around it.
-			e.roots = mini(full(e.def), maxi(e.roots, roundi(e.radius * 10.0)) + (HEART_GROWTH if e.def.get("role") == "town_hall" else GROWTH))
+			e.roots = mini(full(e.def), maxi(e.roots, roundi(e.radius * 10.0)) + (HEART_GROWTH if e.def.get("role") in ["town_hall", "seed"] else GROWTH))
 		else:
 			e.roots = maxi(0, e.roots - WITHER)
 

@@ -206,3 +206,11 @@ func test_fast_and_frenzy(t: T) -> void:
 	t.near(Combat.pause_between_attacks(beast), 1.5, 0.001, "calm")
 	beast.hp = beast.max_hp * 0.4
 	t.near(Combat.pause_between_attacks(beast), 1.5 / 1.3, 0.001, "30% faster below half health")
+
+
+func test_a_seed_roots_as_fast_as_the_elderheart(t: T) -> void:
+	var sim := World.make(2, [], [&"elf", &"human"])
+	var seedling := sim.spawn(&"elf_bio_seed", 0, Vector2(48, 48))
+	seedling.roots = 10
+	World.run(sim, 5.0)
+	t.near(seedling.roots, 10 + 20 * Network.HEART_GROWTH, Network.HEART_GROWTH, "20 steps of growth")

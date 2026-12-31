@@ -43,6 +43,8 @@ const CLEARING_ARMY := 11
 const MIDDLE_ARMY := 20
 const ALARM_DISTANCE := 22.0
 const NEAR := 10.0
+## How far from the fighting a Seed Carrier waits.
+const BEHIND := 18.0
 ## Deposits this near a start belong to whoever starts there.
 const HOME := 13.0
 const ERRAND_SECONDS := 150.0
@@ -320,6 +322,8 @@ func _take_claim(def_id: StringName) -> Vector2:
 		return _seed_ground()  # Its carrier is trained while the army is on its way.
 	# _command() sends the army there first; nobody builds in front of a camp.
 	if not _sim.is_visible(_side.id, _claim) or _enemies_at(_claim, NEAR):
+		if rootless:
+			_bring_carrier()
 		return WAITING
 	if _side.race == &"elf" and not Network.covers(_sim, _side.id, _claim, int(def.size)):
 		if Network.covers(_sim, _side.id, _claim, int(def.size), true):
@@ -330,6 +334,15 @@ func _take_claim(def_id: StringName) -> Vector2:
 	if _place(def_id, _claim):
 		_claim = Vector2.INF
 	return Vector2.ZERO
+
+
+## Has the Seed Carrier wait close behind the army, on this side of the ground it is meant for.
+func _bring_carrier() -> void:
+	var spot := _sim.nav.nearest_free(_claim + _claim.direction_to(_home) * BEHIND)
+	for e in _workers:
+		if e.def.has("plants") and e.order.is_empty() and e.pos.distance_to(spot) > 3.0 and _army.size() >= CLEARING_ARMY:
+			_order({type = &"move", units = [e.id], pos = spot})
+			return
 
 
 ## Sends a Seed Carrier to where the elves have no roots yet, training one if need be.
@@ -346,7 +359,7 @@ func _seed_ground() -> Vector2:
 					or _order({type = &"train", target = e.id, def = &"elf_seed_carrier"}):
 				return WAITING
 		return Vector2(def.cost, 0)
-	if not carriers[0].order.is_empty():
+	if not carriers[0].order.is_empty() and carriers[0].order.type != &"move":
 		return WAITING
 	for i in 12:
 		if _order({type = &"build", units = [carriers[0].id], def = &"elf_bio_seed", pos = _claim + Vector2.from_angle(i * TAU / 12) * 4.0}):
@@ -575,7 +588,7 @@ func _use_specialty() -> void:
 				_plant_flag(_camp)
 		&"elf":
 			var sprouts := _sim.specials.filter(func(e: Entity) -> bool: return e.side == _side.id)
-			if sprouts.size() < SPROUTS and _army.size() >= 4 and _side.ore > 120:
+			if sprouts.size() < SPROUTS and _army.size() >= 4 and _side.ore > (120 if _count("resource") > 1 else 400):
 				_order({type = &"sprout", pos = _camp + Vector2.from_angle(sprouts.size() * TAU / SPROUTS) * 3.0})
 		&"dwarf":
 			_dig_in()

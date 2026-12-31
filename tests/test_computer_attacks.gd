@@ -125,3 +125,29 @@ func test_running_out_of_ore_makes_it_bold(t: T) -> void:
 		var marching := sim.units.filter(func(e: Entity) -> bool:
 			return e.side == 0 and e.def_id == &"elf_thornling" and brain._claim != Vector2.INF and e.order.get("pos", Vector2.INF).distance_to(brain._claim) < 1.0)
 		t.eq(marching.size(), 7 if left < 1000.0 else 0, "with %d Ore left in the ground" % left)
+
+
+func test_sprouts_wait_for_a_second_well(t: T) -> void:
+	var sim := _elves(9)
+	sim.sides[0].ore = 300
+	var brain := Computer.new(sim, 0)
+	brain._take_stock()
+	brain._use_specialty()
+	t.ok(sim.specials.is_empty(), "one well: the Ore is for the next")
+	sim.spawn(&"elf_nectar_well", 0, sim.map.deposits[1])
+	brain._take_stock()
+	brain._use_specialty()
+	t.eq(sim.specials.size(), 1, "two wells")
+
+
+func test_the_seed_carrier_follows_the_army(t: T) -> void:
+	var sim := _elves(12)
+	var home := sim.map.starts[0]
+	var carrier := sim.spawn(&"elf_seed_carrier", 0, sim.nav.nearest_free(home + Vector2(5, 5)))
+	var brain := Computer.new(sim, 0)
+	brain._take_stock()
+	brain._build()
+	t.ok(brain._claim != Vector2.INF and not sim.is_visible(0, brain._claim), "the ground is still unseen")
+	var goal: Vector2 = carrier.order.get("pos", home)
+	t.ok(goal.distance_to(brain._claim) < home.distance_to(brain._claim) - 5.0, "it sets out")
+	t.ok(goal.distance_to(brain._claim) > Computer.NEAR, "but stays behind the fighting")
