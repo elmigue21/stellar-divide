@@ -1,6 +1,6 @@
 class_name Terrain
 extends MeshInstance3D
-## The ground: grass and dirt, with smooth rock rising wherever the map is blocked.
+## The ground: grass and dirt, with smooth rock, rivers and woods wherever the map is blocked.
 
 ## Tufts of grass per square metre.
 const TUFTS := 1.3
@@ -8,6 +8,7 @@ const TUFTS := 1.3
 const SHADER := "
 shader_type spatial;
 uniform sampler2D blocked : filter_linear, repeat_disable;
+uniform sampler2D water : filter_linear, repeat_disable;
 uniform sampler2D inland : filter_linear, repeat_disable;
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -35,11 +36,16 @@ float cover(vec2 p) {
 	return textureLod(blocked, (p + bend * 0.7) / map_size, 0.0).r;
 }
 
+float wetness(vec2 p) {
+	vec2 bend = textureLod(clouds, p / 9.0, 0.0).rg - 0.5;
+	return textureLod(water, (p + bend * 0.8) / map_size, 0.0).r;
+}
+
 float height(vec2 p) {
 	float edge = smoothstep(0.42, 1.0, cover(p));
 	float deep = textureLod(inland, p / map_size, 0.0).r;
 	float rough = textureLod(clouds, p / 6.0, 0.0).b;
-	return edge * (0.5 + 1.5 * deep + 0.9 * rough);
+	return edge * (0.5 + 1.5 * deep + 0.9 * rough) - 0.28 * smoothstep(0.15, 0.6, wetness(p));
 }
 
 void vertex() {
@@ -87,14 +93,27 @@ void fragment() {
 			* (0.25 + 0.75 * pow(0.5 + 0.5 * sin(TIME * 0.9 + big.r * 50.0), 3.0));
 	float edge = edge_shown * step(0.02, depth.g) * (1.0 - smoothstep(0.0, 0.07, abs(depth.g - 0.5)));
 
+	// Banks of wet mud, then water that gets deeper and bluer towards the middle, with light running down it.
+	float wet = wetness(p);
+	float river = smoothstep(0.34, 0.44, wet);
+	paint = mix(paint, soil * vec3(0.5, 0.46, 0.42), smoothstep(0.08, 0.3, wet) * (1.0 - rocky));
+	vec2 flow = vec2(TIME * 0.035, TIME * 0.022);
+	float swell = texture(clouds, p / 7.0 + flow).r + texture(clouds, p.yx / 4.3 - flow * 1.4).g - 1.0;
+	vec2 lap = vec2(texture(clouds, p / 5.0 + flow).g - texture(clouds, (p + vec2(0.25, 0.0)) / 5.0 + flow).g,
+			texture(clouds, p / 5.0 + flow).g - texture(clouds, (p + vec2(0.0, 0.25)) / 5.0 + flow).g);
+	vec3 stream = mix(vec3(0.05, 0.17, 0.19), vec3(0.012, 0.05, 0.12), smoothstep(0.42, 0.95, wet)) * (1.0 + 0.5 * swell);
+	float foam = river * (1.0 - smoothstep(0.42, 0.56, wet + swell * 0.12)) * smoothstep(0.02, 0.2, swell + 0.12);
+	float glint = river * smoothstep(0.2, 0.34, swell) * 0.35;
+	paint = mix(paint, stream + vec3(0.32, 0.42, 0.42) * foam, river);
+
 	float seam = abs(texture(clouds, p / 23.0).r - 0.5);
 	float vein = (1.0 - smoothstep(0.0, 0.012, seam)) * rocky * smoothstep(0.52, 0.66, big.b);
 	ALBEDO = paint;
-	EMISSION = vec3(0.16, 0.75, 1.0) * vein * 1.3 + vec3(0.1, 0.8, 0.38) * sap
+	EMISSION = vec3(0.1, 0.3, 0.42) * glint + vec3(0.16, 0.75, 1.0) * vein * 1.3 + vec3(0.1, 0.8, 0.38) * sap
 			+ vec3(0.3, 1.0, 0.45) * (edge * 0.9 + 0.05 * edge_shown * step(0.5, depth.g));
-	ROUGHNESS = mix(0.95, 0.82, rocky);
-	SPECULAR = 0.25;
-	vec3 tilt = mix(bumps * 0.45, stone_bumps * 0.8, rocky);
+	ROUGHNESS = mix(mix(0.95, 0.82, rocky), 0.12, river);
+	SPECULAR = mix(0.25, 0.6, river);
+	vec3 tilt = mix(mix(bumps * 0.45, stone_bumps * 0.8, rocky), vec3(lap.x, -lap.y, 0.0) * 5.0, river);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + vec3(tilt.x, 0.0, -tilt.y) * (1.0 - 0.6 * mat) - vec3(slope.x, 0.0, slope.y) * 1.6), 0.0)).xyz);
 }
 "
@@ -121,11 +140,45 @@ void fragment() {
 "
 
 
+## Leaves of a crown: dark inside and below, sunlit on top, stirring in the wind. Every tree has its own tint.
+const LEAF_SHADER := "
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D leaves : source_color, filter_linear_mipmap;
+varying vec3 tint;
+varying float sunlit;
+void vertex() {
+	vec3 at = MODEL_MATRIX[3].xyz;
+	float own = fract(sin(dot(at.xz, vec2(12.9, 78.2))) * 43758.5);
+	tint = mix(vec3(0.62, 0.95, 0.62), vec3(1.25, 1.12, 0.62), own);
+	sunlit = COLOR.r;
+	VERTEX.xz += vec2(sin(TIME * 1.1 + at.x + VERTEX.y * 2.0), cos(TIME * 0.9 + at.z + VERTEX.x * 3.0)) * 0.035 * VERTEX.y * 0.4;
+}
+void fragment() {
+	vec4 paint = texture(leaves, UV);
+	ALBEDO = paint.rgb * tint * mix(0.45, 1.3, sunlit);
+	ALPHA = paint.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.4;
+	ROUGHNESS = 0.85;
+	SPECULAR = 0.2;
+	BACKLIGHT = vec3(0.06, 0.1, 0.03);
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+}
+"
+
+
 func _init(map: MapData) -> void:
 	var cells := int(map.size)
 	var mask := Image.create_empty(cells, cells, false, Image.FORMAT_L8)
 	for cell in map.blocked:
 		mask.set_pixel(cell.x, cell.y, Color.WHITE)
+	for cell in map.woods + map.water:
+		mask.set_pixel(cell.x, cell.y, Color.BLACK)
+	var wet := Image.create_empty(cells, cells, false, Image.FORMAT_L8)
+	for cell in map.water:
+		wet.set_pixel(cell.x, cell.y, Color.WHITE)
 	var inland: Image = mask.duplicate()
 	inland.resize(maxi(cells / 5, 1), maxi(cells / 5, 1), Image.INTERPOLATE_TRILINEAR)
 	inland.resize(cells, cells, Image.INTERPOLATE_CUBIC)
@@ -141,6 +194,7 @@ func _init(map: MapData) -> void:
 	paint.shader.code = SHADER
 	paint.set_shader_parameter("map_size", float(map.size))
 	paint.set_shader_parameter("blocked", ImageTexture.create_from_image(mask))
+	paint.set_shader_parameter("water", ImageTexture.create_from_image(wet))
 	paint.set_shader_parameter("inland", ImageTexture.create_from_image(inland))
 	for picture in ["clouds", "grass", "rock", "dirt"]:
 		paint.set_shader_parameter(picture, load("res://assets/map/%s.png" % picture))
@@ -179,6 +233,97 @@ static func meadow(map: MapData) -> MultiMeshInstance3D:
 	return tufts
 
 
+## Old trees, one on every wooded cell: a gnarled trunk under a crown of painted leaves.
+static func trees(map: MapData) -> Node3D:
+	var grove := Node3D.new()
+	var spots := tree_spots(map)
+	for mesh: Mesh in [_trunk(), _crown()]:
+		var part := MultiMeshInstance3D.new()
+		part.multimesh = MultiMesh.new()
+		part.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		part.multimesh.mesh = mesh
+		part.multimesh.instance_count = spots.size()
+		for i in spots.size():
+			part.multimesh.set_instance_transform(i, spots[i])
+		grove.add_child(part)
+	return grove
+
+
+## Where each tree stands, how it is turned and how big it is.
+static func tree_spots(map: MapData) -> Array[Transform3D]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	var spots: Array[Transform3D] = []
+	for cell in map.woods:
+		var turned := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.08, 0.08))
+		var size := rng.randf_range(0.75, 1.2)
+		spots.append(Transform3D(turned.scaled(Vector3(size, size * rng.randf_range(0.9, 1.25), size)),
+				Vector3(cell.x + rng.randf_range(0.2, 0.8), 0, cell.y + rng.randf_range(0.2, 0.8))))
+	return spots
+
+
+## A smooth trunk that leans, spreads into roots at its foot and thins out upwards.
+static func _trunk() -> Mesh:
+	const RINGS := 9
+	const AROUND := 12
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in RINGS + 1:
+		var up := float(ring) / RINGS
+		var middle := Vector3(0.12 * sin(up * 3.0), up * 2.1, 0.1 * sin(up * 4.0 + 1.0))
+		for k in AROUND + 1:
+			var a := TAU * k / AROUND
+			var out := (0.17 - 0.1 * up) + pow(1.0 - up, 6.0) * (0.12 + 0.12 * sin(a * 5.0)) + 0.012 * sin(a * 4.0 + up * 6.0)
+			tool.set_uv(Vector2(float(k) / AROUND * 1.0, up * 1.6))
+			tool.set_normal(Vector3(cos(a), 0.15, sin(a)).normalized())
+			tool.add_vertex(middle + Vector3(cos(a), 0, sin(a)) * out)
+	for ring in RINGS:
+		for k in AROUND:
+			var i := ring * (AROUND + 1) + k
+			for j: int in [i, i + 1, i + AROUND + 1, i + 1, i + AROUND + 2, i + AROUND + 1]:
+				tool.add_index(j)
+	tool.generate_tangents()
+	var bark := StandardMaterial3D.new()
+	bark.albedo_texture = load("res://assets/map/dirt.png")
+	bark.albedo_color = Color(0.85, 0.62, 0.45)
+	bark.normal_enabled = true
+	bark.normal_texture = load("res://assets/map/rock_normal.png")
+	bark.roughness = 0.95
+	tool.set_material(bark)
+	return tool.commit()
+
+
+## Cards of leaves all over a few round boughs, lit as if the boughs were solid.
+static func _crown() -> Mesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for bough: Vector4 in [Vector4(0.0, 2.55, 0.0, 0.62), Vector4(0.5, 2.05, 0.2, 0.5), Vector4(-0.42, 2.1, 0.32, 0.5), Vector4(-0.1, 1.95, -0.5, 0.52)]:
+		var middle := Vector3(bough.x, bough.y, bough.z)
+		for i in 15:
+			var up := 1.0 - 1.75 * (i + 0.5) / 15.0
+			var out := Vector3(sqrt(1.0 - up * up) * cos(i * 2.4), up, sqrt(1.0 - up * up) * sin(i * 2.4))
+			var across := out.cross(Vector3(rng.randf_range(-1, 1), 1.3, rng.randf_range(-1, 1))).normalized()
+			var along := out.cross(across)
+			var facing := (out * 0.75 + across * rng.randf_range(-0.4, 0.4)).normalized()
+			across = (across - facing * across.dot(facing)).normalized()
+			along = facing.cross(across)
+			var card := middle + out * bough.w * 0.78
+			for corner: Vector2 in [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1)]:
+				var spot := card + (across * (corner.x - 0.5) + along * (corner.y - 0.5)) * bough.w * 1.55
+				tool.set_uv(corner)
+				tool.set_normal((out * 0.8 + (spot - Vector3(0, 1.9, 0)).normalized() * 0.4 + Vector3.UP * 0.25).normalized())
+				tool.set_color(Color(clampf((spot.y - 1.4) / 1.8, 0.0, 1.0), rng.randf(), 0))
+				tool.add_vertex(spot)
+	var paint := ShaderMaterial.new()
+	paint.shader = Shader.new()
+	paint.shader.code = LEAF_SHADER
+	paint.set_shader_parameter("leaves", load("res://assets/map/leaves.png"))
+	tool.set_material(paint)
+	return tool.commit()
+
+
 static func _cloud(clouds: Image, at: Vector2) -> Color:
 	var size := clouds.get_size()
 	return clouds.get_pixel(posmod(int(at.x * size.x), size.x), posmod(int(at.y * size.y), size.y))
@@ -210,5 +355,9 @@ static func chart(map: MapData) -> Texture2D:
 	image.fill(Color("44603a"))
 	for cell in map.blocked:
 		image.set_pixel(cell.x, cell.y, Color("8a8490"))
+	for cell in map.woods:
+		image.set_pixel(cell.x, cell.y, Color("22402a"))
+	for cell in map.water:
+		image.set_pixel(cell.x, cell.y, Color("2f6f9e"))
 	image.resize(cells * 4, cells * 4, Image.INTERPOLATE_CUBIC)
 	return ImageTexture.create_from_image(image)

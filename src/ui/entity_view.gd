@@ -21,6 +21,8 @@ const HAND := Vector3(0.1, -0.24, 0.0)
 const BEAM := 0.9
 
 var height := 1.0
+## How high above its place it flies.
+var lift := 0.0
 var radius := 0.5
 var _body := Node3D.new()
 var _race := ""
@@ -109,7 +111,7 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 		view._pair = {tower = tower, walker = walker, def = defs.unit(walker), weapon = defs.weapon(walker), size = int(defs.building(tower).size)}
 	if has_model:
 		view.workshop = Workshop.of(def_id, def, view._model)
-		view.blazes = Blaze.on(def_id)
+		view.blazes.append_array(Blaze.on(def_id))
 		if view.weapon.get("shot", "") == "flames":
 			view.blazes.append(Blaze.pilot())
 		if view.weapon.has("arcs"):
@@ -120,7 +122,9 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 	view._anchors = view._pair.is_empty() and def.get("anchors", false)
 	if def.has("class"):
 		view.radius = Entity.radius_of(def)
-		if not has_model:
+		if not has_model and def.get("flies", false):
+			view.wear(FlyerMotion.stand_in(def, paint, gray), def)
+		elif not has_model:
 			view._make_unit(def, paint, gray)
 	elif def.has("size"):
 		view.radius = def.size / 2.0
@@ -221,6 +225,10 @@ func set_carrying(carrying: bool) -> void:
 
 ## Shows how far along a building is. Each race puts them up its own way.
 func set_progress(progress: float) -> void:
+	if lift > 0.0 or motion is FlyerMotion:
+		_body.position.y = lift
+		_ring.position.y = maxf(0.06, lift)
+		return
 	var done := progress >= 1.0
 	if _site != null:
 		_site.visible = not done
@@ -263,6 +271,12 @@ func set_change(changing: bool, anchored: bool, delta: float) -> float:
 		add_child(_uprooting)
 		_model.visible = false
 	return _uprooting.step(delta, _heading)
+
+
+## A new aircraft climbs from where it was built, `age` seconds ago.
+func climb(age: float) -> void:
+	lift = FlyerMotion.HEIGHT * smoothstep(0.0, FlyerMotion.CLIMB_SECONDS, age)
+	motion.lift = lift
 
 
 ## Goes on from what stood here before it turned into this, facing the same way.
@@ -327,7 +341,10 @@ func set_arrival(e: ClientState.Seen, now: float) -> void:
 		_pod.queue_free()
 		_pod = null
 	_body.visible = _pod == null
-	if _race == "elf" and e.fresh and e.finished:
+	if motion is FlyerMotion:
+		if e.fresh and lift < FlyerMotion.HEIGHT:
+			climb(age)
+	elif _race == "elf" and e.fresh and e.finished:
 		_body.scale = Vector3.ONE * clampf(age / SPROUT_SECONDS, 0.1, 1.0)
 
 
@@ -440,6 +457,11 @@ func loose(moving: bool) -> bool:
 	return true
 
 
+## A creature, not a machine.
+func is_alive() -> bool:
+	return _race in ["elf", "alien"]
+
+
 func is_dying() -> bool:
 	return _death >= 0.0
 
@@ -449,19 +471,23 @@ func muzzle(turn := 0) -> Vector3:
 	if _muzzles.is_empty():
 		_find_muzzles()
 	if _muzzles.is_empty():
-		return position + Vector3(radius + 0.4, height * 0.6, 0).rotated(Vector3.UP, -_heading)
+		return position + Vector3(radius + 0.4, height * 0.6 + lift, 0).rotated(Vector3.UP, -_heading)
 	var end := _muzzles[turn % _muzzles.size()]
 	return _spot_on(end[0], end[1])
 
 
 ## The middle of it, where shots should go.
 func chest() -> Vector3:
-	return position + Vector3.UP * (height * 0.55 + (_pod.position.y if _pod != null else 0.0))
+	return position + Vector3.UP * (height * 0.55 + lift + (_pod.position.y if _pod != null else 0.0))
 
 
 ## Finds the foremost points of whatever holds the weapon: what is on top, else the arms, else the body.
 ## Weapons held another way say where in data/weapons.json: a part, or "back" for what grows on it.
 func _find_muzzles() -> void:
+	for spot: Node3D in find_children("Muzzle_*", "Node3D", true, false):
+		_muzzles.append([spot, Vector3.ZERO] if not motion is FlyerMotion else [motion._body, _in_body(spot)])
+	if not _muzzles.is_empty():
+		return
 	var from: String = weapon.get("from", "")
 	if from == "back":
 		var body := find_child("Body", true, false) as MeshInstance3D
@@ -482,6 +508,11 @@ func _find_muzzles() -> void:
 			var barrel: Array = weapon.get("barrel", [1.0, 0.0, 0.0])
 			for spot in _foremost(part, Vector3(barrel[0], barrel[1], barrel[2]).normalized()):
 				_muzzles.append([part, spot])
+
+
+## Where an empty of the model sits, as its body sees it at rest, so that it goes wherever the body goes.
+func _in_body(spot: Node3D) -> Vector3:
+	return motion._rest[motion._body].affine_inverse() * (spot.transform if spot.get_parent() == _model else spot.get_parent().transform * spot.transform).origin
 
 
 ## The highest points of a part: in the middle, on the left and on the right.
@@ -774,9 +805,13 @@ func wear(model: Node3D, def: Dictionary) -> void:
 	if _turret != null:
 		_turret_rest = _turret.position
 	if def.has("class"):
-		var kind: GDScript = MachineMotion if MachineMotion.suits(model) else UnitMotion
+		var kind: GDScript = FlyerMotion if def.get("flies", false) else MachineMotion if MachineMotion.suits(model) else UnitMotion
 		motion = kind.new(model, def, height, get_instance_id(), weapon)
 		motion.give_head(head)
+		if motion is FlyerMotion:
+			lift = FlyerMotion.HEIGHT
+			_body.position.y = lift
+			blazes.append_array(Blaze.jets(model, _race))
 	elif model.find_child("Loose_*", true, false) != null:
 		for part: MeshInstance3D in model.find_children("Loose_*", "MeshInstance3D", true, false):
 			for i in part.mesh.get_surface_count():

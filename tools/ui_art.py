@@ -625,5 +625,34 @@ def tuft():
     save('assets/map/tuft.png', np.asarray(rgb, float), np.asarray(mask, float) / 255)
 
 
+def leaves():
+    """A spray of overlapping pointed leaves with pale veins, on a clear background."""
+    n = 1024
+    rgb = Image.new('RGB', (n, n), (38, 58, 30)); mask = Image.new('L', (n, n), 0)
+    d, m = ImageDraw.Draw(rgb), ImageDraw.Draw(mask)
+    r = np.random.default_rng(82)
+    many = 150
+    for k in range(many):
+        depth = k / many  # Later ones lie on top and catch more light.
+        out = math.sqrt(r.uniform(0, 1)) * .40 * (1.05 - depth * .35)
+        a = r.uniform(0, math.tau)
+        px, py = (.5 + math.cos(a) * out) * n, (.5 + math.sin(a) * out) * n
+        way = a + r.normal(0, .7)
+        long, broad = r.uniform(.085, .13) * n, r.uniform(.022, .034) * n
+        tone = (.5 + .75 * depth) * r.uniform(.85, 1.15)
+        for t in np.linspace(0, 1, 46):
+            w = broad * math.sin(math.pi * min(1, t ** .75)) + 1
+            bow = math.sin(t * 2.2) * long * .12
+            qx, qy = px + math.cos(way) * long * t - math.sin(way) * bow, py + math.sin(way) * long * t + math.cos(way) * bow
+            c = tuple(int(min(255, v * tone)) for v in lerp(np.array([44, 74, 34.]), np.array([112, 146, 62.]), t))
+            d.ellipse((qx - w, qy - w, qx + w, qy + w), fill=c); m.ellipse((qx - w, qy - w, qx + w, qy + w), fill=255)
+        for t in np.linspace(.05, .9, 40):
+            bow = math.sin(t * 2.2) * long * .12
+            qx, qy = px + math.cos(way) * long * t - math.sin(way) * bow, py + math.sin(way) * long * t + math.cos(way) * bow
+            d.ellipse((qx - 2, qy - 2, qx + 2, qy + 2), fill=tuple(int(min(255, v * tone)) for v in (138, 168, 92)))
+    rgb, mask = rgb.resize((256, 256), Image.LANCZOS), mask.resize((256, 256), Image.LANCZOS)
+    save('assets/map/leaves.png', np.asarray(rgb, float), np.asarray(mask, float) / 255)
+
+
 if __name__ == '__main__':
-    clouds(); tuft(); panels(); cursors(); crests(); icons(); backdrop(); ground()
+    leaves(); clouds(); tuft(); panels(); cursors(); crests(); icons(); backdrop(); ground()

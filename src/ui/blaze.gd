@@ -15,6 +15,8 @@ var drift := Vector3.ZERO
 var strength := 0.0
 ## A small flame that keeps burning, such as the one that lights a flamethrower.
 var steady := false
+## An engine that never stops while it flies.
+var burns_on := false
 var _age := randf() * 50.0
 ## How long until the next burst, and how much longer this one burns, in seconds.
 var _wait := randf_range(0.3, 3.5)
@@ -39,6 +41,19 @@ static func pilot() -> Blaze:
 	var fire := _lit(Vector3.ZERO, Vector2(0.045, 0.34), Vector3.UP)
 	fire.steady = true
 	return fire
+
+
+## The flames of an aircraft's engines, wherever its model has a Jet_*: as wide as that is scaled.
+static func jets(model: Node3D, race: String) -> Array[Blaze]:
+	var fires: Array[Blaze] = []
+	for spot: Node3D in model.find_children("Jet_*", "Node3D", true, false):
+		var wide := maxf(0.06, spot.transform.basis.get_scale().x if spot.transform.basis.get_scale().x < 0.95 else 0.24)
+		var holder := spot.get_parent() as Node3D
+		var at := spot.position + (holder.position if holder != model else Vector3.ZERO)
+		var fire := _lit(at, Vector2(wide * 0.5, wide * (3.2 if race == "orc" else 2.4)), Vector3.LEFT)
+		fire.burns_on = true
+		fires.append(fire)
+	return fires
 
 
 ## Puts a steady flame at the end of a nozzle, given in the same space it lives in.
@@ -90,7 +105,7 @@ func follow(delta: float, motion: UnitMotion, world: Vector3, struck: bool) -> v
 		_age += delta
 		_wait -= delta
 		_burn -= delta
-		if steady:
+		if steady or burns_on:
 			_burn = 1.0
 		elif _wait <= 0.0:
 			_burn = randf_range(0.35, 0.9)
@@ -98,7 +113,7 @@ func follow(delta: float, motion: UnitMotion, world: Vector3, struck: bool) -> v
 		if struck:
 			_burn = maxf(_burn, 0.25)
 		var full := 1.35 if struck else 1.0
-		if steady:
+		if steady or burns_on:
 			full *= 0.85 + 0.22 * sin(_age * 9.0) * sin(_age * 5.3 + 1.0) + 0.14 * sin(_age * 23.0)
 		# It shoots out at once and dies down slower.
 		strength = lerpf(strength, full, 1.0 - exp(-delta * 16.0)) if _burn > 0.0 else lerpf(strength, 0.0, 1.0 - exp(-delta * 6.0))

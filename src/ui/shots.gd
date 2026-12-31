@@ -333,6 +333,12 @@ func fume(what: StringName, at: Vector3) -> void:
 			_shine(at, Color(1.0, 0.5, 0.15), 1.6)
 
 
+## An aircraft hits the ground: machines go up in fire, creatures in a cloud of light.
+func crash(at: Vector3, radius: float, alive: bool) -> void:
+	quake(at, radius, 1.0)
+	_blast(at + Vector3.UP * 0.4, at.y, Color("b08cff") if alive else Color("ff8a3a"), radius * 1.3, "spore" if alive else "fire", 0.0)
+
+
 ## Something heavy tears loose or comes down: dirt flies up all around it and dust rolls away.
 func quake(at: Vector3, radius: float, strength: float) -> void:
 	for n in _some(roundi(14 * strength)):

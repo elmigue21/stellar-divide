@@ -57,9 +57,10 @@ func show_one(def_id: StringName, side: int) -> void:
 	_model = EntityView.make(def_id, _defs, side)
 	_view.add_child(_model)
 	_age = 0.0
-	var is_unit := not _defs.unit(def_id).is_empty()
-	# Units are framed from the waist up, buildings whole.
-	var middle := _model.height * (0.68 if is_unit else 0.42)
+	var flies := _model.lift > 0.0
+	var is_unit := not _defs.unit(def_id).is_empty() and not flies
+	# Units are framed from the waist up, buildings and aircraft whole.
+	var middle := _model.height * (0.68 if is_unit else 0.42) + _model.lift
 	var room := maxf(_model.height * 0.42, _model.radius * 0.8) if is_unit else maxf(_model.height * 0.6, _model.radius * 1.25)
 	var away := room / tan(deg_to_rad(_camera.fov / 2.0)) + _model.radius
 	_camera.position = Vector3(0, middle, 0) + Vector3(0, 0.22 if is_unit else 0.55, 1).normalized() * away

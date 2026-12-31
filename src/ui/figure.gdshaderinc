@@ -13,6 +13,7 @@ uniform float cutoff = 0.0;
 // Body: twist, lean, tilt, 1. Leg: knee, ankle, how high the ankle is, 2. Belt of a track: metres rolled, 0, 0, -1.
 // Loose: how far its upper half has turned, 3. Roots: step cycle, how far they reach and how high, 4.
 // Arm: how far the elbow bends and which way the arm points (x, y), 5. Bow: how far its ends are drawn back, how long a limb is, 0, 6.
+// Winged body: how far its sides are up, how far their tips are, and where they begin, 7.
 instance uniform vec4 bend = vec4(0.0);
 // Body: waist, shoulder, girth, and how high the part's own zero is. Leg: over how much of it a joint bends, how far forward knee and ankle are, how high the knee is.
 // Loose: how far its lower half has turned, and how much it ripples.
@@ -62,7 +63,11 @@ void vertex() {
 		NORMAL = nod * NORMAL;
 		TANGENT = nod * TANGENT;
 	}
-	if (bend.w > 5.5) {
+	if (bend.w > 6.5) {
+		// Wings of one piece with the body: the tips follow the rest.
+		float out_ = max(0.0, abs(VERTEX.z) - bend.z);
+		VERTEX.y += mix(bend.x, bend.y, min(out_ * 0.6, 1.0)) * out_;
+	} else if (bend.w > 5.5) {
 		// Limbs give more and more towards their ends.
 		float along = (VERTEX.y - build.y) / bend.y;
 		VERTEX -= vec3(bend.x, bend.x * build.w * sign(along), 0.0) * min(along * along, 1.5) * smoothstep(0.25, 0.0, build.x - bend.y * 0.45 - VERTEX.x);

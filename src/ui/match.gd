@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 		view.feel(e.hp + e.shield)
 		# Out of sight, out of mind: only what is on the screen gets animated.
 		var on_screen := rig.camera.is_position_in_frustum(view.position + Vector3.UP) \
-				or rig.camera.is_position_in_frustum(view.position + Vector3.UP * view.height)
+				or rig.camera.is_position_in_frustum(view.position + Vector3.UP * (view.lift + view.height))
 		if on_screen:
 			if shake > 0.0:
 				_shots.quake(view.position, view.radius, shake)
@@ -119,6 +119,11 @@ func _process(delta: float) -> void:
 	_ropes.tidy()
 	for view in _dying:
 		view.animate(delta, 0.0)
+		if view.motion is FlyerMotion:
+			if view.motion.is_falling() and (Engine.get_process_frames() + view.get_instance_id()) % 4 == 0:
+				_shots.fume(&"spores" if view.is_alive() else &"smoke", view.chest() + view.motion.fallen())
+			if view.motion.has_crashed():
+				_shots.crash(view.position, view.radius, view.is_alive())
 		if view.is_gone():
 			view.queue_free()
 	_dying = _dying.filter(func(view: EntityView) -> bool: return not view.is_gone())
@@ -464,11 +469,11 @@ func _outline(id: int) -> Dictionary:
 	var view := _views[id]
 	var unit := selection.is_unit(id)
 	var middle := _on_screen(id)
-	var side := view.position + Vector3.UP * view.height * 0.4 + rig.camera.global_basis.x * (view.radius * 1.15 + 0.15)
+	var side := view.position + Vector3.UP * (view.lift + view.height * 0.4) + rig.camera.global_basis.x * (view.radius * 1.15 + 0.15)
 	return {
 		id = id,
-		feet = rig.camera.unproject_position(view.position) if unit else middle,
-		head = rig.camera.unproject_position(view.position + Vector3.UP * view.height * 0.95) if unit else middle,
+		feet = rig.camera.unproject_position(view.position + Vector3.UP * view.lift) if unit else middle,
+		head = rig.camera.unproject_position(view.position + Vector3.UP * (view.lift + view.height * 0.95)) if unit else middle,
 		half = rig.camera.unproject_position(side).distance_to(middle),
 		unit = unit,
 	}
@@ -476,7 +481,7 @@ func _outline(id: int) -> Dictionary:
 
 func _on_screen(id: int) -> Vector2:
 	var view := _views[id]
-	return rig.camera.unproject_position(view.position + Vector3.UP * view.height * 0.4)
+	return rig.camera.unproject_position(view.position + Vector3.UP * (view.lift + view.height * 0.4))
 
 
 func _show(id: int) -> void:
@@ -536,7 +541,7 @@ func _draw_overlay() -> void:
 		if Defs.DEPOSITS.has(e.def_id) or e.remembered or (e.hp >= 0.999 and not selection.ids.has(id)):
 			continue
 		var view := _views[id]
-		var at := rig.camera.unproject_position(view.position + Vector3.UP * (view.height + 0.5))
+		var at := rig.camera.unproject_position(view.position + Vector3.UP * (view.lift + view.height + 0.5))
 		var width := 24.0 + 12.0 * view.radius
 		var bar := Rect2(at - Vector2(width / 2, 2), Vector2(width, 4))
 		canvas.draw_rect(bar.grow(1.5), Color(Style.NIGHT, 0.85))
@@ -590,6 +595,7 @@ func _make_world() -> void:
 	var meadow := Terrain.meadow(_map)
 	add_child(ground)
 	add_child(meadow)
+	add_child(Terrain.trees(_map))
 	_soils = [ground.material_override, meadow.multimesh.mesh.surface_get_material(0)]
 
 
