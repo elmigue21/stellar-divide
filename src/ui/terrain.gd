@@ -37,8 +37,8 @@ float cover(vec2 p) {
 }
 
 float wetness(vec2 p) {
-	vec2 bend = textureLod(clouds, p / 9.0, 0.0).rg - 0.5;
-	return textureLod(water, (p + bend * 0.8) / map_size, 0.0).r;
+	vec2 bend = textureLod(clouds, p / 23.0, 1.5).rg - 0.5;
+	return textureLod(water, (p + bend * 1.6) / map_size, 0.0).r;
 }
 
 float height(vec2 p) {
@@ -95,14 +95,14 @@ void fragment() {
 
 	// Banks of wet mud, then water that gets deeper and bluer towards the middle, with light running down it.
 	float wet = wetness(p);
-	float river = smoothstep(0.34, 0.44, wet);
+	float river = smoothstep(0.30, 0.44, wet);
 	paint = mix(paint, soil * vec3(0.5, 0.46, 0.42), smoothstep(0.08, 0.3, wet) * (1.0 - rocky));
 	vec2 flow = vec2(TIME * 0.035, TIME * 0.022);
-	float swell = texture(clouds, p / 7.0 + flow).r + texture(clouds, p.yx / 4.3 - flow * 1.4).g - 1.0;
+	float swell = texture(clouds, p / 11.0 + flow, 2.5).r + texture(clouds, p.yx / 6.3 - flow * 1.4, 2.0).g - 1.0;
 	vec2 lap = vec2(texture(clouds, p / 5.0 + flow).g - texture(clouds, (p + vec2(0.25, 0.0)) / 5.0 + flow).g,
 			texture(clouds, p / 5.0 + flow).g - texture(clouds, (p + vec2(0.0, 0.25)) / 5.0 + flow).g);
-	vec3 stream = mix(vec3(0.05, 0.17, 0.19), vec3(0.012, 0.05, 0.12), smoothstep(0.42, 0.95, wet)) * (1.0 + 0.5 * swell);
-	float foam = river * (1.0 - smoothstep(0.42, 0.56, wet + swell * 0.12)) * smoothstep(0.02, 0.2, swell + 0.12);
+	vec3 stream = mix(vec3(0.05, 0.17, 0.19), vec3(0.012, 0.05, 0.12), smoothstep(0.42, 0.95, wet)) * (1.0 + 0.45 * swell);
+	float foam = 0.6 * smoothstep(0.32, 0.42, wet) * (1.0 - smoothstep(0.42, 0.6, wet + swell * 0.06)) * smoothstep(-0.1, 0.25, swell);
 	float glint = river * smoothstep(0.2, 0.34, swell) * 0.35;
 	paint = mix(paint, stream + vec3(0.32, 0.42, 0.42) * foam, river);
 
@@ -179,6 +179,8 @@ func _init(map: MapData) -> void:
 	var wet := Image.create_empty(cells, cells, false, Image.FORMAT_L8)
 	for cell in map.water:
 		wet.set_pixel(cell.x, cell.y, Color.WHITE)
+	# Finer than the cells, so that the banks are round.
+	wet.resize(cells * 4, cells * 4, Image.INTERPOLATE_CUBIC)
 	var inland: Image = mask.duplicate()
 	inland.resize(maxi(cells / 5, 1), maxi(cells / 5, 1), Image.INTERPOLATE_TRILINEAR)
 	inland.resize(cells, cells, Image.INTERPOLATE_CUBIC)

@@ -16,7 +16,7 @@ func test_the_ground_rises_only_where_there_is_rock(t: T) -> void:
 	var paint: ShaderMaterial = Terrain.new(map).material_override
 	t.near(_pixel(paint, "blocked", map.woods[0]), 0.0, 0.01, "woods stand on flat ground")
 	t.near(_pixel(paint, "blocked", map.water[0]), 0.0, 0.01, "water lies low")
-	t.near(_pixel(paint, "water", map.water[0]), 1.0, 0.01, "and is wet")
+	t.ok(_pixel(paint, "water", map.water[0] * 4 + Vector2i(2, 2)) > 0.5, "and is wet")
 	var rock: Vector2i = map.blocked.filter(func(cell: Vector2i) -> bool: return not map.woods.has(cell) and not map.water.has(cell))[0]
 	t.near(_pixel(paint, "blocked", rock), 1.0, 0.01, "rock rises")
 
