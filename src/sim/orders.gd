@@ -159,7 +159,10 @@ static func _gather(sim: Sim, side_id: int, order: Dictionary) -> String:
 	if deposit == null or deposit.kind != Entity.Kind.DEPOSIT:
 		return "There is nothing to mine there."
 	if deposit.def.holds == "core":
-		return "Corepower needs an extractor."
+		for e: Entity in sim.entities.values():
+			if e.deposit_id == deposit.id and e.kind == Entity.Kind.BUILDING:
+				return "Your extractor brings in the Corepower by itself." if e.side == side_id else "That deposit is taken or empty."
+		return "Build an extractor on the Corepower. It works by itself."
 	if _workers(sim, side_id, order).is_empty():
 		return "Only workers can mine."
 	var crew := _workers(sim, side_id, order, "load")

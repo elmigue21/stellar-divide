@@ -4,7 +4,7 @@ extends RefCounted
 ## sparks, spores or flames come out. It winds up and down smoothly and leaves the building exactly as it was.
 
 ## Roles that train or research.
-const ROLES := ["town_hall", "melee", "ranged", "upgrade", "heavy", "mech"]
+const ROLES := ["town_hall", "melee", "ranged", "upgrade", "heavy", "mech", "air", "hangar"]
 ## Seconds from one beat to the next.
 const BEATS := {"human": 1.5, "elf": 3.0, "dwarf": 1.1, "orc": 1.3}
 const WIND_UP := 0.6
@@ -16,24 +16,29 @@ const SPOTS := {
 	&"human_military_research_complex": [Vector3(-0.02, 1.0, -0.87), Vector3(-0.8, 0.71, 0.95), Vector3(0.16, 0.45, 1.29)],
 	&"human_armored_operations_center": [Vector3(-1.04, 2.14, 0.84), Vector3(-0.66, 0.99, 0.52), Vector3(-0.99, 0.57, 1.2)],
 	&"human_mechanized_assembly_plant": [Vector3(-1.27, 1.12, 1.59), Vector3(1.03, 1.0, 1.49), Vector3(0.04, 1.82, 0.68)],
+	&"human_aerospace_command": [Vector3(-1.28, 1.78, 1.28), Vector3(-0.76, 1.72, -0.68), Vector3(-1.4, 1.42, -0.68), Vector3(0.6, 0.6, -0.68)],
 	&"elf_elderheart": [Vector3(-0.01, 3.63, -0.2), Vector3(0.29, 1.16, 1.05), Vector3(-1.11, 2.06, -0.98)],
 	&"elf_thorn_sanctuary": [Vector3(-0.16, 0.75, -0.36), Vector3(0.15, 2.41, 0.07)],
 	&"elf_spore_enclave": [Vector3(-0.07, 2.23, -0.2), Vector3(-0.81, 1.22, 0.5), Vector3(0.06, 1.48, 1.07)],
 	&"elf_genesis_bloom": [Vector3(-0.02, 2.23, -0.19), Vector3(-0.47, 0.71, 0.68)],
 	&"elf_briar_cathedral": [Vector3(-0.12, 2.36, 0.13), Vector3(0.86, 0.21, 0.79)],
 	&"elf_colossus_grove": [Vector3(-0.37, 4.07, -0.15), Vector3(-0.7, 3.41, 1.22), Vector3(0.7, 0.33, 0.57)],
+	&"elf_skybloom": [Vector3(0.5, 1.3, 0.0), Vector3(-0.36, 0.85, 1.06), Vector3(-0.36, 0.85, -1.06), Vector3(0.0, 3.1, 0.0)],
 	&"dwarf_worldforge_citadel": [Vector3(-0.16, 3.17, -1.27), Vector3(0.01, 3.18, 1.27), Vector3(-0.9, 3.31, -0.12), Vector3(0.09, 3.72, 0.16)],
 	&"dwarf_runebound_hall": [Vector3(-0.09, 2.84, -0.98), Vector3(-0.09, 2.74, 1.16), Vector3(1.07, 1.28, 0.47)],
 	&"dwarf_thunderforge_arsenal": [Vector3(-0.24, 2.16, 0.63), Vector3(-0.32, 1.1, 0.64)],
 	&"dwarf_grand_anvil": [Vector3(-0.34, 2.56, -0.49), Vector3(-0.47, 2.37, 0.74), Vector3(0.98, 0.61, -0.95)],
 	&"dwarf_ironclad_bastion": [Vector3(0.17, 2.22, -0.61), Vector3(1.06, 0.75, 0.13)],
 	&"dwarf_titanforge": [Vector3(-0.24, 3.23, -0.96), Vector3(0.86, 1.47, 0.91), Vector3(-1.35, 0.97, -0.55)],
+	&"dwarf_aeroforge": [Vector3(-1.62, 2.16, -0.42), Vector3(-1.62, 2.16, 0.42), Vector3(-1.15, 0.6, 0.0)],
+	&"dwarf_skyforge_hangar": [Vector3(0.0, 2.5, 0.27), Vector3(-1.14, 1.35, -0.65), Vector3(0.0, 2.5, -0.27), Vector3(0.5, 0.4, 0.0)],
 	&"orc_warlords_landing": [Vector3(-0.21, 2.31, -0.16), Vector3(-1.24, 1.97, 0.72)],
 	&"orc_bloodpit": [Vector3(-0.3, 1.55, -0.42), Vector3(1.16, 0.21, 0.06)],
 	&"orc_ravagers_den": [Vector3(-0.27, 2.07, -0.41), Vector3(1.09, 2.36, -0.06)],
 	&"orc_warboss_foundry": [Vector3(0.19, 2.5, 0.01), Vector3(0.93, 0.36, 0.72)],
 	&"orc_warcrusher_depot": [Vector3(-0.25, 1.63, 0.04), Vector3(1.22, 0.8, 0.56)],
 	&"orc_scrapworks": [Vector3(0.04, 2.07, 0.12), Vector3(1.19, 1.24, 0.82), Vector3(1.6, 0.45, -1.23)],
+	&"orc_flight_pit": [Vector3(-1.1, 1.23, 0.0), Vector3(-1.44, 1.2, -0.6), Vector3(1.1, 0.4, 1.5)],
 }
 
 ## How far it is into its work, from 0 (quiet) to 1, and how much brighter its lights are right now.

@@ -192,14 +192,16 @@ func order_for_click(target_id: int, pos: Vector2) -> Dictionary:
 	if target_id >= 0:
 		if is_enemy(target_id):
 			return {type = &"attack", units = units, target = target_id, pos = state.entities[target_id].pos}
+		var menders := skilled("repairs").filter(func(id: int) -> bool: return id != target_id)
+		var mend := needs_mending(target_id) and not menders.is_empty()
 		var deposit := _deposit_under(target_id)
-		if deposit >= 0 and not skilled("load").is_empty():
+		if deposit >= 0 and not skilled("load").is_empty() \
+				and not (mend and Defs.DEPOSITS[state.entities[deposit].def_id].holds == "core"):
 			return {type = &"gather", units = skilled("load"), target = deposit}
 		if is_mine(target_id) and is_building(target_id) and not state.entities[target_id].finished \
 				and not skilled("builds").is_empty():
 			return {type = &"join", units = units, target = target_id}
-		var menders := skilled("repairs").filter(func(id: int) -> bool: return id != target_id)
-		if needs_mending(target_id) and not menders.is_empty():
+		if mend:
 			return {type = &"repair", units = menders, target = target_id}
 	return {type = &"move", units = units, pos = pos}
 

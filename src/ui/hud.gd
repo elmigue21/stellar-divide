@@ -467,7 +467,7 @@ func _describe(def: Dictionary) -> String:
 	if def.has("radius"):
 		return "Strengthens your troops nearby." if def.has("damage") else "Heals your troops nearby."
 	return {"town_hall": "The heart of your base.", "resource": "Digs up Ore. Goes on an Ore deposit.",
-			"core": "Draws up Corepower. Goes on a Corepower deposit, which workers can't dig by hand.",
+			"core": "Draws up Corepower by itself; nothing has to be carried. Goes on a Corepower deposit.",
 			"melee": "Trains close fighters.", "supply": "Makes room for a larger army.", "reactor": "Makes room for a larger army and speeds up training and research.",
 			"air": "Builds aircraft and mends those nearby.", "hangar": "Improves aircraft and mends those nearby.", "seed": "Spreads roots by itself and gathers a little Ore.", "ranged": "Trains ranged troops.", "heavy": "Trains heavy troops.",
 			"mech": "Builds giant war machines.", "upgrade": "Researches upgrades.", "ground_tower": "Shoots ground targets.",

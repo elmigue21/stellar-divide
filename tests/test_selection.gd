@@ -235,6 +235,11 @@ func test_a_right_click_repairs_what_is_damaged(t: T) -> void:
 	t.eq(s.order_for_click(3, HERE).type, &"move", "soldiers are not mended")
 	s.pick([2, 3])
 	t.eq(s.order_for_click(4, HERE).type, &"move", "a scout can't repair")
+	s.state.apply(&"event", {type = &"show", id = 20, def = &"core_deposit", side = -1, pos = HERE, finished = true})
+	s.state.apply(&"event", {type = &"show", id = 21, def = &"human_core_extractor", side = 0, pos = HERE, finished = true})
+	s.state.entities[21].hp = 0.5
+	s.pick([1])
+	t.eq(s.order_for_click(21, HERE), {type = &"repair", units = [1], target = 21}, "an extractor nobody can dig at")
 
 
 func test_a_beacon_is_never_an_enemy(t: T) -> void:

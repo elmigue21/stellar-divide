@@ -59,11 +59,17 @@ func test_the_worldcore_is_rich(t: T) -> void:
 
 
 func test_workers_leave_it_alone(t: T) -> void:
-	var sim := World.make(1)
+	var sim := World.make(2)
 	var core := sim.spawn_deposit(Vector2(16.5, 22.5), &"core_deposit")
 	var worker := World.of(sim, 0, &"human_worker")[0]
-	t.eq(sim.issue(0, {type = &"gather", units = [worker.id], target = core.id}), "Corepower needs an extractor.", "not by hand")
+	var send := func() -> String: return sim.issue(0, {type = &"gather", units = [worker.id], target = core.id})
+	t.eq(send.call(), "Build an extractor on the Corepower. It works by itself.", "not by hand")
 	t.eq(Mining.nearest_deposit(sim, 0, worker.pos), null, "nor by themselves")
+	var bore := sim.spawn(&"human_core_extractor", 0, core.pos)
+	t.eq(send.call(), "Your extractor brings in the Corepower by itself.", "nor once there is an extractor")
+	sim.remove(bore.id)
+	sim.spawn(&"human_core_extractor", 1, core.pos)
+	t.eq(send.call(), "That deposit is taken or empty.", "someone else's")
 
 
 func test_conquer_counts_both_kinds(t: T) -> void:
