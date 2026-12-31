@@ -124,12 +124,13 @@ func test_steady_when_the_picture_stutters(t: T) -> void:
 
 func test_cloth_of_the_fallen_lies_down(t: T) -> void:
 	for def_id: StringName in [&"orc_gretchin_raider", &"dwarf_ironguard", &"elf_thornling"]:
-		for sway: float in [2.0, 7.0]:
+		# Each one starts at another moment of the wind, so there are a few.
+		for sway: float in [2.0, 2.0, 2.0, 2.0, 2.0, 7.0]:
 			var view := EntityView.make(def_id, Defs.load_all(), 0)
 			view.motion._seed = sway
 			_run(view, 0.5, 0.0)
 			view.die()
-			_run(view, 1.4, 0.0)
+			_run(view, 1.7, 0.0)
 			for loose: LooseParts.Part in view.motion.loose.parts:
 				var place := LooseParts.place_of(loose.node)
 				var end := place * (loose.tip(1) * loose.long)
