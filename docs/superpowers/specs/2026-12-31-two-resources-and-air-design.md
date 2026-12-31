@@ -10,7 +10,7 @@ Numbers are **(call)**: chosen here and checked in computer matches. Existing Or
 
 - **Ore** is the new name of minerals. Nothing else about it changes, except that orcs no longer get 3 a second for
   free: they have workers now.
-- **Corepower** comes only out of an extractor on a Corepower deposit: 2.5 a second, dwarves 50% more, humans' Conquer
+- **Corepower** comes only out of an extractor on a Corepower deposit: 2.5 a second, dwarves 25% more, humans' Conquer
   bonus included. Workers can't dig it by hand. Everyone starts with 100.
 - Corepower prices are added to the Ore prices: nothing for workers, first-tier infantry, town halls, extractors and
   supply; little for barracks and towers; most for research, war machines and aircraft. So nobody without Corepower is ever stuck.

@@ -57,7 +57,7 @@ func test_devour(t: T) -> void:
 		sim.spawn(&"dwarf_deepcore_extractor", 0, Vector2(x, 40.5))
 	var before := sim.sides[0].ore
 	World.run(sim, 10.0)
-	t.near(sim.sides[0].ore - before, 160.0, 0.05, "2 x 7.5 + 1 per second, no human bonus")
+	t.near(sim.sides[0].ore - before, 135.0, 0.05, "2 x 6.25 + 1 per second, no human bonus")
 
 
 func test_detach_walk_and_anchor(t: T) -> void:

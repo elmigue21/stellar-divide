@@ -140,7 +140,7 @@ The concept's planet-scale traits become small economy rules within a match:
 |---|---|---|
 | Humans | Conquer | Each working refinery after the first adds 10% income, up to 50%. |
 | Elves | Absorb | Any non-mech unit that dies on their roots gives the elves 20% of its cost. |
-| Dwarves | Devour | Extractors work 50% faster, so deposits run out sooner. |
+| Dwarves | Devour | Extractors work 25% faster (50% before the balance matches), so deposits run out sooner. |
 | Orcs | Pillage | Destroying an enemy building gives 25% of its cost. |
 
 ### Specialties
