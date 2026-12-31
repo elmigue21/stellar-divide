@@ -8,6 +8,10 @@ const SHADER := preload("res://src/ui/blaze.gdshader")
 ## and where on the model the middle of each one is. The pipes are the chimneys in tools/models/orc_warband.py.
 const FIRES := {&"orc_stomper": [Vector2(0.1, 1.25), Vector3(-0.23, 0.97, 0.0), Vector3(-0.95, 3.48, 0.275), Vector3(-0.95, 3.48, -0.275)],
 	&"orc_dreadmaw": [Vector2(0.098, 1.15), Vector3(-0.23, 0.97, 0.0), Vector3(-0.93, 3.38, 0.273), Vector3(-0.93, 3.38, -0.273)],
+	&"orc_worker": [Vector2(0.023, 0.35), Vector3(-0.25, 0.97, 0.0), Vector3(-0.365, 0.95, 0.145), Vector3(-0.365, 0.95, -0.145)],
+	&"orc_grot_hauler": [Vector2(0.024, 0.4), Vector3.UP, Vector3(0.125, 1.0, 0.235), Vector3(0.125, 1.0, -0.235)],
+	&"orc_boma_rig": [Vector2(0.03, 0.45), Vector3.UP, Vector3(-0.42, 1.06, 0.15)],
+	&"orc_dreadzepplin": [Vector2(0.073, 0.9), Vector3(-0.18, 0.98, 0.0), Vector3(-0.842, 2.372, 1.275), Vector3(-0.842, 2.372, -1.275)],
 	&"human_incinerator": [Vector2(0.042, 0.3), Vector3.UP, Vector3(-0.31, 1.40, 0.127), Vector3(-0.31, 1.40, -0.127)]}
 
 ## How far the tips are blown aside, in metres.

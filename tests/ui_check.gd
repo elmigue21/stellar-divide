@@ -36,7 +36,8 @@ func _ready() -> void:
 		folder = OS.get_cmdline_user_args()[0]
 	if OS.get_cmdline_user_args().size() > 1:
 		race = StringName(OS.get_cmdline_user_args()[1])
-		port += 1 + Session.RACES.find(race)
+		# One each, so that two of these can run side by side.
+		port += 5 if race == &"menus" else 1 + Session.RACES.find(race)
 	_play.call_deferred()
 
 
@@ -291,10 +292,16 @@ func _try_elf(game: Node, sim: Sim) -> void:
 	game.rig.look_at_spot(ground + Vector2(0, 3))
 	await _frames(20)
 	await _press("Bio-seed (25)")
-	await _mouse(Vector2(640, 300), MOUSE_BUTTON_LEFT, false)
-	await _frames(3)
+	# The map is a different one each time, so there may be rocks right here.
+	var spot := Vector2(640, 300)
+	for i in 60:
+		spot = Vector2(640, 300) + Vector2.from_angle(i * 2.4) * sqrt(i) * 20.0
+		await _mouse(spot, MOUSE_BUTTON_LEFT, false)
+		await _frames(2)
+		if game._ghost_problem == "":
+			break
 	check(game._ghost_problem == "", "a seed needs no roots: %s" % game._ghost_problem)
-	await _click(Vector2(640, 300))
+	await _click(spot)
 	Engine.time_scale = 5.0
 	await _until(func() -> bool: return not _own(sim, &"elf_bio_seed").is_empty(), "a Bio-seed far from home")
 	await _until(func() -> bool: return _own(sim, &"elf_bio_seed")[0].finished, "it grows")

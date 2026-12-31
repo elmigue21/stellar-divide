@@ -41,4 +41,4 @@ func test_orcs_go_by_the_names_of_their_models(t: T) -> void:
 		if not def.is_empty():
 			found += 1
 			t.eq(def.name, line.get_string(2), line.get_string(1))
-	t.eq(found, 20, "11 units and 9 buildings")
+	t.eq(found, 28, "16 units and 12 buildings")

@@ -55,6 +55,25 @@ plain black. Team colour stays on every unit, but never as the only thing that d
 | Ironhide | Red iron door |
 | Warboar | Rides a boar |
 | Wreckmaw | Arch of spikes, belly, double axe |
+| Planetary Core Extractor | Violet dome under a round lid, held by thick pale ribs |
+| Supply Relay | Big tilted dish, ring of blue light round a tower |
+| Aerospace Command | Long roof sloping up to one end, a fighter parked beside the gate |
+| Engineer Drone | Four rings in the air with blue discs, claws hanging below |
+| Survey Scout | Slim buggy, one big blue windscreen, tall aerial, small dish. No claw in front |
+| Interceptor | White arrowhead with swept wings |
+| Thunderhawk | Dark and nearly as broad as it is long, four fans in thick rings |
+| Corepower deposit | Low black crater with a violet pool. The ore deposit is tall and blue |
+| Worldcore | A broken ring of old stone hanging round a violet sun |
+| Ancient Beacon | Tall slim obelisk with plates in its holder's colour |
+| Alien nest | Dark mound full of amber eggs |
+| Scrap Runner | Two sickle claws on a long armoured neck, a shell with the skull over each flank |
+| Grot Hauler | A horned beast's head of steel, long empty bed on six wheels, tall flag |
+| Boma Rig | A yellow crane with a grab, on tracks |
+| Skyrippa | Jagged wings with sawblades, an engine as big as the rest of it |
+| Dreadzepplin | A patched balloon with a horned skull for a prow |
+| Corebreaker Rig | A derrick full of violet light between two tusks |
+| Supply Yard | Two torn red roofs one above the other, boxes everywhere |
+| Flight Pit | An aircraft on a rail under one great slanting sail |
 
 ## Humans: units (`Human - Units.png`)
 
@@ -1235,6 +1254,498 @@ A cluster of tall blue crystals growing out of rock.
 7. Grey rock at the foot
 8. Wider than tall
 
+## Humans: later buildings (`Human - Buildings.png`)
+
+### `human_core_extractor`, Planetary Core Extractor
+
+A round drilling machine: a violet energy core glows between the pale ribs of its dome, under a heavy round head.
+
+1. Domed drilling machine with a glowing core in it
+2. Core violet, white-hot in the middle
+3. Thick pale ribs arching over the core
+4. Wide round head on top, with a dark band of blue windows under its rim
+5. Smaller cap and cylinders on the head
+6. Bevelled grey blocks round the foot with amber windows
+7. A taller dark tower at one side
+8. Thin aerials
+
+### `human_supply_relay`, Supply Relay
+
+A round platform with a tower in the middle, a great white dish tilted at the sky and a ring of blue light hanging round it.
+
+1. Relay tower with one big dish
+2. Dish white, tilted, with a feed on struts in the middle
+3. Ring of blue light round the tower, touching nothing
+4. Round stepped platform
+5. Tower round and dark with blue lit slots and a pale collar
+6. Sloping pale buttresses round the platform with amber doors
+7. Gear housing beside the dish
+8. Thin aerials at the corners
+
+### `human_aerospace_command`, Aerospace Command
+
+A long hangar whose roof slopes up to a wide open gate, with a white fighter parked on the pad in front.
+
+1. Long hangar with an aircraft on the pad
+2. Roof rising in one long slope to the gate end
+3. Visor of a roof jutting out over the gate
+4. Gate dark inside with strips of blue light
+5. Fighter white, pointed, swept wings, blue canopy
+6. Banner with the winged emblem beside the gate
+7. Pale ramp in front of the gate
+8. Low blocks and thin aerials behind
+
+## Humans: later units
+
+### `human_engineer_drone`, Engineer Drone (`Workers.png`)
+
+A white and blue drone hanging under four ringed rotors, with claws dangling below.
+
+1. Hovering four-rotor drone
+2. Each rotor in a round white guard
+3. Blue glow inside the rings
+4. White rounded body with a blue window in front
+5. Long arm reaching forwards and down with a two-fingered claw
+6. Smaller claws hanging under the body
+7. Dark joints and struts between white plates
+8. No wheels or legs, nothing on the ground
+
+### `human_survey_scout`, Survey Scout (`Workers.png`)
+
+A slim fast buggy with a long low nose, a big blue windscreen and a tall aerial.
+
+1. Small four-wheeled buggy
+2. Low nose falling away to the front, small cabin set far back
+3. Great blue windscreen panel, the biggest thing on it
+4. Tall thin aerial
+5. Small sensor dish
+6. White panels over dark steel
+7. Exposed wheels with blue hubs, slimmer than the Rover's
+8. No claw or arm in front
+
+### `human_interceptor`, Interceptor
+
+A white single-seat arrowhead, like the fighter beside the Aerospace Command.
+
+1. Single-seat jet fighter
+2. Long pointed nose
+3. Swept-back wings
+4. Two jets with blue glowing nozzles
+5. Blue canopy with a dark frame
+6. Two guns under the nose
+7. Two tail fins leaning outwards
+8. White plates with the team's colour on wings and fins
+
+### `human_thunderhawk`, Thunderhawk
+
+A heavy dark gunship, nearly as broad as it is long, carried by four fans.
+
+1. Armoured gunship
+2. Four lift fans, one at each corner
+3. Fans in thick round rings, far bigger than the drone's
+4. Blunt armoured nose with a stepped blue cockpit
+5. Rocket pods with rows of orange tips
+6. Chin turret with two barrels
+7. Twin tail and two exhausts behind
+8. Dark steel with pale plates, far heavier than the Interceptor
+
+## Neutral
+
+### `core_deposit`, Corepower
+
+A crater of cracked black rock with violet Corepower welling up through it.
+
+1. Crack in the ground with energy welling up
+2. Violet to magenta light, nearly white in the middle
+3. Broken slabs of near-black rock tilted up round it
+4. Glowing cracks running out through the rock
+5. A few short violet crystals
+6. Low and wide, the opposite of the tall blue `deposit`
+7. No blue anywhere
+8. Smaller loose stones round the edge
+
+### `worldcore`, Worldcore
+
+A broken ring older than any race hangs in the air round a blazing violet heart.
+
+1. Blazing heart inside a ring
+2. Heart violet, white-hot, the brightest thing on the map
+3. Ring of old stone and bronze, broken into pieces with gaps
+4. Ring tilted, touching nothing
+5. Lit runes along the ring
+6. Shards floating round the heart
+7. Four curved pillars leaning in over it from a round foot
+8. Violet light in the cracks of the foot
+
+### `ancient_beacon`, Ancient Beacon
+
+A slim obelisk left by a people nobody remembers. Its plates take on the colour of whoever holds it.
+
+1. Tall old obelisk
+2. Four sides, narrowing upwards, about twice a soldier's height
+3. Dark weathered stone bound with old bronze
+4. Long panels in the holder's colour on all four sides
+5. Banner-like plates standing out near the top in the holder's colour
+6. Pale glowing signs
+7. Point floating free above the shaft
+8. Round stepped foot of worn stone, broken in places
+
+### `alien_nest`, Nest (`Mobs or Aliens.png`, the eggs on the ground)
+
+A mound of dark resin, swollen with glowing amber eggs.
+
+1. Mound with eggs in it
+2. Eggs amber, glowing, in a net of dark veins
+3. One great egg bulging out of the top
+4. Ribs of dark resin gripping the eggs
+5. Smaller eggs round the foot
+6. Thorns like the Hive Swarm's
+7. Dark brown with orange worn edges, as on the Hive Swarm
+8. Low and wide, with no legs or head
+
+## Elves: later buildings (`Elves - Building.png`)
+
+### `elf_worldroot_conduit`, Worldroot Conduit
+
+A tent of living roots over a heart of violet Corepower crystal.
+
+1. Roots arched over a crystal
+2. Big cluster of violet crystals, the tallest in the middle
+3. Front wide open, so that the crystals show
+4. Roots wind together into one trunk at the top
+5. Bare pointed branches at the top and the shoulders
+6. Amber drop hanging in the point of the arch
+7. Crystals stand in a round basin
+8. Roots rolling over the ground on both sides of the opening
+
+### `elf_verdant_spreader`, Verdant Spreader
+
+One great lilac flower lying wide open on a short stem over spreading roots.
+
+1. One big open flower
+2. Long pointed petals, white to lilac
+3. Outer petals wide and level, bowed down at their tips
+4. Inner petals standing up
+5. Golden glowing bud in the middle, in a green and gold cup
+6. Short stem with green light in it
+7. Yellow-green roots running out in all directions
+8. Flower much wider than its stem, no door
+
+### `elf_skybloom`, Skybloom
+
+A stalk with the wings of a dragonfly over a violet pod, on a round leaf to land on.
+
+1. Winged stalk on a round platform
+2. Three pairs of long wings
+3. Wings lilac with golden veins and rims
+4. Upper wings rise, lower ones hang down in a curve
+5. Stalk of twisted golden roots, spread at its foot
+6. Bowed head with glowing eyes
+7. Violet glowing pod like a crystal lotus at its foot
+8. Platform a flat round leaf with a gilded rim and lamps
+
+## Elves: later workers (`Workers.png`)
+
+### `elf_grove_tender`, Grove Tender
+
+A hovering spider-lily: long curved ribs round a tall green crystal.
+
+1. Ribs radiating from an upright crystal
+2. Tall pointed green crystal, the highest part
+3. Eight long ribs all round, up and over like a spider's legs
+4. Ribs ivory with gilded edges and green inlay
+5. Ivory claws holding the crystal
+6. Pointed keel below, no legs on the ground
+7. Short feelers underneath
+8. As wide as long, unlike the Wisp Harvester
+
+### `elf_seed_carrier`, Seed Carrier
+
+A great green seed borne ahead of long leaves swept back like a comet's tail.
+
+1. Round seed at the front with leaves behind it
+2. Seed big, glowing green, with a spot of light
+3. Golden collar round the seed
+4. Upper pair of leaves long, arched up and back
+5. Second pair out to the sides and back
+6. Small leaves hanging below
+7. Leaves ivory with gilded edges and green inlay
+8. Everything sweeps backwards, nothing radiates
+
+## Elves: later without a picture
+
+### `elf_bio_seed`, Bio-seed
+
+A great green seed, half sunk in the ground, that has begun to sprout.
+
+1. Half-buried seed
+2. Seed glowing green, lit from inside
+3. Ivory husk split into ribs that hold it
+4. Roots running out over the ground
+5. Root tips alight
+6. Big leaves lying open round it
+7. First green shoot on top
+8. Low and round, no door
+
+### `elf_skyreaver`, Skyreaver
+
+A living fighter: a mantis with the body and wings of a dragonfly.
+
+1. Slender winged insect
+2. Four long narrow wings, two to a side
+3. Long jointed tail, golden rings with green light between
+4. Wedge of a head with two big green eyes
+5. Folded mantis arms ending in scythes
+6. Three thorns ready to fly along each arm
+7. Front wings lilac with golden veins, like the Skybloom's
+8. Longer than its body is thick by far, light and fast
+
+### `elf_sporewing`, Sporewing
+
+A great soft moth, half a manta, with a belly of glowing spores.
+
+1. Broad moth in flight
+2. Wings wide and soft, a pointed lobe in front and a round one behind
+3. Moon-green wings with violet eyespots
+4. Belly packed with round violet glowing sacs
+5. Sacs seen from above too, behind the wings
+6. Thick furry body, banded towards the tail
+7. Feathered feelers and big dark eyes
+8. Two long tails trailing from the wings
+
+## Dwarves: later buildings
+
+### `dwarf_worldstone_bore`, Worldstone Bore (`Dwarves - Buildings.png`)
+
+Four stone towers round a stepped plinth, over which a great crystal hangs in a ring above a shaft of violet light.
+
+1. Great crystal floating over a plinth, inside a level ring
+2. Four square stone towers at the corners, each with a spire
+3. Shaft of violet-magenta light rising from the plinth to the crystal
+4. Stepped plinth, narrower towards the top, open in the middle
+5. Orange runes on the towers and the plinth
+6. Tall runed slab down the front of the plinth
+7. Sloping buttresses round the foot
+8. Violet crystals and rubble on the ground
+
+### `dwarf_supply_cavern`, Supply Cavern (`Dwarves - Buildings.png`)
+
+A mossy overhang of rock with a lit store of crates and crystals under it.
+
+1. Rock overhang with a store under it
+2. Faceted dark rock, higher at the back, no walls or roof
+3. Green moss on top of the rock
+4. Crates, stacked
+5. Orange glowing crystals in stone troughs
+6. Lanterns hanging from the lip
+7. Banner on a pole at the side
+8. Open front with paving
+
+### `dwarf_aeroforge`, Aeroforge (no picture)
+
+The works where aircraft are forged: a launch deck between two piers shaped like giant anvils.
+
+1. Launch deck with an aircraft being built on it
+2. Two giant anvils of stone and iron, one on each side, horns pointing forwards
+3. Channels of molten metal along the deck
+4. The aircraft is half built: one wing is bare ribs
+5. Forge with a glowing mouth at the back
+6. Great bronze drop hammer on a beam over the forge
+7. Lights in two rows along the deck
+8. Wide and low, open to the sky and to the front
+
+### `dwarf_skyforge_hangar`, Skyforge Hangar (`Dwarves - Buildings.png`)
+
+An airship moored between two great curved horns of stone.
+
+1. Airship moored between two stone arches
+2. The arches curve in like horns and leave a gap at the top
+3. Glowing runes along the arches
+4. Tall lit panels on the legs of the arches
+5. Airship long and pointed, dark steel with bronze bands
+6. Chains from the arches to the airship
+7. Crane or mooring tower beside it
+8. Paved floor, open at the front and back
+
+### `dwarf_forgeheart_reactor`, Forgeheart Reactor (no picture)
+
+A round heart of molten metal, caged in dark steel, with great pistons pumping round it.
+
+1. Great glowing ball of molten metal
+2. Cage of curved dark steel ribs round it
+3. Rune rings round the ball, one of them tilted
+4. Four great upright bronze pistons
+5. Round stepped basin of stone
+6. Crown on top of the cage
+7. Pipes from the pistons to the heart
+8. Glowing channels in the floor
+
+## Dwarves: later workers
+
+### `dwarf_ore_mule`, Ore Mule (`Workers.png`)
+
+A six-wheeled armoured lorry with its cab in front and a long open bed.
+
+1. Six-wheeled lorry with an open bed
+2. Big dark wheels with golden hubs
+3. Cab in front, higher than the bed
+4. Broad amber windscreen on a sloping nose
+5. Empty bed more than a third of its length, with steel sides
+6. Heavy steel mudguards over the front wheels
+7. Bronze bumper with amber lamps
+8. Dark steel with bronze edges
+
+### `dwarf_build_rig`, Build Rig (`Workers.png`)
+
+A stone and steel hut on four splayed legs, carrying a bronze crane.
+
+1. Hut-like body on four splayed legs, with a crane
+2. Bronze crane reaching out to the front, higher than the hut
+3. Glowing frame hanging from its hook
+4. Legs bent at the knee, in bronze
+5. Small wheel at each foot
+6. Body narrower towards the top, with eight sides or cut corners
+7. Tall amber windows
+8. Hatch on the roof and a winch with a rope behind the crane
+
+## Dwarves: later aircraft
+
+### `dwarf_stormwing`, Stormwing (no picture)
+
+A stubby armoured fighter with a hammer for a nose and coils of blue lightning on its wings.
+
+1. Stubby aircraft with two short, thick wings
+2. Nose like the head of a great hammer
+3. Coils glowing blue on the wings
+4. Heavy plates of steel with bronze edges
+5. Small amber cockpit set in armour
+6. Two wide exhausts at the back, glowing orange
+7. Two short tail fins
+8. Broad and heavy: the body is less than three times as long as it is wide
+
+### `dwarf_iron_leviathan`, Iron Leviathan (the airship in the Skyforge Hangar's picture)
+
+A massive armoured airship with rune-lit sides and one huge siege cannon under its bow.
+
+1. Massive armoured airship
+2. Long hull, pointed at both ends
+3. One huge cannon under the bow, reaching out ahead of it
+4. Bronze bands round the hull
+5. Glowing runes along the sides
+6. Two big propellers near the stern
+7. Tail fins
+8. Gondola with lit windows under the hull
+
+## Orcs: later buildings (`Orcs - Buildings.png`)
+
+### `orc_corebreaker_rig`, Corebreaker Rig
+
+A brutal drilling derrick between two giant tusks, violet Corepower blazing in its throat.
+
+1. Drilling derrick, tall and narrowing upwards
+2. Violet light blazing between its legs
+3. Heavy iron head on top with dark spikes
+4. Two giant ivory tusks, one each side
+5. Chains hung from the head down to the base
+6. Broad base of logs and iron, stepping in
+7. Small fire-lit door and crates at the front
+8. Violet crystals round the hole
+
+### `orc_supply_yard`, Supply Yard
+
+Two storeys of scrap shacks under torn red awnings, buried in crates.
+
+1. Storage yard of shacks and boxes
+2. Big torn red awning over the top
+3. Second red awning lower down in front
+4. Large banded crates in front
+5. Barrels
+6. Red skull banner at a corner
+7. Dark timber posts and nailed iron
+8. Fire-lit door, smoking chimney
+
+### `orc_flight_pit`, Flight Pit
+
+A scaffold hangar under one torn red sail, with a crude rocket-plane ready on its rail.
+
+1. Hangar with an aircraft on a launch rail
+2. One great torn red sail, slanting from a high corner
+3. Aircraft with a pointed nose, sticking out in front
+4. Open sides on tall timber posts
+5. Lookout cabin on a scaffold beside it
+6. Launch rail on trestles, tilted up
+7. Crates, barrels and bombs at the foot
+8. Spikes and a fire-lit workshop
+
+## Orcs: later workers (`Workers.png`)
+
+### `orc_worker`, Scrap Runner
+
+A spiked scrap buggy with a skull on its red shell, reaching out with two big claws.
+
+1. Four-wheeled scrap buggy, no driver on show
+2. Two big steel claws in front, curved like sickles
+3. Long armoured neck from the back to the claws
+4. Red shell over the flank with the white skull
+5. Tall steel spikes along the back
+6. Big dark tyres with rusty bronze hubs
+7. Rusty iron with red plates
+8. Smoking exhaust pipe
+
+### `orc_grot_hauler`, Grot Hauler
+
+A six-wheeled truck with a horned beast's head for a cab, a long open bed and a red war flag.
+
+1. Truck with a long open bed
+2. Cab shaped like a horned beast with a hooked snout
+3. Three or more big steel horns on the head
+4. Six dark wheels with bronze hubs
+5. Grey iron side boards with ribs
+6. Red banner with the skull on a pole
+7. Lower jaw with teeth, close to the ground
+8. Crates at the front of the bed
+
+### `orc_boma_rig`, Boma Rig
+
+A yellow and red scrap crane on tracks with a heavy grab hanging from its boom.
+
+1. Crane on two tracks
+2. Tall mast bent into a long boom
+3. Black and yellow stripes on the boom
+4. Grab of four thick steel claws
+5. Grab hung on a chain
+6. Red cab in front
+7. Yellow engine house behind
+8. Smoking exhaust pipe
+
+## Orcs: later aircraft (no picture)
+
+### `orc_skyrippa`, Skyrippa
+
+A crude fast jet that is mostly engine, with a shark's grin and saws on its wings.
+
+1. Small jet aircraft
+2. One engine far too big for it, along the back
+3. Shark's mouth full of teeth in the nose
+4. Jagged swept wings
+5. A sawblade on each wing
+6. Two guns bolted under the front
+7. Orc pilot in an open seat
+8. Red tail fin with the white skull
+
+### `orc_dreadzepplin`, Dreadzepplin
+
+A patched war balloon behind a giant horned skull, dropping bombs from the boat slung under it.
+
+1. Zeppelin: one long balloon
+2. Horned skull of a beast as its prow
+3. Patched, stitched hide in several browns
+4. Broad red band with the white skull
+5. Spikes along the top
+6. Boat of timber and iron slung below
+7. Rack of bombs under the boat
+8. A propeller and a smoking pipe on each side
+
 ## Without a picture of their own
 
 Described from the style of their race, since the pictures don't show them.
@@ -1400,3 +1911,22 @@ The navy banner behind the troops in `Human - Units.png`, planted in the ground.
 | `elf_genesis_bloom` | 8 of 8 | |
 | `elf_thornspire` | 7 of 8 | Twisted trunk: it is grooved but nearly straight |
 | `elf_sporewatch` | 7 of 8 | Golden heart in the flower: the petals hide it from most sides |
+| `human_core_extractor` | 8 of 8 | |
+| `human_supply_relay` | 8 of 8 | |
+| `human_aerospace_command` | 7 of 8 | Pale ramp: it is there, but dark in the shade of the visor |
+| `human_engineer_drone` | 8 of 8 | |
+| `human_survey_scout` | 8 of 8 | |
+| `human_interceptor` | 8 of 8 | |
+| `human_thunderhawk` | 8 of 8 | |
+| `core_deposit` | 8 of 8 | |
+| `worldcore` | 8 of 8 | |
+| `ancient_beacon` | 7 of 8 | Foot broken in places: the chips are too small to see |
+| `alien_nest` | 7 of 8 | Orange worn edges: hardly show on the dark resin |
+| `elf_worldroot_conduit` | 8 of 8 | |
+| `elf_verdant_spreader` | 7 of 8 | Bud in a green and gold cup: the cup comes out dark olive |
+| `elf_skybloom` | 7 of 8 | Golden roots: the stalk is brown wood |
+| `elf_grove_tender` | 7 of 8 | Ivory claws: they are mostly dark green |
+| `elf_seed_carrier` | 8 of 8 | |
+| `elf_bio_seed` | 8 of 8 | |
+| `elf_skyreaver` | 7 of 8 | Green light between the tail's rings: it doesn't show from above |
+| `elf_sporewing` | 7 of 8 | Big dark eyes: they are small and hidden behind the feelers |
