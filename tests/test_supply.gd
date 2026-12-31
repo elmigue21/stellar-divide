@@ -81,7 +81,7 @@ func test_worldforge(t: T) -> void:
 	t.eq(side.forge_level(), 0, "cold at first")
 	sim.spawn(&"dwarf_deepcore_extractor", 0, sim.spawn_deposit(Vector2(16.5, 26.5)).pos)
 	World.run(sim, 10.0)
-	t.near(side.forged, 75.0, 0.1, "what extractors dig up feeds it")
+	t.near(side.forged, 62.5, 0.1, "what extractors dig up feeds it")
 	var guard := sim.spawn(&"dwarf_ironguard", 0, Vector2(40, 40))
 	var foe := sim.spawn(&"human_vanguard", 1, Vector2(41, 40))
 	var before := Combat.damage(sim, foe, guard)

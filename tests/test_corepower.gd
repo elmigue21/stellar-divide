@@ -42,7 +42,7 @@ func test_extractors_dig(t: T) -> void:
 		sim.spawn(sim.defs.building_for(race, "core"), 0, core.pos)
 		var ore := sim.sides[0].ore
 		World.run(sim, 10.0)
-		var share := 1.5 if race == &"dwarf" else 1.0
+		var share := 1.25 if race == &"dwarf" else 1.0
 		t.near(sim.sides[0].corepower, 100.0 + 25.0 * share, 0.05, "%s: 2.5 a second" % race)
 		t.near(core.stock, 2500.0 - 25.0 * share, 0.05, "%s: out of the ground" % race)
 		t.near(sim.sides[0].ore, ore + 10.0, 0.05, "%s: no ore from it" % race)

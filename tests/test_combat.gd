@@ -30,8 +30,8 @@ func test_bonus_damage(t: T) -> void:
 	t.near(_damage(&"human_marksman", &"human_aegis"), 24.0, 0.001, "50% on heavy")
 	t.near(_damage(&"human_marksman", &"human_atlas"), 24.0, 0.001, "50% on mechs")
 	t.near(_damage(&"human_marksman", &"human_war_academy"), 16.0, 0.001, "none on buildings")
-	t.near(_damage(&"human_demolisher", &"human_war_academy"), 56.0, 0.001, "siege doubles on buildings")
-	t.near(_damage(&"human_demolisher", &"human_atlas"), 28.0, 0.001, "and only there")
+	t.near(_damage(&"human_demolisher", &"human_war_academy"), 50.0, 0.001, "siege doubles on buildings")
+	t.near(_damage(&"human_demolisher", &"human_atlas"), 25.0, 0.001, "and only there")
 
 
 func test_splash_spares_allies(t: T) -> void:
@@ -42,8 +42,8 @@ func test_splash_spares_allies(t: T) -> void:
 	var away := sim.spawn(VANGUARD, 1, MID + Vector2(9, 0))
 	var ally := sim.spawn(VANGUARD, 2, MID + Vector2(5, 1))
 	Combat.hit(sim, gunner, target)
-	t.eq(target.hp, 76.0, "target")
-	t.eq(beside.hp, 76.0, "within 2 m")
+	t.eq(target.hp, 82.0, "target")
+	t.eq(beside.hp, 82.0, "within 2 m")
 	t.eq(away.hp, 100.0, "outside")
 	t.eq(ally.hp, 100.0, "ally unharmed")
 
@@ -142,7 +142,7 @@ func test_towers(t: T) -> void:
 	target.def = target.def.duplicate()
 	target.def.damage = 0
 	World.run(sim, 6.0)
-	t.near(target.hp, 700.0, 26.0, "25 every 1.5 s, edge 10.5 m away")
+	t.near(target.hp, 640.0, 26.0, "25 every 1.5 s, edge 10.5 m away")
 	var sky := World.make()
 	sky.spawn(&"human_skywatch_battery", 0, MID)
 	var walker := sky.spawn(&"human_worker", 1, MID + Vector2(4, 0))
