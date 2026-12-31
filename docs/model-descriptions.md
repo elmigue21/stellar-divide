@@ -1930,3 +1930,11 @@ The navy banner behind the troops in `Human - Units.png`, planted in the ground.
 | `elf_bio_seed` | 8 of 8 | |
 | `elf_skyreaver` | 7 of 8 | Green light between the tail's rings: it doesn't show from above |
 | `elf_sporewing` | 7 of 8 | Big dark eyes: they are small and hidden behind the feelers |
+| `orc_corebreaker_rig` | 7 of 8 | Chains: they hang there, but read as dark ropes, their links don't show |
+| `orc_supply_yard` | 8 of 8 | |
+| `orc_flight_pit` | 7 of 8 | Pointed nose: the aircraft is the Skyrippa, whose shark's nose is blunter than the picture's |
+| `orc_worker` | 8 of 8 | |
+| `orc_grot_hauler` | 8 of 8 | |
+| `orc_boma_rig` | 8 of 8 | |
+| `orc_skyrippa` | 8 of 8 | |
+| `orc_dreadzepplin` | 7 of 8 | Rack of bombs: it is there, but lost in shadow and hidden by the balloon from the game's camera |
