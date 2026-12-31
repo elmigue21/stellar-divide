@@ -25,9 +25,15 @@ const SHABBY := 0.7
 ## How many go and hold a beacon, and how large the army has to be to spare them.
 const PARTY := 3
 const PARTY_ARMY := 14
+## With an army this large it goes for more Ore when all it has is Corepower.
+const HUNGRY_ARMY := 8
 ## With this much Corepower lying about it needs no more extractors.
 const PLENTY := 300.0
 const WAVE_GROWTH := 6
+## After this many seconds without an attack it settles for one unit less every few seconds, down to a handful.
+const PATIENCE := 180.0
+const IMPATIENCE := 10.0
+const SMALLEST_WAVE := 8
 const LARGEST_WAVE := 50
 const CLEARING_ARMY := 11
 ## The camp in the middle of the map is twice as strong.
@@ -61,6 +67,8 @@ var _claim_began := 0
 var _claim_role := ""
 ## Who is out at a beacon.
 var _party: Array[int] = []
+## No party leaves before this step. A lost one is not followed by the next at once.
+var _party_after := 0
 ## Whether it has seen anyone fly.
 var _fears_air := false
 ## What each building will train next, once it can be paid for.
@@ -176,7 +184,7 @@ func _build() -> Vector2:
 			if _claim_role == "core":
 				_claim = Vector2.INF
 			continue
-		if strength < item[2]:
+		if strength < (mini(item[2], HUNGRY_ARMY) if item[0] == "resource" and _side.corepower > PLENTY else item[2]):
 			return Vector2.ZERO
 		if _sim.defs.building(def_id).get("core", 0) > _side.corepower and _count("core") == 0:
 			continue  # It would wait for ever.
@@ -428,8 +436,7 @@ func _command() -> void:
 		here.append_array(near_home)
 		_send(here, goal)
 		wave = wave.filter(func(e: Entity) -> bool: return not near_home.has(e))
-	elif _weigh(here) >= mini(_next_wave, _level.army * 3 / 4) and wave.is_empty() and _sim.tick * Sim.DT >= _level.attack:
-		# A small army doesn't wait to become bigger than it may.
+	elif _weigh(here) >= _enough() and wave.is_empty() and _sim.tick * Sim.DT >= _level.attack:
 		begin_wave(here, _next_target())
 		return
 	elif _claim != Vector2.INF and here.size() >= mini(CLEARING_ARMY, maxi(_side.population(_sim) / 2, 1)) \
@@ -440,6 +447,12 @@ func _command() -> void:
 	_lead(wave)
 
 
+## How large the next wave has to be. A small army doesn't wait to become bigger than it may, and nobody waits for ever.
+func _enough() -> int:
+	var waited: float = _sim.tick * Sim.DT - maxf(_level.attack, _wave_began * Sim.DT) - PATIENCE
+	return maxi(SMALLEST_WAVE, mini(_next_wave, _level.army * 3 / 4) - int(maxf(0.0, waited) / IMPATIENCE))
+
+
 ## Keeps a few troops at the nearest beacon that isn't theirs. Returns whether they have somewhere to be.
 func _lead_party(party: Array[Entity], here: Array[Entity]) -> bool:
 	if not _level.clever:
@@ -448,7 +461,9 @@ func _lead_party(party: Array[Entity], here: Array[Entity]) -> bool:
 	for e in _sim.structures:
 		if e.kind == Entity.Kind.BEACON and e.team != _side.team and (goal == null or e.pos.distance_to(_home) < goal.pos.distance_to(_home)):
 			goal = e
-	if goal == null or party.is_empty() and here.size() < PARTY_ARMY:
+	if party.is_empty() and not _party.is_empty():
+		_party_after = _sim.tick + int(ERRAND_SECONDS / Sim.DT)
+	if goal == null or party.is_empty() and (here.size() < PARTY_ARMY or _sim.tick < _party_after):
 		return false
 	while party.size() < PARTY and here.size() > PARTY_ARMY - PARTY:
 		party.append(here.pop_back())
