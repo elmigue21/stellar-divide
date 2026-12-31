@@ -53,8 +53,8 @@ class Works(Trooper):
 
     # --- what stands on the ground
 
-    def ground(self, high=0.040, corner=0.12, road=0.14):
-        """Dark paving with worn plates and a pale road up to the gate."""
+    def ground(self, high=0.040, corner=0.12, road=0.14, kerb=0.036):
+        """Dark paving with worn plates, a pale road up to the gate and a kerb in the team's colour, open at the road."""
         h = self.half
         eight = lambda p: (p[:, 0].abs() + p[:, 2].abs() - 2 * h + corner) * 0.7071
 
@@ -70,6 +70,10 @@ class Works(Trooper):
                 over(c, bump(c.p[:, 2].abs() - road + 0.014, 0.005) * way, weathered, YELLOW, 0.8)
             c.albedo = c.albedo * (1 - 0.55 * lines(c.p) * (c.n[:, 1] > 0.7))[:, None]
         self.m.part("Body", "Main", lambda p: smax(block(p - T(0, high / 2, 0), (h, high / 2, h), 0.012), eight(p), 0.004), paint, 130, lambda p: -0.003 * lines(p))
+        edge = lambda p: torch.maximum(torch.maximum(p[:, 0].abs(), p[:, 2].abs()) - h, eight(p))
+        gate = lambda p: torch.minimum(p[:, 0], road + 0.012 - p[:, 2].abs()) if road else p[:, 0] * 0 - 1
+        self.m.part("Body", "Team", lambda p: smax(torch.stack([edge(p) + 0.004, -kerb - 0.004 - edge(p), gate(p)], 1).amax(1), (p[:, 1] - high).abs() - 0.009, 0.003),
+                    lambda c: weathered(c, TEAM, 0.7), 150)
 
     def hall(self, place, half, bevel=0.09, ribs="z", rib=0.045, door=None, lamp=None, colour=GREY, tris=170, node="Body", middle=0, base=0.03):
         """A block with its upper edges cut off: pale frames at its ends, a pale roof and foot, dark walls between them.
@@ -256,7 +260,7 @@ def garrison(k, half, high, gate, wide, bevel=0.11, tilt=0.0):
 def human_war_academy(m):
     """A broad barracks: one lit gate between two banners, blocky towers on the roof."""
     k = Works(m, 3.0, 0.4667)
-    k.ground(road=0.16)
+    k.ground(road=0.16, kerb=0.040)
     front = garrison(k, 0.250, 0.315, 0.075, 0.130)
     k.hall(at(0.140, 0.035, -0.310), (0.130, 0.230, 0.095), 0.060, "z", 0.030, door=(0.034, 0.100, 0), tris=150)  # a porch with its own door
     k.lid(at(0.080, 0.396, 0.075), (0.130, 0.008, 0.120))
@@ -275,14 +279,15 @@ def human_war_academy(m):
 def human_ballistics_foundry(m):
     """A long low factory with sloping ends, a lit gate, and machinery in steps on its roof."""
     k = Works(m, 3.0, 0.4667)
-    k.ground(road=0.17)
+    k.ground(road=0.17, kerb=0.054)
     garrison(k, 0.235, 0.255, 0.060, 0.150, 0.095)
     for s in (1, -1):  # sloping end walls
-        k.slab("Body", at(-0.100, 0.130, s * 0.418, rx=-s * 24), (0.215, 0.115, 0.024), 0.030, colour=GREY, tris=70)
+        k.slab("Body", at(-0.100, 0.130, s * 0.396, rx=-s * 24), (0.215, 0.115, 0.024), 0.030, colour=GREY, tris=70)
         k.slab("Body", at(-0.100, 0.062, s * 0.448), (0.230, 0.022, 0.014), 0.010, colour=YELLOW, tris=40)
     k.hall(at(0.115, 0.035, -0.320), (0.120, 0.190, 0.085), 0.050, "z", 0.026, door=(0.036, 0.090, 0), tris=140)
-    k.lid(at(0.075, 0.336, 0.060), (0.120, 0.008, 0.140))
-    k.lid(at(-0.120, 0.293, -0.300), (0.130, 0.007, 0.050))
+    k.lid(at(0.060, 0.336, 0.060), (0.160, 0.008, 0.170))
+    k.lid(at(-0.120, 0.293, -0.320), (0.170, 0.007, 0.045))
+    k.lid(at(-0.060, 0.293, 0.330), (0.050, 0.007, 0.060))
     # Machinery, higher towards one corner
     k.hall(at(-0.110, 0.300, -0.200), (0.090, 0.075, 0.085), 0.028, "z", 0.026, lamp=(0.036, 0.015, AMBER), tris=100)
     k.hall(at(-0.200, 0.290, 0.290), (0.110, 0.150, 0.100), 0.040, "z", 0.030, lamp=(0.070, 0.024, AMBER), tris=130)
@@ -302,7 +307,7 @@ def human_ballistics_foundry(m):
 def human_armored_operations_center(m):
     """A thick-walled bunker: the emblem on the slope over its gate, three silos behind it."""
     k = Works(m, 3.0, 0.4667)
-    k.ground(road=0.16)
+    k.ground(road=0.16, kerb=0.026)
     k.hall(at(-0.120, 0.035, -0.020), (0.290, 0.265, 0.410), 0.150, "z", 0.070, middle=1, lamp=(0.080, 0.028, AMBER), tris=220)
     # Gate block with a long slope above the gate
     k.hall(at(0.030, 0.035, 0.080), (0.290, 0.350, 0.235), 0.150, "z", 0.080, door=(0.145, 0.170, 0), tris=240)
@@ -333,7 +338,7 @@ def human_armored_operations_center(m):
 def human_military_research_complex(m):
     """A round laboratory under half a ball of glass with an atom of light inside."""
     k = Works(m, 3.0, 0.4667)
-    k.ground(road=0.12)
+    k.ground(road=0.12, kerb=0.018)
     turn = lambda p: torch.atan2(p[:, 2], p[:, 0])
     rim = lambda p: length(p[:, [0, 2]])
     # Round body in two rings
@@ -400,10 +405,12 @@ def human_military_research_complex(m):
 def human_mechanized_assembly_plant(m):
     """A yellow gantry as tall as a mech, and the mech in it."""
     k = Works(m, 3.88, 0.475)
-    k.ground(0.040, 0.12, 0.17)
+    k.ground(0.040, 0.12, 0.17, 0.056)
     # Platform and steps
     k.slab("Body", at(0.030, 0.070, 0), (0.300, 0.036, 0.215), 0.022, colour=GREY, tris=80, light=lambda q: step(0.005, 0.003, q[:, 1].abs()) * step(0.17, 0.166, q[:, 2].abs()) * (q[:, 0] > 0.28))
     k.slab("Body", at(0.030, 0.108, 0), (0.270, 0.006, 0.185), 0.018, colour=YELLOW * 0.9, tris=50)
+    for s in (1, -1):  # painted lanes along the platform
+        k.lid(at(0.030, 0.116, s * 0.125), (0.225, 0.005, 0.024))
     k.slab("Body", at(0.030, 0.113, 0), (0.240, 0.005, 0.155), 0.016, colour=hexa("5b5f66"), tris=50)
     k.ramp(0.325, 0.120, 0.050, 0.140)
     hazard = lambda q: torch.sin((q[:, 1] + q[:, 2] + q[:, 0]) * 105)
@@ -452,13 +459,18 @@ def human_mechanized_assembly_plant(m):
     dark = hexa("3a3e46")
 
     def bit(x, y, z, half, cut=0.018, colour=dark, tris=60, tilt=0.0, light=None):
-        k.slab("Body", at(x, y, z, rz=tilt), half, cut, colour=colour, tris=tris, light=light)
+        place = at(x, y, z, rz=tilt)
+        k.slab("Body", place, half, cut, colour=colour, tris=tris, light=light)
+        if light:
+            part = m.parts[-1]
+            plain = part.paint
+            part.paint = lambda c: (plain(c), over(c, light(place(c.p)), shine, AMBER))
     for s in (1, -1):
         bit(0.045, 0.142, s * 0.085, (0.062, 0.024, 0.036), colour=YELLOW * 0.85)
         bit(0.010, 0.215, s * 0.082, (0.032, 0.056, 0.032), tilt=8, light=lambda q: step(0.018, 0.014, (q[:, 1] - 0.01).abs()) * step(0.008, 0.005, q[:, 2].abs()) * (q[:, 0] > 0))
         bit(0.030, 0.290, s * 0.078, (0.030, 0.030, 0.034), colour=YELLOW * 0.85, tris=50)
         bit(0.010, 0.355, s * 0.070, (0.034, 0.056, 0.032), tilt=-10)
-        bit(-0.005, 0.600, s * 0.150, (0.060, 0.050, 0.044), 0.026, tris=80)
+        k.slab("Body", at(-0.005, 0.604, s * 0.152), (0.068, 0.054, 0.050), 0.028, tris=80, team=True)
         bit(0.0, 0.510, s * 0.160, (0.026, 0.050, 0.026))
         bit(0.030, 0.420, s * 0.160, (0.038, 0.056, 0.034), tilt=20, light=lambda q: step(0.007, 0.004, (q[:, 1] + 0.02).abs()))
         bit(0.060, 0.352, s * 0.160, (0.026, 0.026, 0.028), 0.012, UNDER * 1.6, 44)
@@ -494,7 +506,7 @@ def emplacement(k, r, high, colour=GREY):
 def human_bastion_turret(m):
     """One great gun in a boxy white house, on an eight-sided base with lit stairs."""
     k = Works(m, 2.1, 0.4286)
-    k.ground(0.036, 0.16, 0)
+    k.ground(0.036, 0.16, 0, 0.028)
     emplacement(k, 0.375, 0.200)
     k.hall(at(0, 0.190, 0), (0.200, 0.115, 0.200), 0.060, "z", 0.055, lamp=(0.050, 0.020, ICE), tris=150)
     m.part("Body", "Main", lambda p: cylinder(p, (0, 0.318, 0), (0, 1, 0), 0.150, 0.022, 0.008), lambda c: weathered(c, STEEL, 0.6), 90, lambda p: -0.006 * slats(torch.atan2(p[:, 2], p[:, 0]), 2 * pi / 20))
@@ -503,7 +515,7 @@ def human_bastion_turret(m):
         k.slab("Body", at(0.398 - 0.022 * n, 0.048 + 0.026 * n, 0), (0.016, 0.014, 0.070), 0.005, colour=YELLOW, tris=30, groove=0)
         m.part("Body", "Main", lambda p, n=n: block(p - T(0.4145 - 0.022 * n, 0.050 + 0.026 * n, 0), (0.002, 0.007, 0.060), 0.001), lambda c: shine(c, AMBER), 12)
     for s in (1, -1):
-        k.slab("Body", at(0.345, 0.115, s * 0.086, rz=-50), (0.022, 0.110, 0.014), 0.010, colour=GREY, tris=50)
+        k.slab("Body", at(0.322, 0.115, s * 0.086, rz=-50), (0.022, 0.110, 0.014), 0.010, colour=GREY, tris=50)
         for sx in (1, -1):  # corner posts
             k.hall(at(sx * 0.345, 0.030, s * 0.345), (0.050, 0.215, 0.050), 0.024, "z", 0.018, lamp=(0.110, 0.018, AMBER), tris=90)
             k.lid(at(sx * 0.345, 0.248, s * 0.345), (0.034, 0.006, 0.034), 40)
@@ -529,7 +541,7 @@ def human_bastion_turret(m):
 def human_skywatch_battery(m):
     """Four white missiles with orange tips, tilted at the sky."""
     k = Works(m, 2.3, 0.391)
-    k.ground(0.034, 0.12, 0)
+    k.ground(0.034, 0.12, 0, 0.024)
     emplacement(k, 0.330, 0.145)
     for sx in (1, -1):
         for s in (1, -1):
