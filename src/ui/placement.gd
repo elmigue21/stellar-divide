@@ -49,16 +49,19 @@ static func problem(state: ClientState, defs: Defs, map: MapData, race: StringNa
 		if not Network.holds(patches, pos, size):
 			return "Your roots haven't spread there."
 	var on_deposit := false
+	var right := false
 	var blocked := map.blocked.any(func(cell: Vector2i) -> bool: return area.has_point(Vector2(cell) + Vector2(0.5, 0.5)))
 	for e: ClientState.Seen in state.entities.values():
-		if e.def_id == &"deposit":
-			on_deposit = on_deposit or area.intersects(Rect2(e.pos - Vector2.ONE * 1.5, Vector2.ONE * 3.0))
+		if Defs.DEPOSITS.has(e.def_id):
+			var under := area.intersects(Rect2(e.pos - Vector2.ONE * 1.5, Vector2.ONE * 3.0))
+			on_deposit = on_deposit or under
+			right = right or under and Defs.DEPOSITS[e.def_id].holds == def.role
 		elif not defs.building(e.def_id).is_empty():
 			var across := int(defs.building(e.def_id).size)
 			blocked = blocked or area.intersects(Rect2(NavGrid.corner(e.pos, across), Vector2.ONE * across))
-	if def.role == "resource":
-		if not on_deposit:
-			return "That has to go on a mineral deposit."
+	if def.role in ["resource", "core"]:
+		if not right:
+			return Construction.wrong_ground(def)
 		if blocked:
 			return "That deposit is taken."
 	elif on_deposit or blocked:

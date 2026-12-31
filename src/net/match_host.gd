@@ -135,7 +135,8 @@ func _own(side: Side) -> Dictionary:
 		if e.side == side.id and e.kind == Entity.Kind.BUILDING:
 			buildings[e.id] = {queue = e.queue.duplicate(true), rally = e.rally, progress = e.progress}
 	return {
-		minerals = side.minerals,
+		ore = side.ore,
+		corepower = side.corepower,
 		army = side.population(sim),
 		workers = side.count_units(sim, true),
 		upgrades = side.upgrades.keys(),

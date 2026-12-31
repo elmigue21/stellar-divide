@@ -3,6 +3,13 @@ extends RefCounted
 ## Every unit, building and upgrade, read from data/*.json.
 ## `needs` lists alternatives: owning any one of them is enough.
 
+## What can be dug up: how much there is, how fast it comes out, and the role of the building that goes on it.
+const DEPOSITS: Dictionary[StringName, Dictionary] = {
+	&"deposit": {name = "Ore Deposit", stock = 3000.0, rich = 1.0, holds = "resource"},
+	&"core_deposit": {name = "Corepower Deposit", stock = 2500.0, rich = 1.0, holds = "core"},
+	&"worldcore": {name = "Worldcore", stock = 8000.0, rich = 2.0, holds = "core"},
+}
+
 var units: Dictionary = {}
 var buildings: Dictionary = {}
 var upgrades: Dictionary = {}

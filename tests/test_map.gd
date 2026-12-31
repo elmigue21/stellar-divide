@@ -15,7 +15,7 @@ func test_counts(t: T) -> void:
 		var map := MapGen.generate(1, sides)
 		t.eq(map.size, maxi(96, 96 + 24 * (sides - 2)), "size for %d" % sides)
 		t.eq(map.starts.size(), sides, "starts for %d" % sides)
-		t.eq(map.deposits.size(), sides * 2 + 1, "deposits for %d" % sides)
+		t.eq(map.deposits.size() + map.cores.size(), sides * 4, "deposits for %d" % sides)
 		for start in map.starts:
 			var close := map.deposits.filter(func(p: Vector2) -> bool: return p.distance_to(start) <= 9.5)
 			t.eq(close.size(), 1, "one deposit beside each start")

@@ -6,7 +6,8 @@ var id := 0
 var team := 0
 var race: StringName = &"human"
 var name := ""
-var minerals := 300.0
+var ore := 300.0
+var corepower := 100.0
 var upgrades: Dictionary[StringName, bool] = {}
 var alive := true
 ## Seconds until the next Death from Above.
@@ -16,9 +17,30 @@ var without_hall := 0.0
 var revealed := false
 ## Shortcuts from Practice that are switched on, and the money it had before it was unlimited.
 var helps: Dictionary[StringName, bool] = {}
-var own_money := 0.0
-## For the scoreboard: units trained, lost and felled, buildings put up and razed, and minerals gathered.
+var own_money := Vector2.ZERO
+## For the scoreboard: units trained, lost and felled, buildings put up and razed, and ore gathered.
 var tally: Dictionary[StringName, float] = {trained = 0.0, lost = 0.0, felled = 0.0, built = 0.0, razed = 0.0, mined = 0.0}
+
+
+## Why something with this price can't be paid for, or "". The screen judges with this too.
+static func short_of(def: Dictionary, ore_: float, corepower_: float) -> String:
+	if ore_ < def.cost:
+		return "Not enough Ore."
+	return "Not enough Corepower." if corepower_ < def.get("core", 0) else ""
+
+
+func cant_pay(def: Dictionary) -> String:
+	return short_of(def, ore, corepower)
+
+
+func pay(def: Dictionary) -> void:
+	get_back(def, -1.0)
+
+
+## Adds a share of a price.
+func get_back(def: Dictionary, share := 1.0) -> void:
+	ore += def.cost * share
+	corepower += def.get("core", 0) * share
 
 
 ## The combined amount of every researched upgrade with this effect.

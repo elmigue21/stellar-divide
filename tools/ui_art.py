@@ -304,10 +304,66 @@ def icons(only=None):
         line(d, [(.12, .9), (.88, .9)], .06)
     icon('resource', crystal)
 
-    def minerals(d, c):
+    def ore(d, c):
         c.polygon(poly((.5, .05), (.74, .32), (.62, .93), (.38, .93), (.26, .32)), fill=255)
         line(d, [(.5, .1), (.5, .9)], .018); line(d, [(.28, .33), (.5, .42), (.72, .33)], .018)
-    icon('minerals', minerals)
+    icon('ore', ore)
+
+    def swirl(d, c):
+        for turn in range(3):
+            a = turn * math.tau / 3
+            arm = [(.5 + math.cos(a + t * 2.6) * (.1 + .32 * t), .5 + math.sin(a + t * 2.6) * (.1 + .32 * t)) for t in (0, .2, .4, .6, .8, 1)]
+            line(d, arm, .085)
+        dot(c, .5, .5, .13)
+    icon('corepower', swirl)
+
+    def drill(d, c):
+        line(d, [(.14, .12), (.14, .9)], .07); line(d, [(.86, .12), (.86, .9)], .07); line(d, [(.1, .16), (.9, .16)], .08)
+        d.polygon(poly((.34, .24), (.66, .24), (.5, .66)), fill=255)
+        c.polygon(poly((.5, .56), (.62, .76), (.5, .95), (.38, .76)), fill=255)
+    icon('core', drill)
+
+    def crate(d, c):
+        d.polygon(poly((.5, .08), (.88, .28), (.88, .72), (.5, .92), (.12, .72), (.12, .28)), fill=255)
+        for to in ((.12, .28), (.88, .28), (.5, .92)):
+            line(d, [(.5, .5), to], .045, 0)
+        dot(c, .5, .27, .05)
+    icon('supply', crate)
+
+    def wings(d, c):
+        d.polygon(curve((.5, .1), (.58, .4), (.96, .62), (.6, .62), (.56, .9), (.44, .9), (.4, .62), (.04, .62), (.42, .4)), fill=255)
+        dot(c, .5, .42, .05)
+    icon('air', wings)
+
+    def hangar(d, c):
+        d.polygon(curve((.06, .9), (.1, .4), (.5, .08), (.9, .4), (.94, .9)), fill=255)
+        d.polygon(curve((.22, .9), (.26, .5), (.5, .32), (.74, .5), (.78, .9)), fill=0)
+        c.polygon(poly((.5, .42), (.7, .74), (.54, .7), (.54, .86), (.46, .86), (.46, .7), (.3, .74)), fill=255)
+    icon('hangar', hangar)
+
+    def reactor(d, c):
+        dot(d, .5, .5, .42); dot(d, .5, .5, .3, 0); dot(c, .5, .5, .2)
+        for i in range(6):
+            a = i * math.tau / 6
+            line(d, [(.5 + math.cos(a) * .26, .5 + math.sin(a) * .26), (.5 + math.cos(a) * .46, .5 + math.sin(a) * .46)], .08)
+    icon('reactor', reactor)
+
+    def seed(d, c):
+        d.polygon(curve((.5, .3), (.76, .55), (.7, .85), (.5, .94), (.3, .85), (.24, .55)), fill=255)
+        c.polygon(curve((.5, .3), (.44, .14), (.2, .06), (.26, .26)), fill=255); c.polygon(curve((.5, .3), (.56, .14), (.8, .06), (.74, .26)), fill=255)
+    icon('seed', seed)
+
+    def spanner(d, c):
+        line(d, [(.3, .72), (.7, .3)], .12)
+        dot(d, .74, .26, .2); d.polygon(poly((.74, .26), (.98, .14), (.86, .02)), fill=0)
+        dot(d, .26, .76, .17); dot(d, .26, .76, .07, 0)
+        c.polygon(poly((.7, .6), (.75, .72), (.88, .77), (.75, .82), (.7, .95), (.65, .82), (.52, .77), (.65, .72)), fill=255)
+    icon('repair', spanner)
+
+    def beacon(d, c):
+        d.polygon(poly((.42, .1), (.58, .1), (.68, .8), (.32, .8)), fill=255); line(d, [(.2, .88), (.8, .88)], .1)
+        dot(c, .5, .36, .08)
+    icon('beacon', beacon)
 
     def ground(d, c):
         tower(d, c); line(d, [(.6, .42), (.95, .36)], .09); dot(c, .42, .43, .045)

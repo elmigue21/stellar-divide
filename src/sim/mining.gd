@@ -1,6 +1,6 @@
 class_name Mining
 extends RefCounted
-## Workers digging at deposits and carrying the minerals to a town hall.
+## Workers digging at deposits and carrying the ore to a town hall.
 
 const LOAD := 5.0
 const DIG_SECONDS := 3.0
@@ -21,7 +21,7 @@ static func _work(sim: Sim, e: Entity) -> void:
 		if hall == null:
 			e.halt()
 		elif e.gap_to(hall) <= REACH:
-			sim.sides[e.side].minerals += e.carrying
+			sim.sides[e.side].ore += e.carrying
 			sim.sides[e.side].tally.mined += e.carrying
 			e.carrying = 0.0
 			e.halt()
@@ -72,7 +72,7 @@ static func resume(sim: Sim, e: Entity) -> void:
 
 ## An enemy's refinery keeps everyone else off a deposit.
 static func can_mine(sim: Sim, side_id: int, deposit: Entity) -> bool:
-	return deposit.kind == Entity.Kind.DEPOSIT and deposit.stock > 0.0 \
+	return deposit.kind == Entity.Kind.DEPOSIT and deposit.def.holds == "resource" and deposit.stock > 0.0 \
 			and not sim.structures_near(deposit.pos, 0.5).any(func(e: Entity) -> bool:
 				return e.kind == Entity.Kind.BUILDING and e.team != sim.sides[side_id].team)
 

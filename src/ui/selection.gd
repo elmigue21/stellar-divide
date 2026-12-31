@@ -190,11 +190,11 @@ func order_for_click(target_id: int, pos: Vector2) -> Dictionary:
 ## The deposit that was clicked, or that a clicked refinery of the player's stands on, or -1.
 func _deposit_under(id: int) -> int:
 	var e := state.entities[id]
-	if e.def_id == &"deposit":
+	if Defs.DEPOSITS.has(e.def_id):
 		return id
-	if is_mine(id) and e.finished and defs.building(e.def_id).get("role") == "resource":
+	if is_mine(id) and e.finished and defs.building(e.def_id).get("role") in ["resource", "core"]:
 		for other: ClientState.Seen in state.entities.values():
-			if other.def_id == &"deposit" and other.pos.distance_to(e.pos) < 1.0:
+			if Defs.DEPOSITS.has(other.def_id) and other.pos.distance_to(e.pos) < 1.0:
 				return other.id
 	return -1
 
@@ -216,16 +216,16 @@ func why_not(def_id: StringName) -> String:
 			return e.side == my_side and e.finished and def.needs.has(String(e.def_id)))
 		if not owned:
 			return "Needs a %s first." % " or ".join(def.needs.map(func(id: String) -> String: return defs.building(id).name))
-	if state.own.get("minerals", 0.0) < def.cost:
-		return "Not enough minerals."
-	return ""
+	return Side.short_of(def, state.own.get("ore", 0.0), state.own.get("corepower", 0.0))
 
 
 ## How many of a unit to queue at once: as many as fit in the queue and can be paid for, but always one.
 func how_many(building: int, def_id: StringName) -> int:
 	var def := defs.unit(def_id)
 	var room: int = Production.QUEUE_LIMIT - state.own.get("buildings", {}).get(building, {}).get("queue", []).size()
-	var paid := int(state.own.get("minerals", 0.0) / maxf(def.cost, 1.0))
+	var paid := int(state.own.get("ore", 0.0) / maxf(def.cost, 1.0))
+	if def.get("core", 0) > 0:
+		paid = mini(paid, int(state.own.get("corepower", 0.0) / def.core))
 	var places: int = Production.WORKER_CAP - state.own.get("workers", 0) if def.pop == 0 \
 			else (Production.ARMY_CAP - state.own.get("army", 0)) / int(def.pop)
 	return maxi(1, mini(room, mini(paid, places)))
@@ -288,6 +288,6 @@ func why_not_drop() -> String:
 		return "The next drop is ready in %d s." % ceili(state.own.drop_wait)
 	if can_drop().is_empty():
 		return "No infantry is waiting beside a War Camp."
-	if state.own.get("minerals", 0.0) < Drops.SQUAD_COST:
-		return "Not enough minerals."
+	if state.own.get("ore", 0.0) < Drops.SQUAD_COST:
+		return "Not enough Ore."
 	return ""

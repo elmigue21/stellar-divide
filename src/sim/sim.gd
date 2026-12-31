@@ -43,6 +43,10 @@ func _init(defs_: Defs, map_: MapData, sides_: Array[Side]) -> void:
 	vision = Vision.new(self)
 	for pos in map.deposits:
 		spawn_deposit(pos)
+	for pos in map.cores:
+		spawn_deposit(pos, &"core_deposit")
+	if map.worldcore != Vector2.INF:
+		spawn_deposit(map.worldcore, &"worldcore")
 	for i in sides.size():
 		spawn(defs.building_for(sides[i].race, "town_hall"), i, map.starts[i])
 		if defs.unit(StringName("%s_worker" % sides[i].race)).is_empty():
@@ -131,7 +135,7 @@ func _become(e: Entity, def_id: StringName) -> void:
 		e.radius = e.def.size / 2.0
 		e.sight = e.def.sight
 		e.speed = 0.0
-		if e.def.role == "resource":
+		if e.def.role in ["resource", "core"]:
 			var deposit := Construction.deposit_at(self, e.pos, int(e.def.size))
 			e.deposit_id = deposit.id if deposit else -1
 	else:
@@ -146,13 +150,13 @@ func _become(e: Entity, def_id: StringName) -> void:
 	e.max_shield = e.max_hp * 0.3 if e.def.get("effect") == "shield" else 0.0
 
 
-func spawn_deposit(pos: Vector2) -> Entity:
+func spawn_deposit(pos: Vector2, def_id := &"deposit") -> Entity:
 	var e := _new_entity(-1, pos)
-	e.def_id = &"deposit"
-	e.def = {name = "Mineral Deposit"}
+	e.def_id = def_id
+	e.def = Defs.DEPOSITS[def_id]
 	e.kind = Entity.Kind.DEPOSIT
 	e.radius = 1.5
-	e.stock = 3000.0
+	e.stock = e.def.stock
 	_add(e)
 	return e
 

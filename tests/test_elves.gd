@@ -8,7 +8,7 @@ const SPROUT := &"elf_lifebloom"
 
 func _elves() -> Sim:
 	var sim := World.make(2, [], [&"elf", &"human"])
-	sim.sides[0].minerals = 5000
+	sim.sides[0].ore = 5000
 	return sim
 
 
@@ -120,18 +120,18 @@ func test_cut_off_well_earns_nothing(t: T) -> void:
 	sim.spawn_deposit(Vector2(60.5, 60.5))
 	sim.spawn(&"elf_nectar_well", 0, Vector2(60.5, 60.5))
 	World.run(sim, 1.0)
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	World.run(sim, 5.0)
-	t.near(sim.sides[0].minerals - before, 5.0, 0.01, "only the base trickle")
+	t.near(sim.sides[0].ore - before, 5.0, 0.01, "only the base trickle")
 
 
 func test_sprouts(t: T) -> void:
 	var sim := _elves()
 	sim.spawn(&"elf_thornling", 0, Vector2(29, 27))
 	t.ok(sim.issue(0, {type = &"sprout", pos = Vector2(27, 27)}).contains("roots"), "not outside the network")
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	t.eq(sim.issue(0, {type = &"sprout", pos = Vector2(20, 22)}), "", "planted")
-	t.eq(sim.sides[0].minerals, before - 50, "costs 50")
+	t.eq(sim.sides[0].ore, before - 50, "costs 50")
 	t.eq(sim.issue(0, {type = &"sprout", pos = Vector2(25, 22)}), "", "in reach")
 	t.ok(sim.issue(0, {type = &"sprout", pos = Vector2(30, 26)}).contains("roots"), "its own roots still have to grow")
 	World.run(sim, 25.0)
@@ -163,14 +163,14 @@ func test_healing(t: T) -> void:
 
 func test_absorb(t: T) -> void:
 	var sim := _elves()
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	Combat.hurt(sim, sim.spawn(&"human_vanguard", 1, Vector2(20, 24)), 999.0, 0)
-	t.eq(sim.sides[0].minerals, before + 10, "20% of an enemy's cost")
+	t.eq(sim.sides[0].ore, before + 10, "20% of an enemy's cost")
 	Combat.hurt(sim, sim.spawn(&"elf_thornling", 0, Vector2(20, 24)), 999.0, 1)
-	t.eq(sim.sides[0].minerals, before + 20, "and of their own")
+	t.eq(sim.sides[0].ore, before + 20, "and of their own")
 	Combat.hurt(sim, sim.spawn(&"human_atlas", 1, Vector2(20, 24)), 9999.0, 0)
 	Combat.hurt(sim, sim.spawn(&"human_vanguard", 1, Vector2(50, 50)), 999.0, 0)
-	t.eq(sim.sides[0].minerals, before + 20, "not mechs, not outside the network")
+	t.eq(sim.sides[0].ore, before + 20, "not mechs, not outside the network")
 
 
 func test_poison(t: T) -> void:

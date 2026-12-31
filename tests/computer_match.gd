@@ -40,7 +40,7 @@ func _initialize() -> void:
 			for i in sides.size():
 				var brain := brains[i]
 				var roles := brain._buildings.map(func(e: Entity) -> String: return e.def.role + ("" if e.finished else "*"))
-				print("  %s: %d minerals, army %d, wave %d of %s, claim %s, knows %d, %s" % [sides[i].name, sides[i].minerals,
+				print("  %s: %d ore, army %d, wave %d of %s, claim %s, knows %d, %s" % [sides[i].name, sides[i].ore,
 						sides[i].population(sim), brain._wave.size(), brain._next_wave, brain._claim,
 						brain.known_enemies.size(), " ".join(roles)])
 	var seconds := (Time.get_ticks_msec() - began) / 1000.0

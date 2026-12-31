@@ -7,6 +7,8 @@ const GOLD_BRIGHT := Color("ffe9b0")
 const TEXT := Color("dbe4f5")
 const MUTED := Color("8d9bb8")
 const CYAN := Color("60dcff")
+## Corepower, everywhere.
+const CORE := Color("d58bff")
 const WARNING := Color("ffb27a")
 const NIGHT := Color("060914")
 static var _pointer := ""
@@ -143,6 +145,11 @@ static func point(kind: String) -> void:
 			Vector2(3, 3) if kind == "arrow" else Vector2(22, 22))
 
 
+## A price in words short enough for a heading: Ore alone, or Ore and Corepower.
+static func price(def: Dictionary) -> String:
+	return "%d + %d" % [def.cost, def.core] if def.get("core", 0) > 0 else str(int(def.cost))
+
+
 static func icon(name: String) -> Texture2D:
 	var path := "res://assets/ui/icon_%s.png" % name
 	return load(path) if ResourceLoader.exists(path) else load("res://assets/ui/icon_upgrade.png")
@@ -156,8 +163,8 @@ static func crest(race: StringName) -> Texture2D:
 static func icon_for(def: Dictionary) -> Texture2D:
 	var role: String = def.get("role", "")
 	if role == "":
-		if def.name == "Mineral Deposit":
-			return icon("minerals")
+		if def.has("holds"):
+			return icon("ore" if def.holds == "resource" else "corepower")
 		return icon("heavy" if "armo" in def.name.to_lower() else "upgrade" if not "weapon" in def.name.to_lower() else "attack")
 	return icon(role.rstrip("_0123456789"))
 

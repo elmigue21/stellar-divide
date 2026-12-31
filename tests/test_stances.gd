@@ -131,7 +131,7 @@ func test_refusals(t: T) -> void:
 func test_queued_building(t: T) -> void:
 	for race: StringName in [&"human", &"elf", &"dwarf"]:
 		var sim := World.make(2, [], [race, &"human"])
-		sim.sides[0].minerals = 100000
+		sim.sides[0].ore = 100000
 		var worker := World.of(sim, 0, StringName("%s_worker" % race))[0]
 		var def_id := sim.defs.building_for(race, "town_hall")
 		var spots := [Vector2(26, 16), Vector2(16, 26)]
@@ -148,7 +148,7 @@ func test_queued_building(t: T) -> void:
 
 func test_queued_building_forgets_cancelled_sites(t: T) -> void:
 	var sim := World.make()
-	sim.sides[0].minerals = 100000
+	sim.sides[0].ore = 100000
 	var worker := World.of(sim, 0, WORKER)[0]
 	var def_id := &"human_command_nexus"
 	for pos: Vector2 in [Vector2(26, 16), Vector2(16, 26), Vector2(26, 26)]:

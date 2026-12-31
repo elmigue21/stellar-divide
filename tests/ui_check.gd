@@ -145,7 +145,7 @@ func _practise() -> void:
 	var hands := sim.units.filter(func(e: Entity) -> bool: return e.side == 0).size()
 	Session.send_order({type = &"train", target = hall.id, def = &"human_worker"})
 	await _until(func() -> bool: return sim.units.filter(func(e: Entity) -> bool: return e.side == 0).size() == hands + 1, "a worker comes at once")
-	check(hall.queue.is_empty() and sim.sides[0].minerals > 90000.0, "without waiting or running out")
+	check(hall.queue.is_empty() and sim.sides[0].ore > 90000.0, "without waiting or running out")
 	await _frames(3)
 	await _shot("d0_menu")
 	for id: StringName in sim.defs.buildings:
@@ -211,7 +211,7 @@ func _practise() -> void:
 
 func _build_everything(game: Node, sim: Sim) -> void:
 	Engine.time_scale = 5.0 if race == &"human" else 10.0
-	sim.sides[0].minerals = 50000
+	sim.sides[0].ore = 50000
 	var home := sim.map.starts[0]
 	game.rig.zoom(3)
 	# Keeps the first deposit out from under the panel.
@@ -415,7 +415,7 @@ func _controls(game: Node, sim: Sim) -> void:
 	sim.issue(0, {type = &"stop", units = [digger.id]})
 	await _until(func() -> bool: return game.hud._idle.visible, "idle workers are pointed out")
 	await _click(game._on_screen(_own(sim, &"human_extraction_refinery")[0].id), MOUSE_BUTTON_RIGHT)
-	await _until(func() -> bool: return digger.order.get("type") == &"gather", "right-click on minerals mines them")
+	await _until(func() -> bool: return digger.order.get("type") == &"gather", "right-click on ore mines them")
 	await _drag(Vector2(5, 45), Vector2(1275, 470))
 	check(game.selection.ids.size() >= army.size(), "dragging a box selects the army")
 	await _key(KEY_1, true)
@@ -599,7 +599,7 @@ func _play_computer() -> void:
 	var loaded := func() -> Array: return fresh.state.entities.values().filter(func(e: ClientState.Seen) -> bool: return e.carrying)
 	fresh.rig.zoom(-6)
 	if race != &"orc":
-		await _until(func() -> bool: return loaded.call().size() >= 2, "workers carry minerals")
+		await _until(func() -> bool: return loaded.call().size() >= 2, "workers carry ore")
 		if loaded.call().size() > 0:
 			fresh.rig.look_at_spot(loaded.call()[0].pos)
 	await _frames(8)

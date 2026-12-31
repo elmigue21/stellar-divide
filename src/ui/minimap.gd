@@ -46,13 +46,19 @@ func _draw() -> void:
 	var scale_ := size.x / state.map_size
 	for e: ClientState.Seen in state.entities.values():
 		draw_circle(e.pos * scale_, 3.4, Style.NIGHT, true, -1.0, true)
-		draw_circle(e.pos * scale_, 2.4, EntityView.color_of(e.side) if e.side >= 0 or e.def_id == &"deposit" else EntityView.ALIEN, true, -1.0, true)
+		draw_circle(e.pos * scale_, 2.4, _color(e), true, -1.0, true)
 	var corners := PackedVector2Array()
 	var view := get_viewport_rect().size
 	for corner: Vector2 in [Vector2.ZERO, Vector2(view.x, 0), view, Vector2(0, view.y), Vector2.ZERO]:
 		corners.append((rig.ground_at(corner) * scale_).clamp(Vector2.ZERO, size))
 	draw_polyline(corners, Style.CYAN, 1.5, true)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(Style.GOLD, 0.7), false, 1.5)
+
+
+func _color(e: ClientState.Seen) -> Color:
+	if Defs.DEPOSITS.has(e.def_id) and Defs.DEPOSITS[e.def_id].holds == "core":
+		return Style.CORE
+	return EntityView.color_of(e.side) if e.side >= 0 or Defs.DEPOSITS.has(e.def_id) else EntityView.ALIEN
 
 
 func _gui_input(event: InputEvent) -> void:

@@ -154,6 +154,8 @@ static func _gather(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var deposit := _target(sim, order)
 	if deposit == null or deposit.kind != Entity.Kind.DEPOSIT:
 		return "There is nothing to mine there."
+	if deposit.def.holds == "core":
+		return "Corepower needs an extractor."
 	var crew := _workers(sim, side_id, order)
 	if crew.is_empty():
 		return "Only workers can mine."
@@ -198,7 +200,7 @@ static func _cancel(sim: Sim, side_id: int, order: Dictionary) -> String:
 		sim.remove(target.id)
 		return ""
 	if not target.finished:
-		sim.sides[side_id].minerals += target.def.cost * Construction.CANCEL_REFUND
+		sim.sides[side_id].get_back(target.def, Construction.CANCEL_REFUND)
 		sim.remove(target.id)
 		return ""
 	var index: Variant = order.get("index", target.queue.size() - 1)
@@ -253,9 +255,9 @@ static func _plant(sim: Sim, side_id: int, order: Dictionary, def_id: StringName
 		return "Your roots haven't spread there."
 	if sim.specials.filter(func(e: Entity) -> bool: return e.side == side_id).size() >= def.limit:
 		return "You have the most allowed."
-	if side.minerals < def.cost:
-		return "Not enough minerals."
-	side.minerals -= def.cost
+	if side.cant_pay(def) != "":
+		return side.cant_pay(def)
+	side.pay(def)
 	sim.spawn_special(def_id, side_id, order.pos)
 	return ""
 

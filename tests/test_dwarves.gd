@@ -7,7 +7,7 @@ const SPOT := Vector2(30, 30)
 
 func _dwarves() -> Sim:
 	var sim := World.make(2, [], [&"dwarf", &"human"])
-	sim.sides[0].minerals = 5000
+	sim.sides[0].ore = 5000
 	return sim
 
 
@@ -16,9 +16,9 @@ func test_building(t: T) -> void:
 	var crew: Array[Entity] = []
 	for i in 3:
 		crew.append(sim.spawn(&"dwarf_worker", 0, Vector2(28 + i, 32.6)))
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	t.eq(sim.issue(0, {type = &"build", units = World.ids(crew), def = &"dwarf_runebound_hall", pos = Vector2(30.5, 30.5)}), "", "accepted")
-	t.eq(sim.sides[0].minerals, before - 180, "20% dearer")
+	t.eq(sim.sides[0].ore, before - 180, "20% dearer")
 	var hall := World.of(sim, 0, &"dwarf_runebound_hall")[0]
 	World.run(sim, 12.0)
 	t.ok(not hall.finished, "extra workers don't help")
@@ -55,9 +55,9 @@ func test_devour(t: T) -> void:
 	for x: float in [40.5, 50.5]:
 		sim.spawn_deposit(Vector2(x, 40.5))
 		sim.spawn(&"dwarf_deepcore_extractor", 0, Vector2(x, 40.5))
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	World.run(sim, 10.0)
-	t.near(sim.sides[0].minerals - before, 160.0, 0.05, "2 x 7.5 + 1 per second, no human bonus")
+	t.near(sim.sides[0].ore - before, 160.0, 0.05, "2 x 7.5 + 1 per second, no human bonus")
 
 
 func test_detach_walk_and_anchor(t: T) -> void:

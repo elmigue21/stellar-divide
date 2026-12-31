@@ -53,11 +53,11 @@ func test_return_home(t: T) -> void:
 
 func test_bounty(t: T) -> void:
 	var sim := World.make()
-	var before := sim.sides[1].minerals
+	var before := sim.sides[1].ore
 	Combat.hurt(sim, Aliens.spawn(sim, SMALL, Vector2(50, 50)), 9999.0, 1)
-	t.eq(sim.sides[1].minerals, before + 25, "25 for a small one")
+	t.eq(sim.sides[1].ore, before + 25, "25 for a small one")
 	Combat.hurt(sim, Aliens.spawn(sim, LARGE, Vector2(50, 50)), 9999.0, 1)
-	t.eq(sim.sides[1].minerals, before + 100, "75 for a large one")
+	t.eq(sim.sides[1].ore, before + 100, "75 for a large one")
 
 
 func test_upgrades_of_players_dont_leak_to_aliens(t: T) -> void:
@@ -84,7 +84,7 @@ func test_ordered_attack_and_crush(t: T) -> void:
 	var orc := sim.spawn(&"orc_scrapshot", 0, Vector2(26, 26))
 	World.run(sim, 0.3)
 	t.eq(sim.issue(0, {type = &"attack", units = [orc.id], target = alien.id}), "", "can be attacked")
-	sim.sides[0].minerals = 1000
+	sim.sides[0].ore = 1000
 	var hp := alien.hp
 	Drops._land(sim, sim.spawn_drop(&"orc_bloodpit", 0, Vector2(26.5, 16.5)))
 	t.eq(alien.hp, hp - 50.0, "crushed by falling buildings")

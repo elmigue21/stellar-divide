@@ -57,7 +57,7 @@ func _ready() -> void:
 	_start.pressed.connect(Session.start_match)
 	_start.visible = Session.is_host()
 	_sandbox.text = "Start sandbox"
-	_sandbox.tooltip_text = "One of each building, unlimited minerals, instant building and instant training"
+	_sandbox.tooltip_text = "One of each building, unlimited resources, instant building and instant training"
 	_sandbox.pressed.connect(Session.start_match.bind(true))
 	for button: Button in [leave, _add, _sandbox, _start]:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL

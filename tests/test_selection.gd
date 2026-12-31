@@ -62,9 +62,9 @@ func test_dead_leave_selection_and_groups(t: T) -> void:
 
 func test_why_not(t: T) -> void:
 	var s := _make()
-	s.state.own = {minerals = 100.0, upgrades = [], buildings = {}}
+	s.state.own = {ore = 100.0, upgrades = [], buildings = {}}
 	t.eq(s.why_not(&"human_extraction_refinery"), "", "affordable")
-	t.eq(s.why_not(&"human_war_academy"), "Not enough minerals.", "too dear")
+	t.eq(s.why_not(&"human_war_academy"), "Not enough Ore.", "too dear")
 	t.ok(s.why_not(&"human_bastion_turret").begins_with("Needs a War Academy or Ballistics Foundry"), "missing building")
 	t.ok(s.why_not(&"human_weapons_2").begins_with("Needs Weapons I"), "missing upgrade")
 
@@ -93,13 +93,13 @@ func test_what_can_detach_or_anchor(t: T) -> void:
 func test_who_can_drop(t: T) -> void:
 	var s := _mine([&"orc_gorefang", &"orc_crusher", &"orc_stomper", &"orc_bloodpit"])
 	t.eq(s.can_drop(), [1], "light infantry only")
-	s.state.own = {upgrades = [&"orc_heavy_pods"], minerals = 500.0, drop_wait = 0.0}
+	s.state.own = {upgrades = [&"orc_heavy_pods"], ore = 500.0, drop_wait = 0.0}
 	t.eq(s.can_drop(), [1, 2], "heavies after the upgrade")
 	t.eq(s.why_not_drop(), "", "ready")
 	s.state.own.drop_wait = 12.3
 	t.eq(s.why_not_drop(), "The next drop is ready in 13 s.", "waiting")
-	s.state.own = {minerals = 50.0, drop_wait = 0.0}
-	t.eq(s.why_not_drop(), "Not enough minerals.", "too poor")
+	s.state.own = {ore = 50.0, drop_wait = 0.0}
+	t.eq(s.why_not_drop(), "Not enough Ore.", "too poor")
 
 
 func test_a_drop_finds_its_own_squad(t: T) -> void:
@@ -189,13 +189,13 @@ func test_bases_in_turn(t: T) -> void:
 
 func test_how_many_to_queue(t: T) -> void:
 	var s := _mine([&"human_war_academy"])
-	s.state.own = {minerals = 100000.0, army = 0, workers = 0, buildings = {1: {queue = []}}}
+	s.state.own = {ore = 100000.0, army = 0, workers = 0, buildings = {1: {queue = []}}}
 	t.eq(s.how_many(1, VANGUARD), 5, "a whole queue")
 	s.state.own.buildings[1].queue = [1, 2, 3]
 	t.eq(s.how_many(1, VANGUARD), 2, "what is left of it")
-	s.state.own.minerals = float(s.defs.unit(VANGUARD).cost)
+	s.state.own.ore = float(s.defs.unit(VANGUARD).cost)
 	t.eq(s.how_many(1, VANGUARD), 1, "what can be paid")
-	s.state.own = {minerals = 100000.0, army = 58, workers = 0, buildings = {}}
+	s.state.own = {ore = 100000.0, army = 58, workers = 0, buildings = {}}
 	t.eq(s.how_many(1, VANGUARD), 2, "what the army has room for")
 	s.state.own.army = 60
 	t.eq(s.how_many(1, VANGUARD), 1, "always one, so the host can say why not")

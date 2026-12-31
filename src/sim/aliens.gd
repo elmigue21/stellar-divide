@@ -54,4 +54,4 @@ static func step(sim: Sim) -> void:
 
 static func pay_bounty(sim: Sim, victim: Entity, by_side: int) -> void:
 	if by_side >= 0:
-		sim.sides[by_side].minerals += victim.def.get("bounty", 0)
+		sim.sides[by_side].ore += victim.def.get("bounty", 0)

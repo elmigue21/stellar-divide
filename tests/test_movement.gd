@@ -6,7 +6,7 @@ func test_start_forces(t: T) -> void:
 	for side in sim.sides:
 		t.eq(World.of(sim, side.id, &"human_command_nexus").size(), 1, "town hall")
 		t.eq(World.of(sim, side.id, &"human_worker").size(), 4, "workers")
-		t.eq(side.minerals, 300.0, "minerals")
+		t.eq(side.ore, 300.0, "ore")
 
 
 func test_move_arrives(t: T) -> void:

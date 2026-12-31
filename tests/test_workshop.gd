@@ -13,7 +13,7 @@ func _run(view: EntityView, seconds: float, working: bool, each := Callable()) -
 
 func test_players_are_told_who_is_training(t: T) -> void:
 	var sim := World.make()
-	sim.sides[0].minerals = 1000
+	sim.sides[0].ore = 1000
 	var barracks := sim.spawn(&"human_war_academy", 0, Vector2(30.5, 30.5))
 	var told := func() -> bool: return Snapshot.decode(Snapshot.encode(1, [barracks], 96)[0], 96).entries[0].working
 	World.run(sim, 0.2)

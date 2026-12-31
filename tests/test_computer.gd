@@ -27,7 +27,7 @@ func test_every_race_gets_going(t: T) -> void:
 		t.ok(roles.has("resource"), "%s: has income" % race)
 		t.ok(roles.has("melee"), "%s: has a barracks" % race)
 		t.ok(sim.sides[0].population(sim) >= 4, "%s: trains, has %d" % [race, sim.sides[0].population(sim)])
-		t.ok(sim.sides[0].minerals < 700, "%s: spends its money, has %d" % [race, sim.sides[0].minerals])
+		t.ok(sim.sides[0].ore < 700, "%s: spends its money, has %d" % [race, sim.sides[0].ore])
 
 
 func test_plays_by_the_rules(t: T) -> void:
@@ -59,7 +59,7 @@ func test_rebuilds_a_lost_town_hall(t: T) -> void:
 		var hall := sim.defs.building_for(race, "town_hall")
 		sim.spawn(sim.defs.building_for(race, "melee"), 0, Vector2(26.5, 16.5))
 		sim.remove(World.of(sim, 0, hall)[0].id)
-		sim.sides[0].minerals = 500
+		sim.sides[0].ore = 500
 		_play(sim, Computer.new(sim, 0), 5.0)
 		t.eq(World.of(sim, 0, hall).size(), 1, "%s starts a new one" % race)
 
@@ -68,7 +68,7 @@ func test_finishes_abandoned_sites(t: T) -> void:
 	for race: StringName in [&"human", &"elf", &"dwarf"]:
 		var sim := World.make(2, [], [race, &"human"])
 		var brain := Computer.new(sim, 0)
-		sim.sides[0].minerals = 0
+		sim.sides[0].ore = 0
 		var site := sim.spawn(sim.defs.building_for(race, "melee"), 0, Vector2(26.5, 16.5), false)
 		_play(sim, brain, 40.0)
 		t.ok(site.finished, "%s sends a worker" % race)
@@ -77,7 +77,7 @@ func test_finishes_abandoned_sites(t: T) -> void:
 func test_expands_and_clears_camps(t: T) -> void:
 	for race in RACES:
 		var sim := _real_map(race, &"human")
-		sim.sides[0].minerals = 3000
+		sim.sides[0].ore = 3000
 		var brain := Computer.new(sim, 0)
 		brain._next_wave = 100  # Only expansion matters here.
 		_play(sim, brain, 60.0)
@@ -93,7 +93,7 @@ func test_expands_and_clears_camps(t: T) -> void:
 func test_specialties(t: T) -> void:
 	for race in RACES:
 		var sim := World.make(2, [], [race, &"human"])
-		sim.sides[0].minerals = 2000
+		sim.sides[0].ore = 2000
 		var brain := Computer.new(sim, 0)
 		var used := false
 		var golem: Entity = null

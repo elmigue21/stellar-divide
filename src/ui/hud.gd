@@ -34,7 +34,8 @@ var overlay := Control.new()
 var minimap := Minimap.new()
 var _selection: Selection
 var _state: ClientState
-var _minerals := Label.new()
+var _ore := Label.new()
+var _corepower := Label.new()
 var _army := Label.new()
 var _workers := Label.new()
 var _message := Label.new()
@@ -128,7 +129,8 @@ func say(text: String) -> void:
 
 
 func _refresh() -> void:
-	_minerals.text = str(int(_state.own.get("minerals", 0)))
+	_ore.text = str(int(_state.own.get("ore", 0)))
+	_corepower.text = str(int(_state.own.get("corepower", 0)))
 	_army.text = "%d/%d" % [_state.own.get("army", 0), Production.ARMY_CAP]
 	_workers.text = "%d/%d" % [_state.own.get("workers", 0), Production.WORKER_CAP]
 	var idle: int = _state.own.get("idle", []).size()
@@ -395,7 +397,7 @@ func _make_buttons(offer: Array) -> void:
 				button.pressed.connect(func() -> void: order.emit({type = &"anchor", units = _selection.can_anchor()}))
 			_:
 				var def := _def(item[1])
-				button.set_up("%s (%d)" % [def.name, def.cost], Style.icon_for(def), def.cost, Style.tier_of(def))
+				button.set_up("%s (%s)" % [def.name, Style.price(def)], Style.icon_for(def), def.cost, Style.tier_of(def), int(def.get("core", 0)))
 				button.about = _describe(def)
 				_priced.append([button, item[1]])
 				if item[0] == &"train":
@@ -446,7 +448,8 @@ func _describe(def: Dictionary) -> String:
 				def.hp, def.damage, def.range]
 	if def.has("radius"):
 		return "Strengthens your troops nearby." if def.has("damage") else "Heals your troops nearby."
-	return {"town_hall": "The heart of your base.", "resource": "Gathers minerals. Goes on a deposit.",
+	return {"town_hall": "The heart of your base.", "resource": "Digs up Ore. Goes on an Ore deposit.",
+			"core": "Draws up Corepower. Goes on a Corepower deposit, which workers can't dig by hand.",
 			"melee": "Trains close fighters.", "ranged": "Trains ranged troops.", "heavy": "Trains heavy troops.",
 			"mech": "Builds giant war machines.", "upgrade": "Researches upgrades.", "ground_tower": "Shoots ground targets.",
 			"air_tower": "Shoots flying targets."}.get(def.get("role", ""), "Upgrade for your whole army.")
@@ -606,7 +609,7 @@ func _make_top(screen: Control) -> void:
 	screen.add_child(plate)
 	var counts := HBoxContainer.new()
 	plate.add_child(counts)
-	for item: Array in [["minerals", _minerals, "Minerals"], ["melee", _army, "Army"], ["worker", _workers, "Workers"]]:
+	for item: Array in [["ore", _ore, "Ore"], ["corepower", _corepower, "Corepower"], ["melee", _army, "Army"], ["worker", _workers, "Workers"]]:
 		var picture := Style.picture(Style.icon(item[0]), 28)
 		picture.mouse_filter = Control.MOUSE_FILTER_STOP
 		picture.tooltip_text = item[2]
@@ -754,7 +757,7 @@ func use_skill() -> void:
 func _show_helps() -> void:
 	_dummy.visible = _state.own.get("practice", false)
 	_aliens.visible = _dummy.visible
-	var names := {&"money": "Unlimited minerals", &"build": "Instant building", &"train": "Instant training"}
+	var names := {&"money": "Unlimited resources", &"build": "Instant building", &"train": "Instant training"}
 	for what in _helps:
 		_helps[what].visible = _dummy.visible
 		_helps[what].text = "%s: %s" % [names[what], "on" if _state.own.get("helps", []).has(what) else "off"]
@@ -844,4 +847,4 @@ func _def(id: StringName) -> Dictionary:
 	for table: Dictionary in [_selection.defs.units, _selection.defs.buildings, _selection.defs.upgrades, _selection.defs.specials]:
 		if table.has(id):
 			return table[id]
-	return {name = "Mineral Deposit"}
+	return Defs.DEPOSITS.get(id, Defs.DEPOSITS[&"deposit"])

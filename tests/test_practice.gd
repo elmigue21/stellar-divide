@@ -55,14 +55,14 @@ func test_shortcuts_only_when_alone(t: T) -> void:
 func test_unlimited_minerals(t: T) -> void:
 	var sim := World.make()
 	sim.practice = true
-	sim.sides[0].minerals = 120.0
+	sim.sides[0].ore = 120.0
 	_help(sim, &"money")
-	sim.sides[0].minerals -= 5000.0
+	sim.sides[0].ore -= 5000.0
 	World.run(sim, 0.1)
-	t.ok(sim.sides[0].minerals >= 99999.0, "never runs out")
-	t.ok(sim.sides[1].minerals < 1000.0, "the other side has to earn it")
+	t.ok(sim.sides[0].ore >= 99999.0, "never runs out")
+	t.ok(sim.sides[1].ore < 1000.0, "the other side has to earn it")
 	_help(sim, &"money", false)
-	t.eq(sim.sides[0].minerals, 120.0, "gets its own money back afterwards")
+	t.eq(sim.sides[0].ore, 120.0, "gets its own money back afterwards")
 
 
 func test_instant_building_and_training(t: T) -> void:
@@ -110,10 +110,10 @@ func test_a_sandbox_starts_with_one_of_each_building(t: T) -> void:
 					var apart := (e.pos - other.pos).abs()
 					t.ok(e == other or maxf(apart.x, apart.y) >= (e.def.size + other.def.size) / 2.0 + 1.0, "room to walk between %s and %s" % [e.def_id, other.def_id])
 			t.eq(sim.structures.filter(func(e: Entity) -> bool: return e.side == 1).size(), 1, "only for whoever asked")
-			var before := sim.sides[0].minerals
+			var before := sim.sides[0].ore
 			World.run(sim, 3.0)
 			t.ok(mine.all(func(e: Entity) -> bool: return e.connected), "%s: all of it works" % race)
-			t.ok(sim.sides[0].minerals > before + 12.0, "%s: something is mined" % race)
+			t.ok(sim.sides[0].ore > before + 12.0, "%s: something is mined" % race)
 			for e in sim.units:
 				t.ok(sim.nav.is_walkable(e.pos), "nobody is walled in")
 

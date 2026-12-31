@@ -20,7 +20,7 @@ func test_agrees_with_the_host(t: T) -> void:
 		sim.nav.set_rect(Vector2i(14, 14), 4, true)
 		sim.nav.set_rect(Vector2i(78, 14), 4, true)
 		sim.spawn_deposit(Vector2(24.5, 16.5))
-		sim.sides[0].minerals = 5000
+		sim.sides[0].ore = 5000
 		if race == &"elf":
 			sim.spawn(&"elf_thorn_sanctuary", 0, Vector2(24.5, 26.5)).roots = 43
 		var state := _state(sim)

@@ -22,7 +22,7 @@ func test_workers_carry_minerals_home(t: T) -> void:
 		t.ok(worked and loaded, "%s digs, then carries" % race)
 		var trips := (deposit.stock - 3000.0) / -Mining.LOAD
 		t.ok(trips >= 2.0, "%s keeps going, %.0f loads in 25 s" % [race, trips])
-		t.near(sim.sides[0].minerals, 300.0 + 25.0 + 3000.0 - deposit.stock - worker.carrying, 0.01, "%s: all of it arrives" % race)
+		t.near(sim.sides[0].ore, 300.0 + 25.0 + 3000.0 - deposit.stock - worker.carrying, 0.01, "%s: all of it arrives" % race)
 
 
 func test_who_and_what_can_be_mined(t: T) -> void:
@@ -64,7 +64,7 @@ func test_other_orders_interrupt(t: T) -> void:
 	t.eq(deposit.stock, 3000.0, "stop means stop")
 	sim.issue(0, {type = &"gather", units = [worker.id], target = deposit.id})
 	World.run(sim, 0.5)
-	sim.sides[0].minerals = 1000
+	sim.sides[0].ore = 1000
 	t.eq(sim.issue(0, {type = &"build", units = [worker.id], def = &"human_war_academy", pos = Vector2(26.5, 26.5)}), "", "can be called away")
 	World.run(sim, 40.0)
 	t.eq(worker.order.get("type"), &"gather", "goes back to mining after building")
@@ -92,8 +92,8 @@ func test_match_starts_mining(t: T) -> void:
 	var sides: Array[Side] = [Side.make(0, 0, &"human", "A"), Side.make(1, 1, &"orc", "B")]
 	var sim := Sim.new(Defs.load_all(), MapGen.generate(3, 2), sides)
 	World.run(sim, 20.0)
-	t.ok(sim.sides[0].minerals > 330.0, "the first workers mine at once, %d" % sim.sides[0].minerals)
-	t.near(sim.sides[1].minerals, 300.0 + 20.0 * (1.0 + Construction.ORC_SALVAGE), 0.01, "orcs, without workers, salvage instead")
+	t.ok(sim.sides[0].ore > 330.0, "the first workers mine at once, %d" % sim.sides[0].ore)
+	t.near(sim.sides[1].ore, 300.0 + 20.0 * (1.0 + Construction.ORC_SALVAGE), 0.01, "orcs, without workers, salvage instead")
 
 
 func test_no_town_hall(t: T) -> void:

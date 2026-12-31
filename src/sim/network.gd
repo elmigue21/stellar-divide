@@ -93,7 +93,7 @@ static func absorb(sim: Sim, victim: Entity) -> void:
 		return
 	for side in sim.sides:
 		if side.race == &"elf" and side.alive and covers(sim, side.id, victim.pos):
-			side.minerals += victim.def.cost * 0.2
+			side.get_back(victim.def, 0.2)
 
 
 static func _heal(sim: Sim, sprout: Entity) -> void:

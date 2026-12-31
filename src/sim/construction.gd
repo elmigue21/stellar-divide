@@ -3,9 +3,8 @@ extends RefCounted
 ## Income, placing buildings, and raising them.
 
 const BASE_INCOME := 1.0
-## Orcs have no workers to mine, so scrap reaches them by itself.
-const ORC_SALVAGE := 3.0
 const REFINERY_INCOME := 5.0
+const CORE_INCOME := 2.5
 const DEVOUR_SPEED := 1.5
 const CONQUER_BONUS := 0.1
 const CONQUER_LIMIT := 0.5
@@ -32,29 +31,31 @@ static func step(sim: Sim) -> void:
 static func _pay_income(sim: Sim) -> void:
 	var working: Array[int] = []
 	var mined: Array[float] = []
+	var drawn: Array[float] = []
 	working.resize(sim.sides.size())
 	mined.resize(sim.sides.size())
+	drawn.resize(sim.sides.size())
 	for e in sim.structures:
-		if e.kind != Entity.Kind.BUILDING or not e.finished or not e.connected or e.def.role != "resource":
+		if e.kind != Entity.Kind.BUILDING or not e.finished or not e.connected or not e.def.role in ["resource", "core"]:
 			continue
 		var deposit: Entity = sim.entities.get(e.deposit_id)
 		if deposit == null or deposit.stock <= 0.0:
 			continue
 		var speed := DEVOUR_SPEED if sim.sides[e.side].race == &"dwarf" else 1.0
-		var amount := minf(REFINERY_INCOME * speed * Sim.DT, deposit.stock)
+		var amount := minf((REFINERY_INCOME if e.def.role == "resource" else CORE_INCOME) * deposit.def.rich * speed * Sim.DT, deposit.stock)
 		deposit.stock -= amount
 		if deposit.stock < 0.0001:
 			deposit.stock = 0.0
 		working[e.side] += 1
-		mined[e.side] += amount
+		(mined if e.def.role == "resource" else drawn)[e.side] += amount
 	for side in sim.sides:
 		if side.alive:
 			var bonus := 0.0
 			if side.race == &"human":
 				bonus = clampf(CONQUER_BONUS * (working[side.id] - 1), 0.0, CONQUER_LIMIT)
-			var base := BASE_INCOME + (ORC_SALVAGE if side.race == &"orc" else 0.0)
-			var gained := base * Sim.DT + mined[side.id] * (1.0 + bonus)
-			side.minerals += gained
+			var gained := BASE_INCOME * Sim.DT + mined[side.id] * (1.0 + bonus)
+			side.corepower += drawn[side.id] * (1.0 + bonus)
+			side.ore += gained
 			side.tally.mined += gained
 
 
@@ -125,8 +126,8 @@ static func can_place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) 
 	var missing := sim.missing_need(side_id, def.needs)
 	if missing != "":
 		return missing
-	if side.minerals < def.cost:
-		return "Not enough minerals."
+	if side.cant_pay(def) != "":
+		return side.cant_pay(def)
 	var footprint := int(def.size)
 	var spot := snap(sim, def, pos)
 	var corner := NavGrid.corner(spot, footprint)
@@ -137,9 +138,9 @@ static func can_place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) 
 	if side.race == &"elf" and def.role != "town_hall" and not Network.covers(sim, side_id, spot, footprint):
 		return "Your roots haven't spread there."
 	var deposit := deposit_at(sim, spot, footprint)
-	if def.role == "resource":
-		if deposit == null:
-			return "That has to go on a mineral deposit."
+	if def.role in ["resource", "core"]:
+		if deposit == null or deposit.def.holds != def.role:
+			return wrong_ground(def)
 		if not sim.nav.is_free(corner, footprint):
 			return "That deposit is taken."
 	elif deposit != null or not sim.nav.is_free(corner, footprint):
@@ -153,9 +154,13 @@ static func can_place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) 
 	return ""
 
 
+static func wrong_ground(def: Dictionary) -> String:
+	return "That has to go on %s deposit." % ("an Ore" if def.role == "resource" else "a Corepower")
+
+
 ## Lines a position up with the grid, or with the deposit for a resource building.
 static func snap(sim: Sim, def: Dictionary, pos: Vector2) -> Vector2:
-	if def.role == "resource":
+	if def.role in ["resource", "core"]:
 		for e in sim.near(pos, 0.5):
 			if e.kind == Entity.Kind.DEPOSIT:
 				return e.pos
@@ -172,7 +177,7 @@ static func deposit_at(sim: Sim, pos: Vector2, footprint: int) -> Entity:
 
 static func place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) -> Entity:
 	var def := sim.defs.building(def_id)
-	sim.sides[side_id].minerals -= def.cost
+	sim.sides[side_id].pay(def)
 	if def.race == "orc":
 		return sim.spawn_drop(def_id, side_id, snap(sim, def, pos))
 	var site := sim.spawn(def_id, side_id, snap(sim, def, pos), false)

@@ -10,7 +10,7 @@ func _site(sim: Sim, def_id: StringName, count: int, spot := SPOT) -> Entity:
 	var crew: Array[Entity] = []
 	for i in count:
 		crew.append(sim.spawn(&"human_worker", 0, spot + Vector2(-2.5 + i, 2.6)))
-	sim.sides[0].minerals = 1000
+	sim.sides[0].ore = 1000
 	var refused := sim.issue(0, {type = &"build", units = World.ids(crew), def = def_id, pos = spot})
 	if refused != "":
 		print("refused: ", refused)
@@ -72,14 +72,14 @@ func test_refusals(t: T) -> void:
 	]:
 		t.ok(reason != "", "refused")
 		reasons[reason] = true
-	sim.sides[0].minerals = 149
+	sim.sides[0].ore = 149
 	var poor: String = build.call(ACADEMY, SPOT)
 	reasons[poor] = true
 	t.eq(reasons.size(), 6, "each refusal says something different: %s" % str(reasons.keys()))
-	t.eq(sim.sides[0].minerals, 149.0, "nothing was charged")
-	sim.sides[0].minerals = 150
+	t.eq(sim.sides[0].ore, 149.0, "nothing was charged")
+	sim.sides[0].ore = 150
 	t.eq(build.call(ACADEMY, SPOT), "", "exact money is enough")
-	t.eq(sim.sides[0].minerals, 0.0, "charged once")
+	t.eq(sim.sides[0].ore, 0.0, "charged once")
 
 
 func test_army_cannot_build(t: T) -> void:
@@ -106,9 +106,9 @@ func _income(refineries: int) -> float:
 		var spot := Vector2(30.5 + 6 * i, 40.5)
 		sim.spawn_deposit(spot)
 		sim.spawn(REFINERY, 0, spot)
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	World.run(sim, 10.0)
-	return (sim.sides[0].minerals - before) / 10.0
+	return (sim.sides[0].ore - before) / 10.0
 
 
 func test_income(t: T) -> void:
@@ -127,10 +127,10 @@ func test_deposit_runs_out(t: T) -> void:
 	World.run(sim, 10.0)
 	t.near(deposit.stock, 2950.0, 0.01, "drains 5 per second")
 	deposit.stock = 10.0
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	World.run(sim, 10.0)
 	t.eq(deposit.stock, 0.0, "empty, not negative")
-	t.near(sim.sides[0].minerals - before, 20.0, 0.01, "10 left plus the base trickle")
+	t.near(sim.sides[0].ore - before, 20.0, 0.01, "10 left plus the base trickle")
 
 
 func test_bonus_does_not_drain_faster(t: T) -> void:
@@ -146,9 +146,9 @@ func test_bonus_does_not_drain_faster(t: T) -> void:
 func test_cancel_refunds_three_quarters(t: T) -> void:
 	var sim := World.make()
 	var site := _site(sim, ACADEMY, 1)
-	t.eq(sim.sides[0].minerals, 850.0, "paid")
+	t.eq(sim.sides[0].ore, 850.0, "paid")
 	t.eq(sim.issue(0, {type = &"cancel", target = site.id}), "", "cancelled")
-	t.eq(sim.sides[0].minerals, 962.5, "75% back")
+	t.eq(sim.sides[0].ore, 962.5, "75% back")
 	t.ok(sim.nav.is_free(Vector2i(29, 29), 3), "ground is free again")
 	t.ok(sim.issue(1, {type = &"cancel", target = World.of(sim, 0, &"human_command_nexus")[0].id}) != "", "not theirs")
 	t.ok(sim.issue(0, {type = &"cancel", target = World.of(sim, 0, &"human_command_nexus")[0].id}) != "",
@@ -166,15 +166,15 @@ func test_units_pushed_off_footprint(t: T) -> void:
 
 func test_emergency_town_hall(t: T) -> void:
 	var sim := World.make()
-	sim.sides[0].minerals = 500
+	sim.sides[0].ore = 500
 	var order := {type = &"build", units = [], def = &"human_command_nexus", pos = Vector2(36, 36)}
 	t.ok(sim.issue(0, order) != "", "refused while one stands")
 	for e in World.of(sim, 0, &"human_command_nexus") + World.of(sim, 0, &"human_worker"):
 		sim.remove(e.id)
 	sim.spawn(ACADEMY, 0, SPOT)
 	t.eq(sim.issue(0, order), "", "allowed when it is gone")
-	t.eq(sim.sides[0].minerals, 100.0, "full price")
-	sim.sides[0].minerals = 500
+	t.eq(sim.sides[0].ore, 100.0, "full price")
+	sim.sides[0].ore = 500
 	order.pos = Vector2(36, 26)
 	t.ok(sim.issue(0, order) != "", "only one on the way")
 	World.run(sim, 59.0)

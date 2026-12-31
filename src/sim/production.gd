@@ -76,9 +76,7 @@ static func can_train(sim: Sim, building: Entity, def_id: StringName) -> String:
 		return "You have the most workers allowed."
 	if not is_worker and side.population(sim) + int(def.pop) > ARMY_CAP:
 		return "Your army is at its limit."
-	if side.minerals < def.cost:
-		return "Not enough minerals."
-	return ""
+	return side.cant_pay(def)
 
 
 static func can_research(sim: Sim, building: Entity, upgrade_id: StringName) -> String:
@@ -98,17 +96,15 @@ static func can_research(sim: Sim, building: Entity, upgrade_id: StringName) -> 
 	for e in sim.structures:
 		if e.side == side.id and e.queue.any(func(job: Dictionary) -> bool: return job.def == upgrade_id):
 			return "Already researching."
-	if side.minerals < def.cost:
-		return "Not enough minerals."
-	return ""
+	return side.cant_pay(def)
 
 
 static func enqueue(sim: Sim, building: Entity, def_id: StringName, def: Dictionary, is_upgrade: bool) -> void:
-	sim.sides[building.side].minerals -= def.cost
+	sim.sides[building.side].pay(def)
 	building.queue.append({def = def_id, left = float(def.time), upgrade = is_upgrade})
 
 
 static func cancel(sim: Sim, building: Entity, index: int) -> void:
 	var job: Dictionary = building.queue.pop_at(index)
 	var def := sim.defs.upgrade(job.def) if job.upgrade else sim.defs.unit(job.def)
-	sim.sides[building.side].minerals += def.cost
+	sim.sides[building.side].get_back(def)

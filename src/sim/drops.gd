@@ -52,7 +52,7 @@ static func _land(sim: Sim, drop: Entity) -> void:
 	sim.remove(drop.id)
 	var size := int(drop.def.size)
 	if not sim.nav.is_free(NavGrid.corner(drop.pos, size), size):
-		sim.sides[drop.side].minerals += drop.def.cost
+		sim.sides[drop.side].get_back(drop.def)
 		return
 	for e in sim.near(drop.pos, drop.radius * 1.5):
 		if e.kind != Entity.Kind.DEPOSIT and e.team != drop.team and not e.airborne and e.kind != Entity.Kind.DROP \
@@ -70,7 +70,7 @@ static func _area(e: Entity) -> Rect2:
 
 static func pillage(sim: Sim, victim: Entity, by_side: int) -> void:
 	if victim.kind == Entity.Kind.BUILDING and by_side >= 0 and sim.sides[by_side].race == &"orc":
-		sim.sides[by_side].minerals += victim.def.cost * PILLAGE
+		sim.sides[by_side].get_back(victim.def, PILLAGE)
 
 
 ## Death from Above: throws up to eight infantry from a War Camp to any explored spot.
@@ -99,9 +99,9 @@ static func paratroop(sim: Sim, side_id: int, list: Array[Entity], pos: Vector2)
 			squad.append(e)
 	if squad.is_empty():
 		return refused
-	if side.minerals < SQUAD_COST:
-		return "Not enough minerals."
-	side.minerals -= SQUAD_COST
+	if side.ore < SQUAD_COST:
+		return "Not enough Ore."
+	side.ore -= SQUAD_COST
 	side.drop_wait = SQUAD_WAIT
 	for i in squad.size():
 		var e := squad[i]

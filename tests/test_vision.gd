@@ -38,7 +38,7 @@ func test_can_see(t: T) -> void:
 
 func test_unseen_ground_and_targets(t: T) -> void:
 	var sim := World.make()
-	sim.sides[0].minerals = 1000
+	sim.sides[0].ore = 1000
 	var crew := World.ids(World.of(sim, 0, &"human_worker"))
 	var hidden := sim.spawn(VANGUARD, 1, FAR)
 	t.ok(sim.issue(0, {type = &"build", units = crew, def = &"human_war_academy", pos = FAR}) != "", "can't build")

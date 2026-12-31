@@ -143,7 +143,7 @@ func _train_worker() -> void:
 	session.send_order({type = &"train", target = state.own.buildings.keys()[0], def = &"human_worker"})
 	await _until(func() -> bool: return state.entities.values().filter(func(e: ClientState.Seen) -> bool:
 		return e.def_id == &"human_worker" and e.side == session.my_side()).size() == 5)
-	check(state.own.minerals < 300, "paid for the worker")
+	check(state.own.ore < 300, "paid for the worker")
 
 
 func _launch(new_role: String) -> int:

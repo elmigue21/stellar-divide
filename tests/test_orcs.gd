@@ -8,7 +8,7 @@ const SPOT := Vector2(30.5, 16.5)
 
 func _orcs() -> Sim:
 	var sim := World.make(2, [], [&"orc", &"human"])
-	sim.sides[0].minerals = 5000
+	sim.sides[0].ore = 5000
 	return sim
 
 
@@ -24,9 +24,9 @@ func test_start(t: T) -> void:
 
 func test_building_falls(t: T) -> void:
 	var sim := _orcs()
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	t.eq(_drop(sim, PIT, Vector2(26.5, 16.5)), "", "no worker needed")
-	t.eq(sim.sides[0].minerals, before - 150, "paid")
+	t.eq(sim.sides[0].ore, before - 150, "paid")
 	t.ok(sim.nav.is_walkable(Vector2(26.5, 16.5)), "ground stays open while it falls")
 	t.ok(_drop(sim, PIT, Vector2(27.5, 17.5)) != "", "can't aim two at one spot")
 	var falling := World.of(sim, 0, PIT)[0]
@@ -68,11 +68,11 @@ func test_landing_crushes_enemies(t: T) -> void:
 func test_blocked_landing_is_refunded(t: T) -> void:
 	var sim := _orcs()
 	_drop(sim, PIT, Vector2(26.5, 16.5))
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	sim.spawn(&"human_bastion_turret", 1, Vector2(26, 16)).def = {name = "", role = "", size = 2.0}
 	World.run(sim, 13.0)
 	t.eq(World.of(sim, 0, PIT).size(), 0, "nothing lands")
-	t.near(sim.sides[0].minerals, before + 150 + 13 * (1 + Construction.ORC_SALVAGE), 0.1, "full refund plus the trickle")
+	t.near(sim.sides[0].ore, before + 150 + 13 * (1 + Construction.ORC_SALVAGE), 0.1, "full refund plus the trickle")
 
 
 func test_troops_fall(t: T) -> void:
@@ -112,14 +112,14 @@ func test_air_tower_shoots_falling_troops(t: T) -> void:
 
 func test_pillage(t: T) -> void:
 	var sim := _orcs()
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	Combat.hurt(sim, sim.spawn(&"human_war_academy", 1, Vector2(50.5, 50.5)), 9999.0, 0)
-	t.near(sim.sides[0].minerals, before + 37.5, 0.01, "25% of the cost")
+	t.near(sim.sides[0].ore, before + 37.5, 0.01, "25% of the cost")
 	Combat.hurt(sim, sim.spawn(&"human_vanguard", 1, Vector2(50, 50)), 9999.0, 0)
-	t.near(sim.sides[0].minerals, before + 37.5, 0.01, "nothing for units")
-	var theirs := sim.sides[1].minerals
+	t.near(sim.sides[0].ore, before + 37.5, 0.01, "nothing for units")
+	var theirs := sim.sides[1].ore
 	Combat.hurt(sim, sim.spawn(PIT, 0, Vector2(50.5, 50.5)), 9999.0, 1)
-	t.eq(sim.sides[1].minerals, theirs, "orcs only")
+	t.eq(sim.sides[1].ore, theirs, "orcs only")
 
 
 func test_paratroopers(t: T) -> void:
@@ -132,9 +132,9 @@ func test_paratroopers(t: T) -> void:
 	t.ok(sim.issue(0, order) != "", "not onto unexplored ground")
 	sim.remove(sim.spawn(RAIDER, 0, goal).id)
 	World.run(sim, 0.3)
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	t.eq(sim.issue(0, order), "", "explored is enough")
-	t.near(sim.sides[0].minerals, before - 100, 0.01, "costs 100")
+	t.near(sim.sides[0].ore, before - 100, 0.01, "costs 100")
 	var flying := squad.filter(func(e: Entity) -> bool: return e.airborne)
 	t.eq(flying.size(), 8, "eight at most")
 	t.ok(flying.all(func(e: Entity) -> bool: return e.pos.distance_to(goal) < 5.0), "over the target")

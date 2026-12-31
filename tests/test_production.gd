@@ -8,17 +8,17 @@ const SPOT := Vector2(30.5, 30.5)
 
 func _rich(sides := 2) -> Sim:
 	var sim := World.make(sides)
-	sim.sides[0].minerals = 100000
+	sim.sides[0].ore = 100000
 	return sim
 
 
 func test_train_and_rally(t: T) -> void:
 	var sim := _rich()
-	sim.sides[0].minerals = 50
+	sim.sides[0].ore = 50
 	var barracks := sim.spawn(ACADEMY, 0, SPOT)
 	t.eq(sim.issue(0, {type = &"rally", units = [barracks.id], pos = Vector2(40, 30)}), "", "rally set")
 	t.eq(sim.issue(0, {type = &"train", target = barracks.id, def = VANGUARD}), "", "queued")
-	t.eq(sim.sides[0].minerals, 0.0, "paid")
+	t.eq(sim.sides[0].ore, 0.0, "paid")
 	World.run(sim, 9.8)
 	t.eq(World.of(sim, 0, VANGUARD).size(), 0, "not yet")
 	World.run(sim, 0.4)
@@ -71,9 +71,9 @@ func test_queue_limit_and_refund(t: T) -> void:
 	for i in 5:
 		t.eq(sim.issue(0, order), "", "queued")
 	t.ok(sim.issue(0, order) != "", "sixth refused")
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	t.eq(sim.issue(0, {type = &"cancel", target = barracks.id, index = 0}), "", "cancelled")
-	t.eq(sim.sides[0].minerals, before + 50, "full refund")
+	t.eq(sim.sides[0].ore, before + 50, "full refund")
 	t.eq(barracks.queue.size(), 4, "one fewer")
 	t.ok(sim.issue(0, {type = &"cancel", target = barracks.id, index = 9}) != "", "no such entry")
 	t.ok(sim.issue(0, {type = &"cancel", target = barracks.id, index = "x"}) != "", "nonsense entry")
@@ -97,31 +97,31 @@ func test_walled_in_barracks_waits(t: T) -> void:
 
 func test_research(t: T) -> void:
 	var sim := _rich()
-	sim.sides[0].minerals = 1000
+	sim.sides[0].ore = 1000
 	var lab := sim.spawn(COMPLEX, 0, SPOT)
 	var other := sim.spawn(COMPLEX, 0, Vector2(40.5, 30.5))
 	var research := func(where: Entity, id: StringName) -> String:
 		return sim.issue(0, {type = &"research", target = where.id, def = id})
 	t.ok(research.call(lab, &"human_weapons_2") != "", "level II needs level I")
 	t.eq(research.call(lab, &"human_weapons_1"), "", "started")
-	t.eq(sim.sides[0].minerals, 850.0, "costs 150")
+	t.eq(sim.sides[0].ore, 850.0, "costs 150")
 	t.ok(research.call(lab, &"human_armor_1") != "", "one at a time per building")
 	t.ok(research.call(other, &"human_weapons_1") != "", "not twice at once")
 	t.eq(research.call(other, &"human_armor_1"), "", "a second building can work on something else")
 	World.run(sim, 40.2)
 	t.ok(sim.sides[0].upgrades.has(&"human_weapons_1"), "done after 40 s")
 	t.ok(research.call(lab, &"human_weapons_1") != "", "not again")
-	sim.sides[0].minerals = 250
+	sim.sides[0].ore = 250
 	t.eq(research.call(lab, &"human_weapons_2"), "", "level II opens")
-	t.eq(sim.sides[0].minerals, 0.0, "costs 250")
+	t.eq(sim.sides[0].ore, 0.0, "costs 250")
 
 
 func test_flags(t: T) -> void:
 	var sim := _rich()
 	sim.spawn(VANGUARD, 0, Vector2(50, 46))
-	var before := sim.sides[0].minerals
+	var before := sim.sides[0].ore
 	t.eq(sim.issue(0, {type = &"flag", pos = Vector2(50, 50)}), "", "placed")
-	t.eq(sim.sides[0].minerals, before - 50, "costs 50")
+	t.eq(sim.sides[0].ore, before - 50, "costs 50")
 	for i in 4:
 		sim.issue(0, {type = &"flag", pos = Vector2(52 + i, 50)})
 	t.ok(sim.issue(0, {type = &"flag", pos = Vector2(60, 50)}) != "", "at most 5")

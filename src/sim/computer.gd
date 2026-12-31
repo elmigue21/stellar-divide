@@ -124,7 +124,7 @@ func _take_stock() -> void:
 
 # --- Building ---
 
-## Works on the next thing in the build order. Returns the minerals to leave alone for it.
+## Works on the next thing in the build order. Returns the ore to leave alone for it.
 func _build() -> float:
 	_man_sites()
 	if not _sim.has_town_hall(_side.id):
@@ -169,7 +169,7 @@ func _count(role: String) -> int:
 func _raise(role: String, around: Vector2) -> float:
 	var def_id := _sim.defs.building_for(_side.race, role)
 	var def := _sim.defs.building(def_id)
-	if _side.minerals < def.cost:
+	if _side.ore < def.cost:
 		return def.cost
 	var size := int(def.size)
 	for i in 260:
@@ -244,12 +244,12 @@ func _take_claim(def_id: StringName) -> float:
 	if _side.race == &"elf" and not Network.covers(_sim, _side.id, _claim, int(def.size)):
 		if Network.covers(_sim, _side.id, _claim, int(def.size), true):
 			return def.cost  # Its roots will be there in seconds: nothing else goes first.
-		var before := _side.minerals
+		var before := _side.ore
 		var saving := _raise("town_hall", _claim)
-		if _side.minerals < before:
+		if _side.ore < before:
 			_claim_began = _sim.tick  # Planted. Growing takes a while, so the errand starts over.
 		return saving
-	if _side.minerals < def.cost:
+	if _side.ore < def.cost:
 		return def.cost
 	if _place(def_id, _claim):
 		_claim = Vector2.INF
@@ -284,7 +284,7 @@ func _train(saving: float) -> void:
 		if choices.is_empty():
 			continue
 		var pick: StringName = choices[_rng.randi() % choices.size()]
-		if _side.minerals >= saving + _sim.defs.unit(pick).cost:
+		if _side.ore >= saving + _sim.defs.unit(pick).cost:
 			_order({type = &"train", target = e.id, def = pick})
 
 
@@ -295,7 +295,7 @@ func _research(saving: float) -> void:
 		if e.def.role != "upgrade" or not e.finished or not e.queue.is_empty():
 			continue
 		for id in _sim.defs.ids_for(_side.race, &"upgrade"):
-			if _side.minerals >= saving + _sim.defs.upgrade(id).cost + 100 \
+			if _side.ore >= saving + _sim.defs.upgrade(id).cost + 100 \
 					and _order({type = &"research", target = e.id, def = id}):
 				return
 
@@ -399,11 +399,11 @@ func _use_specialty() -> void:
 		&"human":
 			if fighting.size() >= 4:
 				_plant_flag(_middle(fighting))
-			elif _army.size() >= 6 and _side.minerals > 150:
+			elif _army.size() >= 6 and _side.ore > 150:
 				_plant_flag(_camp)
 		&"elf":
 			var sprouts := _sim.specials.filter(func(e: Entity) -> bool: return e.side == _side.id)
-			if sprouts.size() < SPROUTS and _army.size() >= 4 and _side.minerals > 120:
+			if sprouts.size() < SPROUTS and _army.size() >= 4 and _side.ore > 120:
 				_order({type = &"sprout", pos = _camp + Vector2.from_angle(sprouts.size() * TAU / SPROUTS) * 3.0})
 		&"dwarf":
 			_dig_in()
@@ -434,7 +434,7 @@ func _dig_in() -> void:
 
 ## Drops the troops waiting at home onto a wave that has reached the enemy.
 func _drop_reinforcements() -> void:
-	if _side.drop_wait > 0.0 or _side.minerals < Drops.SQUAD_COST or _wave.is_empty():
+	if _side.drop_wait > 0.0 or _side.ore < Drops.SQUAD_COST or _wave.is_empty():
 		return
 	var wave := _army.filter(func(e: Entity) -> bool: return _wave.has(e.id))
 	if wave.is_empty() or not wave.any(func(e: Entity) -> bool: return e.target_id >= 0):

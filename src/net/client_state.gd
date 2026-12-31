@@ -49,7 +49,7 @@ var map_size: int
 ## The screen's clock, in seconds. Whoever drives the screen moves it forward.
 var now := 0.0
 var entities: Dictionary[int, Seen] = {}
-## This player's private numbers: minerals, army, workers, upgrades, buildings, no_hall.
+## This player's private numbers: ore, army, workers, upgrades, buildings, no_hall.
 var own: Dictionary = {}
 var visible := PackedByteArray()
 var explored := PackedByteArray()

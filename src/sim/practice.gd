@@ -6,7 +6,7 @@ const DUMMY := &"training_dummy"
 ## Nobody is on this team, so anyone can be told to attack it.
 const TEAM := -3
 const RECOVER_SECONDS := 1.5
-## Shortcuts a player can switch on: endless minerals, and no waiting for buildings or for training.
+## Shortcuts a player can switch on: endless ore, and no waiting for buildings or for training.
 const HELPS: Array[StringName] = [&"money", &"build", &"train"]
 const PLENTY := 99999.0
 
@@ -14,7 +14,8 @@ const PLENTY := 99999.0
 static func step(sim: Sim) -> void:
 	for side in sim.sides:
 		if side.helps.has(&"money"):
-			side.minerals = PLENTY
+			side.ore = PLENTY
+			side.corepower = PLENTY
 	for e in sim.structures:
 		if e.side < 0 or sim.sides[e.side].helps.is_empty():
 			continue
@@ -46,8 +47,9 @@ static func help(sim: Sim, side_id: int, what: Variant, on: Variant) -> String:
 		side.helps.erase(StringName(what))
 	if StringName(what) == &"money":
 		if on:
-			side.own_money = side.minerals
-		side.minerals = PLENTY if on else side.own_money
+			side.own_money = Vector2(side.ore, side.corepower)
+		side.ore = PLENTY if on else side.own_money.x
+		side.corepower = PLENTY if on else side.own_money.y
 	return ""
 
 

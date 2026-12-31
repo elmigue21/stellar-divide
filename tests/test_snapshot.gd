@@ -163,10 +163,10 @@ func test_motion_is_smooth(t: T) -> void:
 
 func test_own_state_private(t: T) -> void:
 	var wire := Wire.new(World.make())
-	wire.sim.sides[1].minerals = 777
+	wire.sim.sides[1].ore = 777
 	wire.run(1.0)
-	t.near(wire.clients[0].own.minerals, 301.0, 0.5, "my money")
-	t.near(wire.clients[1].own.minerals, 778.0, 0.5, "their money, told only to them")
+	t.near(wire.clients[0].own.ore, 301.0, 0.5, "my money")
+	t.near(wire.clients[1].own.ore, 778.0, 0.5, "their money, told only to them")
 
 
 func test_fog_reaches_client(t: T) -> void:
@@ -249,7 +249,7 @@ func test_scores(t: T) -> void:
 	Combat.hurt(sim, theirs, 10000.0, 0)
 	Combat.hurt(sim, mine, 10000.0, 2)
 	Combat.hurt(sim, sim.spawn(&"human_war_academy", 2, Vector2(60.5, 40.5)), 100000.0, 1)
-	sim.sides[0].minerals = 1000
+	sim.sides[0].ore = 1000
 	var hall := World.of(sim, 0, &"human_command_nexus")[0]
 	sim.issue(0, {type = &"train", target = hall.id, def = &"human_worker"})
 	hall.queue[0].left = 0.0

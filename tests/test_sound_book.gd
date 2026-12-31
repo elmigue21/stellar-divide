@@ -148,7 +148,7 @@ func test_impacts_outweigh_launches(t: T) -> void:
 
 func test_refusals_have_a_reason_to_hear(t: T) -> void:
 	var book := SoundBook.new(Defs.load_all())
-	t.eq(book.refusal("Not enough minerals."), &"low_minerals", "money")
+	t.eq(book.refusal("Not enough Ore."), &"low_minerals", "money")
 	t.eq(book.refusal("Your army is at its limit."), &"limit_reached", "the limit")
 	t.eq(book.refusal("Something is in the way."), &"ui_refused", "anything else")
 

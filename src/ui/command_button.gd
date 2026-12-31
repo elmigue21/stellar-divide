@@ -15,6 +15,7 @@ var wait := 0:
 			wait = value
 			queue_redraw()
 var _cost := 0
+var _core := 0
 var _tier := ""
 
 
@@ -27,10 +28,11 @@ func _init() -> void:
 		add_theme_stylebox_override(state, Style.framed("button" if state == "normal" else "button_" + state, 14, 9))
 
 
-func set_up(label_: String, picture: Texture2D, cost := 0, tier := "") -> void:
+func set_up(label_: String, picture: Texture2D, cost := 0, tier := "", core := 0) -> void:
 	label = label_
 	icon = picture
 	_cost = cost
+	_core = core
 	_tier = tier
 
 
@@ -39,6 +41,10 @@ func _draw() -> void:
 	var shade := Style.MUTED if disabled else Style.GOLD_BRIGHT
 	if _cost > 0:
 		_write(face, str(_cost), size.y - 6.0, shade)
+	if _core > 0:
+		var at := Vector2(9, size.y - 6.0)
+		draw_string_outline(face, at, str(_core), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 6, Style.NIGHT)
+		draw_string(face, at, str(_core), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Style.MUTED if disabled else Style.CORE)
 	if key != "":
 		draw_string_outline(face, Vector2(9, 19), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 6, Style.NIGHT)
 		draw_string(face, Vector2(9, 19), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, shade)
