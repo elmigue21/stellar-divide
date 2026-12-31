@@ -95,7 +95,7 @@ static func color_of(side: int) -> Color:
 	return Color.from_hsv(fmod(0.6 + side * 0.381966, 1.0), 0.75, 0.9) if side >= 0 else Color(0.35, 0.8, 0.85)
 
 
-static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
+static func make(def_id: StringName, defs: Defs, side: int, left := Defs.FULL) -> EntityView:
 	var view := EntityView.new()
 	var paint := material(color_of(side))
 	var gray := material(Color(0.45, 0.47, 0.5))
@@ -106,7 +106,7 @@ static func make(def_id: StringName, defs: Defs, side: int) -> EntityView:
 	view.side = side
 	view.weapon = defs.weapon(def_id)
 	view.head = defs.head(def_id)
-	var has_model := view._use_model(def_id, side, def)
+	var has_model := view._use_model(Defs.deposit_look(def_id, left), side, def)
 	if has_model and (def.has("mobile") or def.has("tower")):
 		var tower: StringName = def.get("tower", def_id)
 		var walker: StringName = def.get("mobile", def_id)
@@ -311,6 +311,7 @@ func take_over(from: EntityView) -> void:
 	_heading = from._heading
 	_aim = from._heading
 	_felt = from._felt
+	set_hovered(from._hovered)
 
 
 ## Its crew pulls: it comes up a little further with every heave and settles in between.

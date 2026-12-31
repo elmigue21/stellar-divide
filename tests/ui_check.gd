@@ -116,6 +116,7 @@ func _play() -> void:
 		return
 	await _shortcuts(game, sim)
 	await _click_all_over(game, sim)
+	await _dig_out(game, sim)
 	await _controls(game, sim)
 	await _battle(game, sim)
 	_check_sounds()
@@ -149,6 +150,30 @@ func _click_all_over(game: Node, sim: Sim) -> void:
 	await _key(KEY_ESCAPE)
 	await _shot("k7_menu")
 	await _key(KEY_ESCAPE)
+
+
+## A deposit looks emptier the more is taken, and can still be clicked when nothing is left.
+func _dig_out(game: Node, sim: Sim) -> void:
+	var free: Array = sim.entities.values().filter(func(e: Entity) -> bool: return e.def_id == &"deposit" \
+			and not sim.structures.any(func(other: Entity) -> bool: return other != e and other.pos.distance_to(e.pos) < 1.0))
+	var home: Vector2 = _own(sim, &"human_command_nexus")[0].pos
+	free.sort_custom(func(a: Entity, b: Entity) -> bool: return a.pos.distance_to(home) < b.pos.distance_to(home))
+	var deposit: Entity = free[0]
+	var scout := sim.spawn(&"human_interceptor", 0, deposit.pos + Vector2(4, -3))
+	scout.max_hp = 100000.0
+	scout.hp = scout.max_hp
+	var before := deposit.stock
+	game.rig.look_at_spot(deposit.pos)
+	for left in [2, 1, 0]:
+		deposit.stock = deposit.def.stock * left / 3.0
+		await _until(func() -> bool: return Session.state.entities[deposit.id].left == left, "%d thirds left" % left)
+		await _frames(30)
+		var under: int = game.entity_at(game.rig.camera.unproject_position(Vector3(deposit.pos.x, 0.2, deposit.pos.y)))
+		check(under == deposit.id
+				or game.selection.is_unit(under), "it can still be clicked")
+		await _shot("k8_deposit_%d" % left)
+	deposit.stock = before
+	sim.remove(scout.id)
 
 
 func _hit(game: Node, id: int, screen: Vector2) -> float:

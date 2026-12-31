@@ -10,6 +10,9 @@ const DEPOSITS: Dictionary[StringName, Dictionary] = {
 	&"worldcore": {name = "Worldcore", stock = 8000.0, rich = 2.0, holds = "core"},
 }
 
+## How a deposit looks: this when it is full, down to 0 when nothing is left.
+const FULL := 3
+
 var units: Dictionary = {}
 var buildings: Dictionary = {}
 var upgrades: Dictionary = {}
@@ -19,6 +22,16 @@ var specials: Dictionary = {}
 var weapons: Dictionary = {}
 ## Where each unit's neck is, seen from the side: forwards, up, how far it leans forwards, and how big the head is.
 var heads: Dictionary = {}
+
+
+## Which look fits the share of a deposit that is left, 0 to 1.
+static func look_left(share: float) -> int:
+	return ceili(clampf(share, 0.0, 1.0) * FULL)
+
+
+## The model of a deposit with that much left.
+static func deposit_look(id: StringName, left: int) -> StringName:
+	return id if left >= FULL else StringName("%s_%d" % [id, left])
 
 
 static func load_all() -> Defs:

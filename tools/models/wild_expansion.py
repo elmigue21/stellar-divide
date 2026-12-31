@@ -7,6 +7,7 @@ from .human_expansion import HOT, MAGENTA, VIOLET, gem
 from .human_vanguard import TEAM, at
 from .sculpt import (FIBRE, METAL, T, block, bump, cells, cylinder, ellipsoid, hexa, length, made_of, metal, mix, noise, over, sculpture, shine, smax, smin,
                      spline, step, tubes, turned, weathered)
+from .wild import dimmed
 from .wild_beasts import AMBER, blade, carapace, plated, resin
 
 BASALT, STONE, BRONZE, SIGN = (hexa(c) for c in ("322d38", "566064", "a87a36", "ffeec0"))
@@ -32,9 +33,9 @@ def plasma(c, hot, scale=9.0):
     c.glow = mix(mix(hexa("4a08a8").expand(len(c.p), 3), hexa("c02cff").expand(len(c.p), 3), step(0.10, 0.50, heat)), HOT.expand(len(c.p), 3), step(0.55, 1.0, heat))
 
 
-@sculpture
-def core_deposit(m):
-    """A crater of cracked black rock with Corepower welling up through it."""
+def crater(m, left):
+    """A crater of cracked black rock with Corepower welling up through it, until it runs dry."""
+    swell = (0, 0.66, 0.84, 1)[left]
     m.scale = 3.0, 3.0, 3.0
     m.reach = 1.2
     seams = lambda p: (lambda c: c[1] - c[0])(cells(torch.stack([p[:, 0], p[:, 1] * 0.15, p[:, 2]], 1) + 0.035 * noise(p, 9, 2)[:, None], 6.5))
@@ -43,6 +44,8 @@ def core_deposit(m):
     def ground(p):
         r = flat(p)
         high = 0.105 * step(0.44, 0.24, r) - 0.060 * step(0.19, 0.10, r) + 0.030 * (noise(p * T(1, 0, 1), 8, 3) - 0.4)
+        if left < 3:
+            high = (high - 0.018 * (3 - left) * step(0.26, 0.12, r)).clamp(min=0.006)
         return smax(smax((p[:, 1] - high) * 0.80, r - edge(p), 0.03), -0.02 - p[:, 1], 0.004)
 
     def crust(c):
@@ -58,10 +61,11 @@ def core_deposit(m):
     def well(p):
         d = None
         for x, y, z, r in blobs:
-            b = length(p - T(x, y, z)) - r
+            b = length(p - T(x * swell, y * swell - 0.060 * (1 - swell), z * swell)) - r * swell
             d = b if d is None else smin(d, b, 0.05)
         return d
-    m.part("Body", "Core", well, lambda c: plasma(c, step(0.02, 0.17, c.p[:, 1]) * 0.75 + 0.1, 12), 520, lambda p: 0.012 * noise(p, 16, 3), 140, 1.3)
+    if left:
+        m.part("Body", "Core", well, lambda c: plasma(c, step(0.02, 0.17, c.p[:, 1]) * 0.75 + 0.1, 12), 520, lambda p: 0.012 * noise(p, 16, 3), 140, 1.3)
     # Slabs heaved up round it
     for n, (a, r, high, wide, lean) in enumerate(((0.2, 0.235, 0.150, 0.085, 30), (0.95, 0.225, 0.105, 0.070, 38), (1.75, 0.240, 0.190, 0.080, 26), (2.55, 0.225, 0.120, 0.075, 40), (3.3, 0.245, 0.165, 0.090, 28), (4.05, 0.225, 0.100, 0.070, 42), (4.75, 0.240, 0.175, 0.078, 30), (5.55, 0.230, 0.115, 0.066, 36))):
         place = lambda p, a=a, r=r, l=lean: turned(turned(p, (r * cos(a), 0.030, r * sin(a)), 0, -a * 180 / pi, 0), (0, 0, 0), 0, 0, -l)
@@ -79,11 +83,35 @@ def core_deposit(m):
             c.glow = MAGENTA * (inside * (0.40 * step(0.13, 0.02, q[:, 1]) + 0.8 * step(0.10, 0.03, second - first)))[:, None]
         m.part("Body", "Rock", slab, paint, 110, lambda p: 0.014 * noise(p, 20, 4), 110)
     for n, (a, r, high, thick, lean) in enumerate(((0.58, 0.290, 0.150, 0.030, 26), (0.75, 0.330, 0.090, 0.021, 38), (2.15, 0.295, 0.165, 0.032, 22), (3.72, 0.300, 0.140, 0.029, 28), (3.95, 0.340, 0.085, 0.020, 40), (5.15, 0.300, 0.150, 0.030, 24), (5.30, 0.345, 0.080, 0.019, 40))):
+        if left == 0 or n % 3 and left < 2 or n % 3 == 1 and left < 3:
+            continue  # taken
         gem(m, r * cos(a), r * sin(a), high, thick, lean * sin(a), -lean * cos(a), 25 * n, 0.045)
     for n in range(9):
         a, r, size = 0.4 + 0.7 * n, 0.385 + 0.030 * (n * 7 % 3 - 1), 0.030 + 0.008 * (n * 5 % 3)
         stone = lambda p, a=a, r=r, s=size, n=n: turned(p, (r * cos(a), 0.012, r * sin(a)), 31 * n, 50 * n, 17 * n)
         m.part("Body", "Rock", lambda p, f=stone, s=size: smax(f(p).abs().amax(1) - s, f(p).abs() @ T(0.6, 0.6, 0.6) - s, 0.006), charred, 34, lambda p: 0.010 * noise(p, 24, 3))
+    if left < 3:
+        dimmed(m, (0.0, 0.50, 0.80)[left])
+
+
+@sculpture
+def core_deposit(m):
+    crater(m, 3)
+
+
+@sculpture
+def core_deposit_2(m):
+    crater(m, 2)
+
+
+@sculpture
+def core_deposit_1(m):
+    crater(m, 1)
+
+
+@sculpture
+def core_deposit_0(m):
+    crater(m, 0)
 
 
 def old_stone(c, colour=STONE):
@@ -111,9 +139,9 @@ def signs(u, v, size):
     return step(0.35, 0.65, lines) * inside
 
 
-@sculpture
-def worldcore(m):
-    """A violet sun in the ring its makers built for it, long since broken."""
+def broken_ring(m, left):
+    """A violet sun in the ring its makers built for it, long since broken. It burns down to a cinder."""
+    size = (0.42, 0.62, 0.82, 1)[left]
     m.scale = 3.0, 3.0, 3.0
     m.reach = 1.25
     heart = T(0, 0.700, 0)
@@ -140,7 +168,7 @@ def worldcore(m):
         q = p - heart
         d = length(q)
         u = q / d.clamp(min=0.01)[:, None]
-        return (d - 0.142 - 0.040 * (noise(u, 2.6, 3) - 0.45) - 0.020 * noise(u, 7, 2)) * 0.75
+        return (d - 0.142 * size - 0.040 * size * (noise(u, 2.6, 3) - 0.45) - 0.020 * size * noise(u, 7, 2)) * 0.75
 
     def burning(c):
         q = c.p - heart
@@ -148,7 +176,7 @@ def worldcore(m):
         plasma(c, 0.62 + 0.45 * flares + 0.12 * c.n[:, 1], 9)
     m.part("Body", "Core", sun, burning, 700, None, 130, 1.5)
     # Splinters of the first crystal, circling
-    for n in range(11):
+    for n in range(0, 11, (11, 4, 2, 1)[left]):
         a, tilt = 2 * pi * n / 11, (n * 5 % 7 - 3) / 3
         r, high = 0.232 + 0.022 * (n % 3), 0.034 + 0.014 * (n * 3 % 4)
         here = lambda p, a=a, r=r, t=tilt, n=n: turned(p, (r * cos(a), 0.700 + 0.105 * t, r * sin(a)), 40 * n, 70 * n, 20 + 55 * t)
@@ -204,6 +232,32 @@ def worldcore(m):
             c.glow = MAGENTA * line[:, None]
         m.part("Body", "Stone", lambda p, h=horn, f=square: h(f(p)), paint, 210, lambda p, f=f: 0.007 * noise(p * T(1, 0.5, 1), 22, 3) - 0.005 * step(0.0075, 0.005, f(p)[:, 2].abs()), 130)
         m.part("Body", "Stone", lambda p, f=f: block(f(p) - T(0.355, 0.070, 0), (0.066, 0.055, 0.074), 0.024, (0.15, 0.15)), lambda c: old_stone(c, STONE * 0.8), 60, lambda p: 0.006 * noise(p, 26, 3))
+    if left == 0:
+        for part in m.parts:
+            if part.material == "Core":
+                part.paint = charred
+    if left < 3:
+        dimmed(m, (0.0, 0.45, 0.75)[left])
+
+
+@sculpture
+def worldcore(m):
+    broken_ring(m, 3)
+
+
+@sculpture
+def worldcore_2(m):
+    broken_ring(m, 2)
+
+
+@sculpture
+def worldcore_1(m):
+    broken_ring(m, 1)
+
+
+@sculpture
+def worldcore_0(m):
+    broken_ring(m, 0)
 
 
 @sculpture

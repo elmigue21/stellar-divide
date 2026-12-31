@@ -114,7 +114,7 @@ func _check(id: String, unit_class: String, building: Dictionary, radius := 0.0)
 	_expect(loose <= MAX_LOOSE, "%d loose nodes" % loose)
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
 	_expect(bounds.position.y > -0.02 and (bounds.position.y < 0.05 or unit_class in ["flyer", "air"] or hovers and bounds.position.y < 0.3), "doesn't stand on the ground")
-	if id in ["deposit", "core_deposit", "worldcore"] or id.begins_with("alien"):
+	if id.trim_suffix("_" + id.right(1)) in ["deposit", "core_deposit", "worldcore"] or id in ["deposit", "core_deposit", "worldcore"] or id.begins_with("alien"):
 		_expect(not materials.has("Team"), "neutral, shouldn't have Team")
 	else:
 		_expect(materials.has("Team") and materials.Team.albedo_color.is_equal_approx(Color.WHITE), "no white Team material")

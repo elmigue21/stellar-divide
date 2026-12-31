@@ -22,9 +22,26 @@ def rock(c, colour=hexa("7c7468")):
     c.rough = torch.full((len(c.p),), 0.95)
 
 
-@sculpture
-def deposit(m):
-    """Crystals that broke through the rock, brightest at the roots."""
+def dimmed(m, share):
+    """Takes away light from everything on a model."""
+    for part in m.parts:
+        def paint(c, before=part.paint):
+            before(c)
+            c.glow = c.glow * share
+        part.paint = paint
+
+
+# What is left of each crystal when a deposit has been dug at. Below 0.6 its top has been broken off; 0 is gone.
+LEFT = {
+    3: [1] * 15,
+    2: [0.55, 1, 0.42, 1, 0.38, 1, 0.45, 1, 0, 1, 1, 0, 1, 1, 0],
+    1: [0.27, 0.32, 0.25, 0.30, 0.75, 0.40, 1, 0.35, 0, 0, 1, 0, 0, 1, 0],
+    0: [0.14, 0.18, 0, 0.17, 0.20, 0.26, 0, 0, 0.24, 0, 0, 0, 0, 0, 0],
+}
+
+
+def crystals(m, left):
+    """Crystals that broke through the rock, brightest at the roots. The fewer are left, the deeper the hole."""
     m.scale = 3.0, 3.0, 3.0
     m.reach = 1.2
     ring = lambda p: length(p[:, [0, 2]])
@@ -36,10 +53,14 @@ def deposit(m):
             q = turned(p, (x, y, z), 17 * k, 40 * k, 23 * k)
             cut = torch.stack([q[:, 0].abs(), q[:, 1].abs() * 1.25, q[:, 2].abs(), (q.abs() @ T(0.62, 0.62, 0.62))], 1).amax(1) - r
             d = cut if d is None else smin(d, cut, 0.025)
+        if left < 3:
+            d = smax(d, (0.13, 0.18, 0.21)[2 - left] - length((p - T(0, 0.20, 0)) * T(1, 1.15, 1)) + 0.03 * noise(p, 16, 2), 0.012)
         return smax(d - 0.03 * noise(p, 7, 3) + 0.012, -p[:, 1], 0.006) * 0.85
     m.part("Body", "Rock", stones, lambda c: (rock(c), over(c, step(0.60, 0.72, noise(c.p, 13, 3)) * step(0.10, 0.03, c.p[:, 1]) * step(0.36, 0.22, ring(c.p)) * 0.9, shine, CRYSTAL * 0.8)), 760, lambda p: 0.016 * noise(p, 18, 4), 150)
 
-    def crystal(x, z, high, r, rx, rz, turn, tris=60):
+    def crystal(x, z, high, r, rx, rz, turn, share, tris=60):
+        broken = share < 0.6
+        high = high * share
         gem = lambda p: turned(p, (x, 0.0, z), rx, turn, rz)
 
         def side(q):
@@ -49,6 +70,9 @@ def deposit(m):
         def shape(p):
             q = gem(p)
             s = side(q)
+            if broken:
+                rough = 0.05 * (cells(q * T(1, 0.2, 1), 22)[2] - 0.5) + 0.35 * q[:, 0]
+                return smax(smax(s - r * 0.86, (q[:, 1] - high + rough) * 0.8, 0.0015), -q[:, 1], 0.002)
             taper = r * (0.80 + 0.22 * (q[:, 1] / high).clamp(0, 1))
             return smax(smax(s - taper, (s * 1.0 + (q[:, 1] - high + 0.35 * q[:, 0]) * 0.55) * 0.86, 0.0015), -q[:, 1], 0.002)
 
@@ -64,7 +88,48 @@ def deposit(m):
         m.part("Body", "Crystal", shape, paint, tris, lambda p: 0.0035 * cells(gem(p) * T(1, 0.32, 1), 15)[2] + 0.002 * noise(p, 50, 2), density=1.1)
     for k, (x, z, high, r, rx, rz) in enumerate(((0.00, 0.00, 0.520, 0.082, 4, -5), (0.105, 0.075, 0.400, 0.064, 17, -20), (-0.105, 0.070, 0.430, 0.066, 15, 17), (0.075, -0.120, 0.375, 0.062, -20, -14), (-0.095, -0.095, 0.355, 0.056, -19, 20),
                                                     (0.235, -0.020, 0.265, 0.046, -4, -36), (0.02, 0.210, 0.285, 0.048, 32, -3), (-0.235, -0.010, 0.250, 0.044, 0, 34), (-0.02, -0.235, 0.245, 0.044, -35, 5), (0.205, 0.190, 0.190, 0.036, 32, -30), (-0.200, 0.200, 0.180, 0.034, 32, 31), (0.215, -0.215, 0.170, 0.032, -34, -31), (-0.215, -0.190, 0.165, 0.032, -30, 33), (0.335, 0.090, 0.120, 0.025, 10, -30), (-0.10, 0.345, 0.115, 0.024, 26, 12))):
-        crystal(x, z, high, r, rx, rz, 25 * k)
+        if LEFT[left][k]:
+            crystal(x, z, high, r, rx, rz, 25 * k, LEFT[left][k])
+    # Splinters that nobody picked up
+    for k in range((5, 9, 7, 0)[left]):
+        a, r, size = 0.5 + 2.4 * k, 0.30 + 0.035 * (k % 4), 0.022 + 0.006 * (k * 5 % 3)
+        chip = lambda p, a=a, r=r, k=k: turned(p, (r * cos(a), 0.016, r * sin(a)), 35 * k, 67 * k, 80 + 20 * k)
+
+        def glassy(c):
+            c.albedo = mix(hexa("1648c8").expand(len(c.p), 3), hexa("8cc4ff").expand(len(c.p), 3), noise(c.p, 30, 2))
+            c.rough = torch.full((len(c.p),), 0.15)
+            c.glow = CRYSTAL * (0.15 + 0.25 * noise(c.p, 24, 2))[:, None]
+        m.part("Body", "Crystal", lambda p, f=chip, s=size: (lambda q: ((q[:, 0].abs() + q[:, 1].abs() * 0.45 + q[:, 2].abs()) - s) * 0.68)(f(p)), glassy, 24)
+    if left == 0:
+        for part in m.parts:
+            def spent(c, before=part.paint, gem=part.material == "Crystal"):
+                before(c)
+                if gem:  # What is still in there is cloudy and worthless.
+                    c.albedo = mix(c.albedo, hexa("6f7176").expand(len(c.p), 3) * (0.7 + 0.6 * noise(c.p, 26, 3))[:, None], torch.full((len(c.p),), 0.93))
+                    c.rough = torch.full((len(c.p),), 0.6)
+            part.paint = spent
+    if left < 3:
+        dimmed(m, (0.0, 0.75, 0.9)[left])
+
+
+@sculpture
+def deposit(m):
+    crystals(m, 3)
+
+
+@sculpture
+def deposit_2(m):
+    crystals(m, 2)
+
+
+@sculpture
+def deposit_1(m):
+    crystals(m, 1)
+
+
+@sculpture
+def deposit_0(m):
+    crystals(m, 0)
 
 
 def chitin(c):

@@ -17,6 +17,8 @@ var _behind := 0.0
 ## For each side: what it can see now and which `arrivals` it was told of, and where the buildings it remembers stand.
 var _seen: Array[Dictionary] = []
 var _remembered: Array[Dictionary] = []
+## How much each side knows to be left of the deposits, by id. Whatever isn't in here is full.
+var _told_left: Array[Dictionary] = []
 var _told_defeated: Dictionary[int, bool] = {}
 var _told_end := false
 
@@ -26,6 +28,7 @@ func _init(sim_: Sim) -> void:
 	for side in sim.sides:
 		_seen.append({})
 		_remembered.append({})
+		_told_left.append({})
 
 
 func advance(delta: float) -> void:
@@ -98,6 +101,7 @@ func _send_positions() -> void:
 						pos = e.pos, finished = e.finished, airborne = e.airborne,
 						fresh = e.arrivals > 0 or sim.tick - e.born <= POSITION_STEPS * 2})
 			if e.kind == Entity.Kind.DEPOSIT:
+				_tell_left(side.id, e)
 				continue
 			if not packed.has(e.id):
 				packed[e.id] = Snapshot.pack(e, sim.map.size)
@@ -109,6 +113,14 @@ func _send_positions() -> void:
 	for list: Array[Entity] in [sim.units, sim.structures]:
 		for e in list:
 			e.fired = false
+
+
+## Everyone knows where the deposits are, but only who is there sees how much has been taken.
+func _tell_left(side_id: int, deposit: Entity) -> void:
+	var left := Defs.look_left(deposit.stock / deposit.def.stock)
+	if left != _told_left[side_id].get(deposit.id, Defs.FULL) and sim.is_visible(side_id, deposit.pos):
+		_told_left[side_id][deposit.id] = left
+		outgoing.emit(side_id, &"event", {type = &"left", id = deposit.id, left = left})
 
 
 ## Tells a side about things that have left its sight, died in view, or turned out to be gone.

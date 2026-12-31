@@ -5,6 +5,8 @@ extends RefCounted
 signal shown(id: int)
 signal gone(id: int, died: bool)
 signal fired(id: int)
+## Less is left of a deposit than it looked like.
+signal mined(id: int)
 signal refused(reason: String)
 signal side_defeated(side: int)
 ## A player left and a computer plays on for them.
@@ -40,6 +42,8 @@ class Seen:
 	var carrying := false
 	var working := false
 	var roots := 0
+	## For deposits: how full it looks, as in Defs.look_left.
+	var left := Defs.FULL
 	var tick := -1
 	## Recent [time, position] pairs, oldest first.
 	var samples: Array[Array] = []
@@ -121,6 +125,10 @@ func _apply_event(event: Dictionary) -> void:
 			e.samples = [[now, event.pos]]
 			entities[e.id] = e
 			shown.emit(e.id)
+		&"left":
+			if entities.has(event.id):
+				entities[event.id].left = event.left
+				mined.emit(event.id)
 		&"remember":
 			if entities.has(event.id):
 				entities[event.id].remembered = true

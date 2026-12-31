@@ -1254,6 +1254,11 @@ A cluster of tall blue crystals growing out of rock.
 7. Grey rock at the foot
 8. Wider than tall
 
+It empties in steps, each its own model: `deposit_2` (two thirds or less) has the tallest crystals broken off, `deposit_1`
+(a third or less) is mostly stumps and splinters in a deeper hole, and `deposit_0` (nothing) is bare rock round a few grey
+stumps. `core_deposit_2` to `_0` do the same: the pool sinks and dims, and in the end the crater is cold. The sun of
+`worldcore_2` to `_0` burns down to a cinder.
+
 ## Humans: later buildings (`Human - Buildings.png`)
 
 ### `human_core_extractor`, Planetary Core Extractor

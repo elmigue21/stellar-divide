@@ -66,6 +66,9 @@ func _ready() -> void:
 	Session.session_ended.connect(_leave)
 	state.shown.connect(_show)
 	state.gone.connect(_hide)
+	state.mined.connect(func(id: int) -> void:
+		_show(id)
+		_shots.quake(_views[id].position, _views[id].radius * 0.8, 0.7))
 	state.fired.connect(func(id: int) -> void:
 		if _views.has(id):
 			_views[id].attacked())
@@ -490,7 +493,7 @@ func _on_screen(id: int) -> Vector2:
 
 func _show(id: int) -> void:
 	var e := state.entities[id]
-	var view := EntityView.make(e.def_id, defs, e.side)
+	var view := EntityView.make(e.def_id, defs, e.side, e.left)
 	if _views.has(id):
 		view.take_over(_views[id])
 		_views[id].queue_free()
