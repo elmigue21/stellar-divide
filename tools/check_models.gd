@@ -3,11 +3,11 @@
 extends SceneTree
 
 const DIR := "res://assets/models/"
-const PARTS: Array[String] = ["Body", "Turret", "LegL", "LegR", "ArmL", "ArmR", "Hammer"]
+const PARTS: Array[String] = ["Body", "Turret", "LegL", "LegR", "ArmL", "ArmR", "Hammer", "WingL", "WingR", "Rotor_1", "Rotor_2", "Rotor_3", "Rotor_4", "Prop_1", "Prop_2"]
 ## Four legs or two arms and two legs, a body, and a turret or rider on top.
 const MAX_NODES := 6
 ## Workers that are machines or hover, known by their wheels or fins. Their joints may hang from each other.
-const MACHINE := "^(Body|Arm|Fore|Tool|Claw[LR]|Drill|Winch|Track[LR]|Wheel_[FB][LR][1-9]?|Fin_[LR][1-9])$"
+const MACHINE := "^(Body|Arm|Fore|Tool|Claw[LR]|Drill|Winch|Track[LR]|Wheel_[FB][LR][1-9]?|Fin_[LR][1-9]|Rotor_[1-4])$"
 const MAX_MACHINE_NODES := 16
 ## Cloth, hair, chains and the like that the game swings: Loose_<Kind>_<number>, hanging from a rigid node.
 const MAX_LOOSE := 4
@@ -19,13 +19,14 @@ const GRID := 160
 const CLASSES := {
 	"worker": [0.7, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.3, 1.7, 0.6], "beast": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
 	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
-	"flyer": [1.6, 2.4, 1.0],
+	"flyer": [1.6, 2.4, 1.0], "air": [0.6, 3.4, 1.0], "nest": [1.2, 2.2, 1.4],
 }
 ## Thin things that rise over the body and don't make it any bigger: a radio mast, pylons, antlers, a flag.
-const GEAR := {"human_rifleman": 0.2, "human_aegis": 0.1, "elf_ironbark": 0.1, "orc_gretchin_raider": 0.1}
+const GEAR := {"human_rifleman": 0.2, "human_aegis": 0.1, "elf_ironbark": 0.1, "orc_gretchin_raider": 0.1,
+	"dwarf_build_rig": 0.7, "orc_boma_rig": 0.7, "orc_grot_hauler": 0.4, "human_survey_scout": 0.4}
 const EXTRA_CLASS := {
 	"elf_lifebloom": "sprout", "orc_drop_pod": "pod", "alien_small": "light", "alien_large": "beast",
-	"alien_wraith": "beast", "alien_hive": "beast", "alien_ray": "flyer",
+	"alien_wraith": "beast", "alien_hive": "beast", "alien_ray": "flyer", "alien_nest": "nest",
 	"dwarf_stonebreaker_cannon_mobile": "walking_tower", "dwarf_stormhammer_battery_mobile": "walking_tower",
 }
 
@@ -41,7 +42,8 @@ func _init() -> void:
 	print("%-34s %5s %5s %4s %5s  %-18s %s" % ["model", "tris", "nodes", "mats", "team", "size x/y/z", "result"])
 	for id: String in ids:
 		problems.clear()
-		var line := _check(id, EXTRA_CLASS.get(id, list.units.get(id, {}).get("class", "")), list.buildings.get(id, {}))
+		var line := _check(id, EXTRA_CLASS.get(id, list.units.get(id, {}).get("class", "")), list.buildings.get(id, {}),
+				list.units.get(id, {}).get("radius", 0.0) if list.units.get(id, {}).get("class", "") == "air" else 0.0)
 		print("%-34s %s  %s" % [id, line, "PASS" if problems.is_empty() else "FAIL: " + "; ".join(problems)])
 		failed += int(not problems.is_empty())
 	print("%d of %d models pass" % [ids.size() - failed, ids.size()])
@@ -53,7 +55,7 @@ func _expect(ok: bool, problem: String) -> void:
 		problems.append(problem)
 
 
-func _check(id: String, unit_class: String, building: Dictionary) -> String:
+func _check(id: String, unit_class: String, building: Dictionary, radius := 0.0) -> String:
 	var path := DIR + id + ".glb"
 	if not ResourceLoader.exists(path):
 		problems.append("missing")
@@ -66,8 +68,8 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	var body := AABB()
 	var bounds := AABB()
 	var loose := 0
-	var machine := parts.any(func(part: Node) -> bool: return part.name.begins_with("Wheel_") or part.name.begins_with("Fin_"))
-	var hovers := parts.any(func(part: Node) -> bool: return part.name.begins_with("Fin_"))
+	var machine := parts.any(func(part: Node) -> bool: return part.name.begins_with("Wheel_") or part.name.begins_with("Track") or part.name.begins_with("Fin_") or (unit_class == "worker" and part.name.begins_with("Rotor_")))
+	var hovers := parts.any(func(part: Node) -> bool: return part.name.begins_with("Fin_") or part.name.begins_with("Rotor_"))
 	var machine_name := RegEx.create_from_string(MACHINE)
 	var loose_name := RegEx.create_from_string("^Loose_[A-Z][a-z]+_[1-9]$")
 	for part: MeshInstance3D in parts:
@@ -111,8 +113,8 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 	_expect(parts.size() - loose <= (MAX_MACHINE_NODES if machine else MAX_NODES), "%d rigid nodes" % (parts.size() - loose))
 	_expect(loose <= MAX_LOOSE, "%d loose nodes" % loose)
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
-	_expect(bounds.position.y > -0.02 and (bounds.position.y < 0.05 or unit_class == "flyer" or hovers and bounds.position.y < 0.3), "doesn't stand on the ground")
-	if id == "deposit" or id.begins_with("alien"):
+	_expect(bounds.position.y > -0.02 and (bounds.position.y < 0.05 or unit_class in ["flyer", "air"] or hovers and bounds.position.y < 0.3), "doesn't stand on the ground")
+	if id in ["deposit", "core_deposit", "worldcore"] or id.begins_with("alien"):
 		_expect(not materials.has("Team"), "neutral, shouldn't have Team")
 	else:
 		_expect(materials.has("Team") and materials.Team.albedo_color.is_equal_approx(Color.WHITE), "no white Team material")
@@ -124,7 +126,7 @@ func _check(id: String, unit_class: String, building: Dictionary) -> String:
 		var highest: float = limits[1] * (1.1 if id.begins_with("orc") or id.begins_with("elf") else 1.0) + float(GEAR.get(id, 0.0))
 		_expect(bounds.end.y >= lowest and bounds.end.y <= highest, "height %.2f" % bounds.end.y)
 		# Packs and shoulders may overhang the collision circle, but not by much.
-		var reach: float = limits[2] * (2.0 if id.begins_with("orc") else 1.75)
+		var reach: float = (radius if radius > 0.0 else limits[2]) * (2.0 if id.begins_with("orc") else 1.75)
 		for edge: float in [-body.position.z, body.end.z, -body.position.x, body.end.x]:
 			_expect(edge <= reach, "body reaches %.2f" % edge)
 	else:

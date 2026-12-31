@@ -40,6 +40,23 @@ A worker whose model has `Wheel_*`, `Track*` or `Fin_*` nodes moves by `src/ui/m
 
 `tests/machines.gd` has plain stand-ins with these parts for the tests.
 
+## What flies
+
+Aircraft and winged creatures move by `src/ui/flyer_motion.gd`. The game puts them up in the air, so a model stands with its lowest point at about y = 0, nose towards +X. Every part's origin is its joint, and parts sit directly under the model.
+
+| Part | What it does |
+|---|---|
+| `Body` | Banks into turns, noses down to speed up and up to brake, bobs, kicks back with every shot, spins down when it dies |
+| `WingL`, `WingR` | Beat around x from the shoulder on creatures, only flex on machines. The origin is where the wing meets the body. -Z is left |
+| `Rotor_1` to `Rotor_4` | Spin around y: lift fans |
+| `Prop_1`, `Prop_2` | Spin around x: propellers and jet fans that show |
+| `Turret` | Turns towards the target |
+| `Jet_1` to `Jet_4` | Empty, at the middle of an exhaust; the flame points along -X and is as wide as the scale of the empty in metres |
+| `Muzzle_1` to `Muzzle_4` | Empty, where shots or bombs leave |
+| `Loose_*` | Tails, ribbons, ropes and flags, as on the ground |
+
+The Engineer Drone has `Rotor_*` too, but moves as a worker that hovers.
+
 ## Loose parts
 
 Capes, beards and the like are `Loose_<Kind>_<n>` nodes, hung on `Body` or another rigid node with their origin where they are attached. Their second UV runs along y from 0 there to 1 at the free end. `src/ui/loose_parts.gd` swings them as a two-link pendulum: they trail, overshoot and settle, stay out of the body, get pushed by knees, and lie on the ground when their wearer falls. `KINDS` there says how stiff and how light each kind is.

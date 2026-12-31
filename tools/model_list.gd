@@ -6,7 +6,7 @@ extends RefCounted
 const RACES: Array[String] = ["human", "elf", "dwarf", "orc", "alien"]
 ## Models with no unit or building entry of their own.
 const EXTRAS := {
-	"human": ["human_rally_flag", "deposit"],
+	"human": ["human_rally_flag", "deposit", "core_deposit", "worldcore", "ancient_beacon"],
 	"elf": ["elf_lifebloom"],
 	"dwarf": [],
 	"orc": ["orc_drop_pod"],
