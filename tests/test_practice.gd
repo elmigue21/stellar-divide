@@ -110,6 +110,10 @@ func test_a_sandbox_starts_with_one_of_each_building(t: T) -> void:
 					var apart := (e.pos - other.pos).abs()
 					t.ok(e == other or maxf(apart.x, apart.y) >= (e.def.size + other.def.size) / 2.0 + 1.0, "room to walk between %s and %s" % [e.def_id, other.def_id])
 			t.eq(sim.structures.filter(func(e: Entity) -> bool: return e.side == 1).size(), 1, "only for whoever asked")
+			for id: StringName in defs.ids_for(race, &"building"):
+				if defs.building(id).role == "core":
+					var under := Construction.deposit_at(sim, World.of(sim, 0, id)[0].pos, 3)
+					t.ok(under != null and under.def_id == &"core_deposit", "%s: Corepower comes out of a deposit" % race)
 			var before := sim.sides[0].ore
 			World.run(sim, 3.0)
 			t.ok(mine.all(func(e: Entity) -> bool: return e.connected), "%s: all of it works" % race)

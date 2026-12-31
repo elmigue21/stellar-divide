@@ -57,18 +57,25 @@ static func help(sim: Sim, side_id: int, what: Variant, on: Variant) -> String:
 static func set_up(sim: Sim, side_id: int) -> void:
 	var side := sim.sides[side_id]
 	var home := sim.map.starts[side_id]
-	var ore: Entity = null
-	for e in sim.near(home, 40.0):
-		if e.kind == Entity.Kind.DEPOSIT and (ore == null or e.pos.distance_to(home) < ore.pos.distance_to(home)):
-			ore = e
+	var ore := _nearest(sim, home, &"deposit")
+	var core := _nearest(sim, home, &"core_deposit")
 	for id: StringName in sim.defs.buildings:
 		var def := sim.defs.building(id)
 		if def.race != String(side.race) or def.role == "town_hall":
 			continue
-		var spot := ore.pos if def.role == "resource" and ore != null else _room_for(sim, side, int(def.size), home, ore)
+		var under: Entity = {"resource": ore, "core": core}.get(def.role)
+		var spot := under.pos if under != null else _room_for(sim, side, int(def.size), home, ore)
 		if spot != Vector2.INF:
 			sim.spawn(id, side_id, spot)
 	Construction.clear_ground(sim)
+
+
+static func _nearest(sim: Sim, home: Vector2, kind: StringName) -> Entity:
+	var best: Entity = null
+	for e in sim.near(home, 60.0):
+		if e.def_id == kind and (best == null or e.pos.distance_to(home) < best.pos.distance_to(home)):
+			best = e
+	return best
 
 
 ## The nearest spot to its hall with room to walk all round it, clear of the way to the crystals.

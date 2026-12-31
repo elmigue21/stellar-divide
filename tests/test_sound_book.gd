@@ -22,7 +22,8 @@ func test_every_unit_has_its_sounds(t: T) -> void:
 	var book := SoundBook.new(defs)
 	for id: StringName in defs.units:
 		var def := defs.unit(id)
-		_check_attack(t, book, defs, id)
+		if def.has("damage"):
+			_check_attack(t, book, defs, id)
 		t.ok(book.sounds.has(book.death(id)), "%s dies with %s" % [id, book.death(id)])
 		t.ok(book.sounds.has(book.step(id)), "%s steps with %s" % [id, book.step(id)])
 		if def["class"] in ["heavy", "mech"] and def.race != "alien":

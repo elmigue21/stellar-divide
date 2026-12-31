@@ -14,6 +14,36 @@
 			"attack": ["You want me to fight?", "Wrench it is!", "This voids the warranty."]
 		}
 	},
+	"human_engineer_drone": {
+		"voice": {
+			"sex": "man",
+			"age": "20s",
+			"pitch": "high",
+			"pace": "quick",
+			"mood": "eager remote operator",
+			"acting": "A young technician flying a drone from a chair somewhere safe; keen, a little nasal, talks to the machine as if it could hear him."
+		},
+		"lines": {
+			"select": ["Four rotors, one claw.", "Drone's up.", "What's broken this time?"],
+			"move": ["Flying there now.", "Watch the paint.", "Over the top."],
+			"attack": ["It's a repair drone!", "Claw out, then.", "That's coming out of my pay."]
+		}
+	},
+	"human_survey_scout": {
+		"voice": {
+			"sex": "woman",
+			"age": "20s",
+			"pitch": "middle",
+			"pace": "brisk",
+			"mood": "restless explorer",
+			"acting": "A woman in her twenties who drives too fast and enjoys it; bright, dry, always looking at the horizon."
+		},
+		"lines": {
+			"select": ["Engine's warm.", "Where's the edge of the map?", "Scout, listening."],
+			"move": ["Wheels down, going.", "Never been there.", "I'll have a look."],
+			"attack": ["With what, the antenna?", "I'm fast, not brave.", "Fine. Ramming speed."]
+		}
+	},
 	"human_vanguard": {
 		"voice": {
 			"sex": "man",
@@ -179,6 +209,36 @@
 			"attack": ["Face the light!", "Judged and found wanting.", "Break upon my shield!"]
 		}
 	},
+	"human_interceptor": {
+		"voice": {
+			"sex": "woman",
+			"age": "30s",
+			"pitch": "middle",
+			"pace": "fast",
+			"mood": "cool fighter pilot",
+			"acting": "A woman in her thirties, a fighter pilot; clipped, calm and sure of herself, half a smile behind the mask."
+		},
+		"lines": {
+			"select": ["On station.", "Sky's clear. For now.", "Interceptor, go."],
+			"move": ["Banking.", "New heading.", "Burners lit."],
+			"attack": ["Tally one.", "Lining up.", "Guns, guns."]
+		}
+	},
+	"human_thunderhawk": {
+		"voice": {
+			"sex": "man",
+			"age": "40s",
+			"pitch": "low",
+			"pace": "steady",
+			"mood": "unhurried gunship captain",
+			"acting": "A man in his forties, captain of a gunship; deep, slow and warm, never raises his voice because he never has to."
+		},
+		"lines": {
+			"select": ["Gunship standing by.", "Pods are full.", "Say where."],
+			"move": ["Coming around.", "Nice and easy.", "Moving the big bird."],
+			"attack": ["Rockets away.", "Clear the ground.", "That whole hill? Sure."]
+		}
+	},
 	"elf_worker": {
 		"voice": {
 			"sex": "woman",
@@ -192,6 +252,36 @@
 			"select": ["The soil is awake.", "What shall we grow?", "Little roots, listen."],
 			"move": ["Lightly, lightly.", "Where the moss leads.", "I'll tend to it."],
 			"attack": ["Thorns, if I must.", "Leave my garden!", "Even petals can sting."]
+		}
+	},
+	"elf_grove_tender": {
+		"voice": {
+			"sex": "woman",
+			"age": "ageless",
+			"pitch": "middle",
+			"pace": "slow",
+			"mood": "gentle gardener",
+			"acting": "An ageless woman who tends wounded trees; soft, airy and patient, as if speaking to a seedling."
+		},
+		"lines": {
+			"select": ["What has wilted?", "I hear the roots ache.", "All things mend."],
+			"move": ["Between the leaves.", "I follow the sap.", "Gently, there."],
+			"attack": ["Must I tear?", "Thorns, then.", "Forgive me, little one."]
+		}
+	},
+	"elf_seed_carrier": {
+		"voice": {
+			"sex": "woman",
+			"age": "young",
+			"pitch": "high",
+			"pace": "light",
+			"mood": "hopeful wanderer",
+			"acting": "A young elven woman carrying something precious; light, breathy, full of wonder, half singing."
+		},
+		"lines": {
+			"select": ["A forest, asleep.", "Where shall it wake?", "It stirs."],
+			"move": ["On the wind.", "Far from home.", "It longs for soil."],
+			"attack": ["The seed must not fall!", "If I must.", "Shield it."]
 		}
 	},
 	"elf_thornling": {
@@ -359,6 +449,36 @@
 			"attack": ["Take a deep breath!", "Three big puffs!", "Rot is patient."]
 		}
 	},
+	"elf_skyreaver": {
+		"voice": {
+			"sex": "woman",
+			"age": "ageless",
+			"pitch": "high",
+			"pace": "fast",
+			"mood": "sharp hunter",
+			"acting": "A lean, quick creature given a voice; thin, sharp and precise, each word bitten off."
+		},
+		"lines": {
+			"select": ["I see every wing.", "The sky is mine.", "Hungry."],
+			"move": ["On four wings.", "Faster than wind.", "There."],
+			"attack": ["Pluck it down.", "Thorns fly.", "Mine!"]
+		}
+	},
+	"elf_sporewing": {
+		"voice": {
+			"sex": "man",
+			"age": "old",
+			"pitch": "low",
+			"pace": "very slow",
+			"mood": "drowsy giant",
+			"acting": "A great old moth, dreamy and drowsy; low, soft, almost all breath, with long pauses."
+		},
+		"lines": {
+			"select": ["The dust is ready.", "I dreamed of you.", "Softly now."],
+			"move": ["I drift.", "Toward the light.", "Let the air carry me."],
+			"attack": ["Breathe it in.", "Sleep below.", "Let it snow."]
+		}
+	},
 	"dwarf_worker": {
 		"voice": {
 			"sex": "man",
@@ -372,6 +492,36 @@
 			"select": ["Aye, what's broken?", "Hammer's warm, lad!", "Who bent me chisel?"],
 			"move": ["Aye, aye, I'm walkin'!", "Mind yer toes!", "Stone won't cut itself."],
 			"attack": ["I'll hammer yer nose flat!", "Off me scaffold!", "Right, now I'm cross!"]
+		}
+	},
+	"dwarf_ore_mule": {
+		"voice": {
+			"sex": "man",
+			"age": "50s",
+			"pitch": "low",
+			"pace": "slow",
+			"mood": "stubborn carter",
+			"acting": "A stout dwarf in his fifties who drives a cart; gravelly northern hill accent, stubborn, always complaining of the load."
+		},
+		"lines": {
+			"select": ["She'll take more yet.", "Load her up!", "What's the haul?"],
+			"move": ["Slow and full.", "Mind the springs!", "Rollin', rollin'."],
+			"attack": ["Wi' a cart?!", "Run 'em over, then.", "Tip it on 'em!"]
+		}
+	},
+	"dwarf_build_rig": {
+		"voice": {
+			"sex": "woman",
+			"age": "40s",
+			"pitch": "middle",
+			"pace": "brisk",
+			"mood": "bossy foreman",
+			"acting": "A dwarf woman in her forties who runs a building site; loud, bossy, northern hill accent, used to being heard over hammers."
+		},
+		"lines": {
+			"select": ["Rope's tight!", "Who drew this plan?", "Rig's ready."],
+			"move": ["Swingin' over!", "Make way below!", "Feet down there, boys."],
+			"attack": ["Drop the hook on 'em!", "This is a crane!", "Heads up, ye swine!"]
 		}
 	},
 	"dwarf_ironguard": {
@@ -524,6 +674,36 @@
 			"attack": ["Both barrels, ye dogs!", "Ha! Flatten the lot!", "Give 'em the mountain!"]
 		}
 	},
+	"dwarf_stormwing": {
+		"voice": {
+			"sex": "man",
+			"age": "30s",
+			"pitch": "middle",
+			"pace": "fast",
+			"mood": "reckless flyer",
+			"acting": "A young, reckless dwarf pilot; rough hill accent, laughing into the wind, half deaf from the noise."
+		},
+		"lines": {
+			"select": ["Can't hear ye! Go on!", "Runes are buzzin'!", "Higher than any mine!"],
+			"move": ["Hold yer beard!", "Into the wind!", "Up she goes!"],
+			"attack": ["Lightnin', lads!", "Clip his wings!", "Zap the beggar!"]
+		}
+	},
+	"dwarf_iron_leviathan": {
+		"voice": {
+			"sex": "man",
+			"age": "60s",
+			"pitch": "very low",
+			"pace": "slow",
+			"mood": "proud admiral",
+			"acting": "An old dwarf admiral on his own bridge; very deep, slow, dignified hill accent, proud of every rivet."
+		},
+		"lines": {
+			"select": ["Admiral on the bridge.", "All boilers sound.", "She was my father's."],
+			"move": ["Ahead, slow.", "Bring her about.", "Let them see us come."],
+			"attack": ["Load the great gun.", "Fire when ye like.", "Bury that wall."]
+		}
+	},
 	"dwarf_stonebreaker_cannon_mobile": {
 		"voice": {
 			"sex": "man",
@@ -567,6 +747,51 @@
 			"select": ["What? WHAT?", "Me small. Me mean.", "Me bite you!"],
 			"move": ["Run! Run!", "Me go! Me go!", "Gah! Movin'!"],
 			"attack": ["Stab! Stab! Stab!", "Me get 'im!", "Die, big 'un!"]
+		}
+	},
+	"orc_worker": {
+		"voice": {
+			"sex": "man",
+			"age": "20s",
+			"pitch": "high",
+			"pace": "fast",
+			"mood": "greedy scavenger",
+			"acting": "A small, greedy orc behind the wheel of a buggy; brutish and hoarse but quick, snatching at every word."
+		},
+		"lines": {
+			"select": ["Mine! Found it!", "What we steal?", "Claws itchy!"],
+			"move": ["Go go go!", "Bumpy! Hah!", "Shiny over there!"],
+			"attack": ["Pinch 'im!", "Take 'is teeth!", "Scrap 'im!"]
+		}
+	},
+	"orc_grot_hauler": {
+		"voice": {
+			"sex": "man",
+			"age": "40s",
+			"pitch": "very low",
+			"pace": "slow",
+			"mood": "surly driver",
+			"acting": "A heavy, surly orc who hauls loads all day; brutish, very deep, grunting between words."
+		},
+		"lines": {
+			"select": ["Big load. Big pay.", "Hrrm. What.", "Is full yet?"],
+			"move": ["Truck go.", "Outta road!", "Hrrgh. Fine."],
+			"attack": ["Bite 'em, truck!", "Under da wheels!", "Horns first!"]
+		}
+	},
+	"orc_boma_rig": {
+		"voice": {
+			"sex": "man",
+			"age": "30s",
+			"pitch": "low",
+			"pace": "brisk",
+			"mood": "gleeful wrecker",
+			"acting": "A gleeful orc in a crane he painted himself; brutish, throaty, laughs when things fall over."
+		},
+		"lines": {
+			"select": ["Grab wot?", "Boss need buildin'?", "Big hook! Hah!"],
+			"move": ["Swing wide!", "Tracks rollin'!", "Comin', boss!"],
+			"attack": ["Grab 'is head!", "Squeeze 'im!", "Up you go! Hah!"]
 		}
 	},
 	"orc_gorefang": {
@@ -719,6 +944,36 @@
 			"attack": ["Eat 'em, girl!", "Bite! Shoot! Bite!", "RAAH! All of it!"]
 		}
 	},
+	"orc_skyrippa": {
+		"voice": {
+			"sex": "man",
+			"age": "20s",
+			"pitch": "middle",
+			"pace": "bellowing",
+			"mood": "mad pilot",
+			"acting": "A mad orc pilot strapped to an engine; brutish, screaming over the wind and loving it."
+		},
+		"lines": {
+			"select": ["No brakes!", "Too much engine! Hah!", "Up! Up! Up!"],
+			"move": ["WAAH, fast!", "Hang on to somethin'!", "Straight on!"],
+			"attack": ["Rip da wings!", "Got teeth in front!", "Shoot it! Shoot it!"]
+		}
+	},
+	"orc_dreadzepplin": {
+		"voice": {
+			"sex": "man",
+			"age": "50s",
+			"pitch": "very low",
+			"pace": "slow",
+			"mood": "gloating bombardier",
+			"acting": "A fat old orc captain leaning over the rail; brutish, very deep and slow, gloating."
+		},
+		"lines": {
+			"select": ["Bag's full. Bombs too.", "Look at 'em. Tiny.", "Who gets presents?"],
+			"move": ["Float over there.", "Slow is scary.", "Drift on."],
+			"attack": ["Bombs down!", "Catch! Hah hah!", "Make big hole!"]
+		}
+	},
 	"human_announcer": {
 		"voice": {
 			"sex": "woman",
@@ -731,7 +986,7 @@
 		"lines": {
 			"under_attack": ["Our units are under attack."],
 			"base_attack": ["Our base is under attack."],
-			"low_minerals": ["Not enough minerals."],
+			"low_minerals": ["Not enough ore."],
 			"limit_reached": ["We're at our limit."],
 			"idle_worker": ["A worker is idle."],
 			"built": ["Building complete."],
@@ -755,7 +1010,7 @@
 		"lines": {
 			"under_attack": ["Our kin are under attack."],
 			"base_attack": ["They burn our home!"],
-			"low_minerals": ["We need more minerals."],
+			"low_minerals": ["We need more ore."],
 			"limit_reached": ["The grove is full."],
 			"idle_worker": ["A gardener is resting."],
 			"built": ["It has taken root."],
@@ -803,7 +1058,7 @@
 		"lines": {
 			"under_attack": ["They hit us! Hit back!"],
 			"base_attack": ["Camp's burnin'! Move!"],
-			"low_minerals": ["No minerals! Dig!"],
+			"low_minerals": ["No ore! Dig!"],
 			"limit_reached": ["Too many! No room!"],
 			"idle_worker": ["Who's sleepin'? Up!"],
 			"built": ["It's down! Hah!"],

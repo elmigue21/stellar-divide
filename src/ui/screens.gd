@@ -3,7 +3,7 @@ extends CenterContainer
 ## The objectives, the scoreboard and the list of shortcuts, shown one at a time over the battle.
 
 const TITLES := {&"goals": "Objectives", &"scores": "Scoreboard", &"help": "Shortcuts"}
-const TALLY := {trained = "Trained", lost = "Lost", felled = "Felled", built = "Built", razed = "Razed", mined = "Minerals"}
+const TALLY := {trained = "Trained", lost = "Lost", felled = "Felled", built = "Built", razed = "Razed", mined = "Ore"}
 
 var _selection: Selection
 var _shown: StringName = &""

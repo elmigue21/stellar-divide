@@ -41,7 +41,7 @@ def place(name):
         return "light", [LANDS["light"]], True
     owner = max((id_ for id_ in WEAPONS if name == id_ or name.startswith(id_ + "_")), key=len, default="")
     weapon = WEAPONS.get(owner, {})
-    size = {"worker": "light"}.get(UNITS.get(owner, {}).get("class", "mech"), UNITS.get(owner, {}).get("class", "mech"))
+    size = {"worker": "light", "air": "heavy"}.get(UNITS.get(owner, {}).get("class", "mech"), UNITS.get(owner, {}).get("class", "mech"))
     if name == owner and "shot" in weapon:
         if weapon["shot"] in ("rocket", "shell"):
             size = "mech"

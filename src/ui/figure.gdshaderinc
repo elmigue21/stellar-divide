@@ -80,9 +80,11 @@ void vertex() {
 		TANGENT = fore * TANGENT;
 	} else if (bend.w > 3.5) {
 		// The front, side and back root reach, take hold and pull in turn; near the stem they hardly move.
-		float grip = smoothstep(build.w * 0.16, build.w, length(VERTEX.xz));
+		float hold = abs(build.w);
+		float grip = smoothstep(hold * 0.16, hold, length(VERTEX.xz));
 		float way = atan(abs(VERTEX.z), VERTEX.x);
-		float at = fract(bend.x + (way < 0.75 ? 0.0 : way < 2.0 ? 1.0 / 3.0 : 2.0 / 3.0));
+		// An insect has only a front and a back leg here, stepping by turns.
+		float at = fract(bend.x + (build.w < 0.0 ? (VERTEX.x > 0.0 ? 0.0 : 0.5) : way < 0.75 ? 0.0 : way < 2.0 ? 1.0 / 3.0 : 2.0 / 3.0));
 		float u = max(0.0, at * 2.0 - 1.0);
 		float along = at < 0.5 ? 1.0 - 4.0 * at : mix(-1.0, 1.0, u * u * (3.0 - 2.0 * u));
 		VERTEX += (vec3(bend.y * along, bend.z * sin(PI * u), 0.0) + build.xyz) * grip;

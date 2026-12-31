@@ -2,6 +2,14 @@
 
 A multiplayer RTS made with Godot 4.8 (standard edition).
 
+Two resources pay for everything. **Ore** lies next to every start and at more places around the map. **Corepower**, the violet one, lies further out, with aliens around most of it; stronger units, aircraft and upgrades need it. In the middle of the map is the Worldcore, the richest source of all, with the strongest aliens on top of it.
+
+- **Supply**: soldiers take up room, war machines more. Halls and supply buildings make room, up to 80 for an army; workers have their own limit of 16.
+- **Workers** come in three kinds each: one that mines and builds, and two that do one thing better, such as carrying more, building faster, repairing, scouting or, for the elves, planting a seed where no root has grown. Damaged machines and buildings can be repaired (**R**, or right-click them).
+- **Aircraft** fly over rock, woods and rivers. Only some units and towers can shoot at them.
+- **Ancient beacons** belong to whoever stands at them alone for eight seconds, until someone else does. They pay a little of both resources and show the land around.
+- **Woods and rivers** block the way like rock does; rivers have fords.
+
 | Race | Builds by | Special |
 |---|---|---|
 | Humans | Workers raise it; more workers are faster | Rally flags strengthen infantry nearby |
@@ -19,7 +27,7 @@ After getting new models, open it in the editor once (or run `godot --headless -
 - To see games from the internet in the list too, someone has to run the small [list server](server/README.md) and put its address in `project.godot`.
 - Hosts you have joined before stay on the first screen, so you type an address only once.
 - **Add computer** in the lobby gives you computer opponents or allies; the host picks their race, team and level. **Easy** thinks slower, keeps a small army and first attacks after 7 minutes; **Normal** attacks after four and a half; **Hard** has no limits and attacks as soon as its army is big enough. All of them play by your rules.
-- Playing without other people, **Esc**, then **Place an attack dummy**, gives you something to attack that never falls. **Start sandbox** in the lobby begins with one of each of your buildings, unlimited minerals, instant building and instant training; the same menu switches each shortcut on or off, and **Respawn the aliens** fills their camps again.
+- Playing without other people, **Esc**, then **Place an attack dummy**, gives you something to attack that never falls. **Start sandbox** in the lobby begins with one of each of your buildings, unlimited Ore and Corepower, instant building and instant training; the same menu switches each shortcut on or off, and **Respawn the aliens** fills their camps again.
 - A computer takes over for a player who disconnects.
 - Starting alone gives you a match with no opponent that never ends, handy for trying things out.
 
@@ -28,10 +36,11 @@ After getting new models, open it in the editor once (or run `godot --headless -
 | Left-click, drag | Select |
 | Shift + left-click | Add to or remove from the selection |
 | Double-click, or Ctrl + left-click | Select everything of that kind on the screen |
-| Right-click | Move (green marker), attack (red), mine or help build (gold), or set a rally point |
+| Right-click | Move (green marker), attack (red), mine, help build or repair (gold), or set a rally point |
 | M, A, D, Z, then left-click | Move, attack-move, defend a place, patrol to it and back |
 | G, then left-click a friend | Guard that unit or building |
 | S, X | Stop, hold position |
+| R, then left-click | Repair a building or machine, with workers selected |
 | Q W E R T | Skills of the selected units |
 | Q W E R T, A S D F G, Z X C V B | The buttons of the selected building, as they lie on the keyboard |
 | Shift or Ctrl + a training button | Fill the queue |

@@ -199,6 +199,7 @@ var _on_fours := false
 var _lying := 0.0
 ## Creeps on roots instead of walking: how far out they hold the ground, or 0 for legs.
 var _roots := 0.0
+var _insect := false
 ## How far what it carries turns as it falls, so as to lie on the ground instead of in it.
 var _droop := 0.4
 static var _droops := {}
@@ -276,10 +277,11 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 		_only = 1
 	loose = LooseParts.new(model)
 	if _has_legs:
-		# Legs stand; roots spread much wider than they are high.
+		# Legs stand; roots spread much wider than they are high, and insects have many legs in each part.
 		var box: AABB = _legs[0].mesh.get_aabb()
-		if box.size.x > box.size.y * 2.0:
+		if box.size.x > box.size.y * 2.0 or weapon.get("many_legs", false):
 			_roots = 0.6 * maxf(-box.position.x, box.end.x)
+			_insect = weapon.get("many_legs", false)
 	for i in 2:
 		if _legs[i] != null:
 			_bends[i] = LegJoints.of(_legs[i].mesh)
@@ -915,8 +917,8 @@ func _step(i: int, at: float, planted: float, reach: float, hips: Vector3, alert
 ## Lets the three roots of one side reach out, take hold and pull in turn. They hold on while the body dips and lunges.
 func _creep(i: int, at: float, reach: float, hips: Vector3) -> void:
 	_legs[i].transform = _rest[_legs[i]]
-	_legs[i].set_instance_shader_parameter("bend", Vector4(at, reach * _going, _leg * 0.6 * _going, 4.0))
-	_legs[i].set_instance_shader_parameter("build", Vector4(-hips.x, -hips.y, -hips.z, _roots))
+	_legs[i].set_instance_shader_parameter("bend", Vector4(at, reach * _going, _leg * (0.2 if _insect else 0.6) * _going, 4.0))
+	_legs[i].set_instance_shader_parameter("build", Vector4(-hips.x, -hips.y, -hips.z, -_roots if _insect else _roots))
 
 
 ## The angle forwards from straight down.
@@ -1125,7 +1127,7 @@ func _wilt() -> void:
 	for leg in _legs:
 		leg.transform = _rest[leg]
 		leg.set_instance_shader_parameter("bend", Vector4(0, 0, 0, 4.0))
-		leg.set_instance_shader_parameter("build", Vector4(0, 0, 0, _roots))
+		leg.set_instance_shader_parameter("build", Vector4(0, 0, 0, -_roots if _insect else _roots))
 
 
 ## All four legs give way, its chest drops, and it rolls onto its side and lies there.

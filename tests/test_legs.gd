@@ -18,9 +18,9 @@ func _bent(view: EntityView, leg: MeshInstance3D, points: PackedVector3Array) ->
 	var out := PackedVector3Array()
 	if bend.w > 3.5:
 		for p in points:
-			var grip := smoothstep(build.w * 0.16, build.w, Vector2(p.x, p.z).length())
+			var grip := smoothstep(absf(build.w) * 0.16, absf(build.w), Vector2(p.x, p.z).length())
 			var way := atan2(absf(p.z), p.x)
-			var at := fposmod(bend.x + (0.0 if way < 0.75 else 1.0 / 3.0 if way < 2.0 else 2.0 / 3.0), 1.0)
+			var at := fposmod(bend.x + ((0.0 if p.x > 0.0 else 0.5) if build.w < 0.0 else 0.0 if way < 0.75 else 1.0 / 3.0 if way < 2.0 else 2.0 / 3.0), 1.0)
 			var u := maxf(0.0, at * 2.0 - 1.0)
 			var step := Vector3(bend.y * (1.0 - 4.0 * at if at < 0.5 else lerpf(-1.0, 1.0, u * u * (3.0 - 2.0 * u))), bend.z * sin(PI * u), 0)
 			out.append(place * (p + (step + Vector3(build.x, build.y, build.z)) * grip))

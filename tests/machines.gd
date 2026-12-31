@@ -3,16 +3,18 @@ extends RefCounted
 ## Plain stand-ins for the workers' models, with the parts that docs/animation-standard.md asks for.
 
 
-## A view that wears a stand-in, for "human", "dwarf" or "elf".
+## A view that wears a stand-in, for "human", "dwarf", "elf" or "drone".
 static func view(race: String) -> EntityView:
 	var worker := EntityView.new()
 	worker.radius = 0.4
-	worker.wear(make(race), Defs.load_all().unit(StringName("%s_worker" % race)))
+	worker.wear(make(race), Defs.load_all().unit(&"human_engineer_drone" if race == "drone" else StringName("%s_worker" % race)))
 	worker._ring = worker._extra(EntityView._ring_mesh(0.55), EntityView.material(Color.WHITE, true), Vector3(0, 0.06, 0))
 	return worker
 
 
 static func make(race: String) -> Node3D:
+	if race == "drone":
+		return _drone()
 	var model := Node3D.new()
 	var plate := EntityView.material({"human": Color("d8dee6"), "dwarf": Color("6b5a48"), "elf": Color("e6dcc0")}[race])
 	var dark := EntityView.material(Color("33363c"))
@@ -57,6 +59,24 @@ static func make(race: String) -> Node3D:
 		for side: float in [-1.0, 1.0]:
 			var claw := _add(tool, "Claw%s" % ("L" if side < 0.0 else "R"), null, dark, Vector3(0, 0, 0.04 * side))
 			_add(claw, "Finger", EntityView._box(Vector3(0.2, 0.06, 0.035)), plate, Vector3(0.1, 0, 0))
+	return model
+
+
+## Everything in one body whose own zero is on the ground, carried by four fans.
+static func _drone() -> Node3D:
+	var model := Node3D.new()
+	var plate := EntityView.material(Color("d8dee6"))
+	var body := _add(model, "Body", _ball(Vector3(0.7, 0.4, 0.5)), plate, Vector3.ZERO)
+	var hull := ArrayMesh.new()
+	var tool := SurfaceTool.new()
+	tool.append_from((body as MeshInstance3D).mesh, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.7, 0)))
+	tool.commit(hull)
+	(body as MeshInstance3D).mesh = hull
+	for i in 4:
+		_add(model, "Rotor_%d" % (i + 1), EntityView._box(Vector3(0.4, 0.02, 0.05)), plate, Vector3(0.35 - 0.7 * (i / 2), 0.94, -0.39 + 0.78 * (i % 2)))
+	var arm := _add(model, "Arm", null, plate, Vector3(0.2, 0.6, 0))
+	var fore := _add(arm, "Fore", null, plate, Vector3(0.24, 0, 0))
+	_add(fore, "Tool", null, plate, Vector3(0.15, -0.2, 0))
 	return model
 
 

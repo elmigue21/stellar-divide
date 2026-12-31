@@ -187,6 +187,32 @@ func test_crawlers_haul_with_a_winch(t: T) -> void:
 	view.free()
 
 
+func test_drones_hang_on_their_fans(t: T) -> void:
+	var view := Machines.view("drone")
+	t.ok(view.motion is MachineMotion, "a machine")
+	var fan := _part(view, "Rotor_1")
+	_run(view, 0.5, 0.0)
+	var was := fan.basis
+	_run(view, DT, 0.0)
+	t.ok(was.x.angle_to(fan.basis.x) > 0.2, "its fans spin")
+	t.near(fan.basis.y.normalized().y, 1.0, 0.05, "flat")
+	var bob := _range(view, 3.0, 0.0, func() -> float: return _at(view, "Body", Vector3(0, 0.7, 0)).y)
+	t.ok(bob.y - bob.x > 0.03 and bob.y - bob.x < 0.3, "it bobs, %.2f" % (bob.y - bob.x))
+	_run(view, 1.0, 4.0)
+	t.ok(_part(view, "Body").basis.x.y < -0.05, "it tips into its flight")
+	t.near(_at(view, "Body", Vector3(0, 0.7, 0)).y, 0.7, 0.15, "without dropping")
+	var arm := _range(view, 2.0, 0.0, func() -> float: return _part(view, "Arm").basis.x.y, true)
+	t.ok(arm.y - arm.x > 0.2, "it works with its arm, %.2f" % (arm.y - arm.x))
+	view.die()
+	_run(view, 1.2, 0.0)
+	var low := _at(view, "Body", Vector3(0, 0.5, 0)).y
+	t.ok(low < 0.2 and low > -0.15, "and drops when it dies, %.2f" % low)
+	var spun := fan.basis
+	_run(view, DT, 0.0)
+	t.ok(spun.x.angle_to(fan.basis.x) < 0.25, "its fans run down")
+	view.free()
+
+
 func test_wisps_hover(t: T) -> void:
 	var view := Machines.view("elf")
 	_run(view, 1.0, 0.0)

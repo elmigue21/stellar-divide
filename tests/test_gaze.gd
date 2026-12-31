@@ -5,7 +5,8 @@ const DT := 1.0 / 60.0
 
 
 func _fighters(defs: Defs) -> Array:
-	return defs.units.keys().filter(func(id: StringName) -> bool: return defs.unit(id).get("class") != "worker")
+	# Aircraft look where they fly, and a nest has nothing to look with.
+	return defs.units.keys().filter(func(id: StringName) -> bool: return not defs.unit(id).get("class") in ["worker", "air"] and defs.unit(id).speed > 0)
 
 
 func test_everyone_has_a_head_that_turns(t: T) -> void:

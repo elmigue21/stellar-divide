@@ -15,6 +15,7 @@ const HOVER_WEIGHT := 0.05
 ## Radians a second of a drill at work, and metres of rope each heave winds up.
 const DRILL_SPEED := 22.0
 const WOUND := 0.5
+const FAN_SPEED := 34.0
 
 ## How fast the drill turns, in radians a second.
 var spin := 0.0
@@ -22,6 +23,13 @@ var spin := 0.0
 var _wheels: Array[Node3D] = []
 var _belts: Array[MeshInstance3D] = []
 var _fins: Array[Node3D] = []
+## Fans that carry it, and how far they have turned.
+var _fans: Array[Node3D] = []
+var _fanned := 0.0
+var _fan_speed := FAN_SPEED
+## What the body turns around, and how far down it has to go before it lies on the ground.
+var _pivot := Vector3.ZERO
+var _drop := 0.0
 var _claws: Array[Node3D] = [null, null]
 ## What each claw turns around to open sideways, whichever way it points.
 var _hinges: Array[Vector3] = [Vector3.UP, Vector3.UP]
@@ -53,7 +61,8 @@ var _frame := Transform3D.IDENTITY
 static func suits(model: Node3D) -> bool:
 	return not model.find_children("Wheel_*", "Node3D", true, false).is_empty() \
 			or not model.find_children("Track*", "Node3D", true, false).is_empty() \
-			or not model.find_children("Fin_*", "Node3D", true, false).is_empty()
+			or not model.find_children("Fin_*", "Node3D", true, false).is_empty() \
+			or not model.find_children("Rotor_*", "Node3D", true, false).is_empty()
 
 
 func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapon := {}) -> void:
@@ -62,7 +71,8 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 	_wheels.assign(model.find_children("Wheel_*", "Node3D", true, false))
 	_belts.assign(model.find_children("Track*", "MeshInstance3D", true, false))
 	_fins.assign(model.find_children("Fin_*", "Node3D", true, false))
-	_hovers = not _fins.is_empty()
+	_fans.assign(model.find_children("Rotor_*", "Node3D", true, false))
+	_hovers = not _fins.is_empty() or not _fans.is_empty()
 	_joints = [model.find_child("Arm", true, false), model.find_child("Fore", true, false), model.find_child("Tool", true, false)]
 	_claws = [model.find_child("ClawL", true, false), model.find_child("ClawR", true, false)]
 	for i in 2:
@@ -74,11 +84,17 @@ func _init(model: Node3D, def: Dictionary, height: float, seed_value: int, weapo
 	for part: Node3D in [model.find_child("Bed", true, false), model.find_child("Siphon", true, false)]:
 		if part != null:
 			_riders.append(part)
-	for part: Node3D in _wheels + _fins + _joints + _claws + _riders + [_drill, _winch]:
+	for part: Node3D in _wheels + _fins + _fans + _joints + _claws + _riders + [_drill, _winch]:
 		if part != null:
 			_rest[part] = part.transform
 	weight = HOVER_WEIGHT if _hovers else WHEEL_WEIGHT if _belts.is_empty() else TRACK_WEIGHT
-	_labour = DRINK if _hovers else CLAW if _drill == null else DRILL
+	_pivot = _rest[_body].origin
+	_drop = _pivot.y - (0.24 if _hovers else _pivot.y * 0.78)
+	if _pivot.y < 0.1 and _hovers and _body is MeshInstance3D:
+		var hull: AABB = _body.mesh.get_aabb()
+		_pivot += hull.get_center()
+		_drop = maxf(0.0, _rest[_body].origin.y + hull.position.y)
+	_labour = DRINK if _hovers and _joints[0] == null else CLAW if _drill == null else DRILL
 	var front := -INF
 	var back := INF
 	for wheel in _wheels:
@@ -190,6 +206,7 @@ func _hover(delta: float, pose: Array[float], idle: float, working: bool) -> voi
 	_seat(sin(_age * 2.1) * 0.035 - (pose[5] - _squash.x * 0.4) * _unit)
 	_drinking = lerpf(_drinking, 1.0 if working else 0.0, 1.0 - exp(-delta * 7.0))
 	_beat += delta * lerpf(2.4, 9.0, _going)
+	_blow(delta)
 	for fin in _fins:
 		# They beat in a wave from front to back, and trail when it hurries.
 		var rest := _rest[fin]
@@ -198,11 +215,17 @@ func _hover(delta: float, pose: Array[float], idle: float, working: bool) -> voi
 		_mount(fin, Basis(Vector3.UP, side * 0.35 * _going) * Basis(Vector3.RIGHT, -side * flap))
 
 
+## Turns the fans, neighbours against each other.
+func _blow(delta: float) -> void:
+	_fanned = fposmod(_fanned + _fan_speed * delta, TAU)
+	for i in _fans.size():
+		_mount(_fans[i], Basis(Vector3.UP, _fanned * (1.0 if i % 2 == 0 else -1.0)))
+
+
 ## Sets the body on its springs, with everything that rides on it.
 func _seat(lift: float) -> void:
 	var upper := Basis(Vector3.UP, torso.x) * Basis(Vector3.BACK, torso.y) * Basis(Vector3.RIGHT, torso.z)
-	var pivot := _rest[_body].origin
-	_frame = Transform3D(upper, pivot + Vector3.UP * lift - upper * pivot)
+	_frame = Transform3D(upper, _pivot + Vector3.UP * lift - upper * _pivot)
 	_mount(_body)
 	for rider in _riders:
 		_mount(rider)
@@ -264,10 +287,11 @@ func _die_away(delta: float) -> void:
 		fallen -= 0.14 * sin(PI * clampf((_death - landed) / 0.22, 0.0, 1.0))
 	var sunk := clampf((_death - FALL - 0.6) / (SINK - 0.6), 0.0, 1.0)
 	_model.position = Vector3(0, -sunk * sunk * _tall * 1.2, 0)
-	var floor_at := 0.24 if _hovers else _rest[_body].origin.y * 0.78
 	var jolt := sin(_death * 40.0) * 0.06 * maxf(0.0, 1.0 - _death / 0.25)
 	torso = Vector3((0.9 if _hovers else 0.15) * fallen * _fall_side, (-0.3 if _hovers else -0.1) * fallen + jolt, (0.3 if _hovers else 0.16) * fallen * _fall_side)
-	_seat(-(_rest[_body].origin.y - floor_at) * fallen)
+	_seat(-_drop * fallen)
+	_fan_speed *= exp(-delta * 2.5)
+	_blow(delta)
 	for wheel in _wheels:
 		var rest := _rest[wheel]
 		wheel.transform = Transform3D(Basis(Vector3.RIGHT, 0.5 * fallen * signf(rest.origin.z)) * rest.basis, rest.origin * Vector3(1, 1.0 + 0.06 * fallen, 1.0 + 0.2 * fallen))
