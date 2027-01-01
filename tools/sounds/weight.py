@@ -4,7 +4,7 @@ import json
 from synth import *
 from weapons import LANDS, ROOT, WEAPONS
 
-UNITS = json.loads((ROOT / "data/units.json").read_text("utf-8"))
+UNITS = json.loads((ROOT / "data/units.json").read_text("utf-8")) | json.loads((ROOT / "data/shelved.json").read_text("utf-8"))["units"]
 ## The lowest note in Hz, seconds until it has died away to a third, and the share of the sound's energy that belongs
 ## below 150 Hz for a blow or a shot, and for a swing through the air.
 SIZES = {"light": (68, 0.034, 0.32, 0.22), "heavy": (55, 0.062, 0.5, 0.36), "mech": (45, 0.105, 0.66, 0.5)}

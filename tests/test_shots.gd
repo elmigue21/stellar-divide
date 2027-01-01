@@ -10,7 +10,7 @@ func _look(weapon: Dictionary) -> String:
 
 
 func test_everything_that_attacks_has_its_own_weapon(t: T) -> void:
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	var looks := {}
 	for table: Dictionary in [defs.units, defs.buildings]:
 		for id: StringName in table:
@@ -37,7 +37,7 @@ func test_everything_that_attacks_has_its_own_weapon(t: T) -> void:
 
 
 func test_every_shot_shows(t: T) -> void:
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	var shots := Shots.new()
 	for id: StringName in _shooters(defs):
 		var view := EntityView.make(id, defs, 0)
@@ -60,7 +60,7 @@ func test_every_shot_shows(t: T) -> void:
 
 
 func test_the_fallen_stop_shooting(t: T) -> void:
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	var shots := Shots.new()
 	var view := EntityView.make(&"human_incinerator", defs, 0)
 	shots.fire(view, view.weapon, Vector3(6, 1, 0))
@@ -75,7 +75,7 @@ func test_the_fallen_stop_shooting(t: T) -> void:
 
 
 func test_shots_leave_with_the_blow(t: T) -> void:
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	for id: StringName in [&"human_rifleman", &"human_incinerator", &"dwarf_behemoth", &"human_paladin"]:
 		var view := EntityView.make(id, defs, 0)
 		view.animate(1.0 / 60.0, 0.0)
@@ -96,7 +96,7 @@ func test_shots_leave_with_the_blow(t: T) -> void:
 
 
 func test_a_flamethrower_sweeps_while_it_burns(t: T) -> void:
-	var view := EntityView.make(&"human_incinerator", Defs.load_all(), 0)
+	var view := EntityView.make(&"human_incinerator", Defs.load_all(true), 0)
 	view.attacked()
 	var twist: Array[float] = []
 	for i in 70:
@@ -108,7 +108,7 @@ func test_a_flamethrower_sweeps_while_it_burns(t: T) -> void:
 
 
 func test_elves_and_humans_attack_as_in_their_pictures(t: T) -> void:
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	t.eq(defs.weapon(&"elf_vineweaver").shot, "arrow", "an archer")
 	t.eq(defs.weapon(&"elf_vineweaver").pose, "bow", "who draws a bow")
 	t.ok(not defs.weapon(&"elf_sylvan_stalker").has("pair"), "one blade")
@@ -123,7 +123,7 @@ func test_elves_and_humans_attack_as_in_their_pictures(t: T) -> void:
 
 ## The models follow the owner's pictures, and what they fire follows the models.
 func test_orcs_fire_what_they_carry(t: T) -> void:
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	t.eq(defs.weapon(&"orc_deadeye").shot, "bolt", "a lightning gun")
 	t.eq(defs.weapon(&"orc_boomshoota").shot, "rocket", "a rocket on the shoulder")
 	t.eq(defs.weapon(&"orc_bombardier").shot, "rocket", "a rocket under the arm")
@@ -136,7 +136,7 @@ func test_a_quake_throws_up_dirt(t: T) -> void:
 	shots.free()
 
 func test_shots_leave_from_the_end_of_the_gun(t: T) -> void:
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	for id: StringName in defs.weapons:
 		if not defs.weapon(id).has("barrel"):
 			continue

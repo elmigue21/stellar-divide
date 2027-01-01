@@ -3,7 +3,7 @@ extends RefCounted
 
 
 func _after_seeing(foes: Array, count := 8) -> Computer:
-	var sim := World.make()
+	var sim := World.make(2, [], [], true)
 	sim.spawn(&"human_vanguard", 0, Vector2(60, 60))
 	for i in count:
 		for id: StringName in foes:
@@ -48,7 +48,7 @@ func test_every_race_builds_its_vehicle_works(t: T) -> void:
 
 func test_the_works_train_what_is_needed(t: T) -> void:
 	for flying: bool in [false, true]:
-		var sim := World.make()
+		var sim := World.make(2, [], [], true)
 		sim.sides[0].ore = 100000
 		sim.sides[0].corepower = 100000
 		sim.spawn(&"human_command_nexus", 0, Vector2(30.5, 30.5))

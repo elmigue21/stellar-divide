@@ -7,7 +7,7 @@ extends RefCounted
 static func view(race: String) -> EntityView:
 	var worker := EntityView.new()
 	worker.radius = 0.4
-	worker.wear(make(race), Defs.load_all().unit(&"human_engineer_drone" if race == "drone" else StringName("%s_worker" % race)))
+	worker.wear(make(race), Defs.load_all(true).unit(&"human_engineer_drone" if race == "drone" else StringName("%s_worker" % race)))
 	worker._ring = worker._extra(EntityView._ring_mesh(0.55), EntityView.material(Color.WHITE, true), Vector3(0, 0.06, 0))
 	return worker
 
@@ -126,7 +126,7 @@ static func siege(pose: String, cooldown := 3.0, crawls := false) -> EntityView:
 	var way := -1.0 if pose == "catapult" else 1.0
 	_add(gun, "Tube", EntityView._box(Vector3(1.2, 0.12, 0.12)), plate, Vector3(0.6 * way, 0, 0))
 	_add(gun, "Muzzle_1", null, plate, Vector3(1.2 * way, 0, 0))
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	var view := EntityView.new()
 	view.radius = 1.0
 	view.weapon = {"pose": pose, "shot": "lob" if pose == "catapult" else "shell", "color": "ffffff", "speed": 15, "burst": "rock"}

@@ -3,8 +3,8 @@ extends RefCounted
 
 func test_human_roster(t: T) -> void:
 	var d := Defs.load_all()
-	t.eq(d.ids_for(&"human", &"building").size(), 14, "buildings")
-	t.eq(d.ids_for(&"human", &"unit").size(), 19, "11 on foot, 3 vehicles, 2 in the air, 3 workers")
+	t.eq(d.ids_for(&"human", &"building").size(), 13, "buildings")
+	t.eq(d.ids_for(&"human", &"unit").size(), 16, "11 on foot, 2 in the air, 3 workers")
 	t.eq(d.unit(&"human_vanguard").cost, 50, "cost")
 	t.eq(d.unit(&"human_marksman").attack, "piercing", "what it is good against")
 	t.eq(d.building(&"human_skywatch_battery").targets, "air", "air tower")
@@ -13,8 +13,8 @@ func test_human_roster(t: T) -> void:
 func test_every_race_is_complete(t: T) -> void:
 	var d := Defs.load_all()
 	for race: StringName in [&"human", &"elf", &"dwarf", &"orc"]:
-		t.eq(d.ids_for(race, &"building").size(), 16 if race == &"dwarf" else 14, "%s buildings" % race)
-		t.eq(d.ids_for(race, &"unit").size(), 19, "%s units" % race)
+		t.eq(d.ids_for(race, &"building").size(), 15 if race == &"dwarf" else 13, "%s buildings" % race)
+		t.eq(d.ids_for(race, &"unit").size(), 16, "%s units" % race)
 		t.eq(d.ids_for(race, &"upgrade").size(), 7, "%s upgrades" % race)
 
 
@@ -32,7 +32,7 @@ func test_references_exist(t: T) -> void:
 
 ## The orcs' models follow the picture in Game Mechanics, so they go by the names in it, as docs/model-descriptions.md has them.
 func test_orcs_go_by_the_names_of_their_models(t: T) -> void:
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	var heading := RegEx.create_from_string("(?m)^### `(orc_\\w+)`, (.+?)\\r?$")
 	var found := 0
 	for line in heading.search_all(FileAccess.get_file_as_string("res://docs/model-descriptions.md")):

@@ -31,6 +31,11 @@ func _init() -> void:
 		races = RACES
 	units = JSON.parse_string(FileAccess.get_file_as_string(folder + "/units.json"))
 	buildings = JSON.parse_string(FileAccess.get_file_as_string(folder + "/buildings.json"))
+	# Models of what is kept out of the game for now are looked after too.
+	if FileAccess.file_exists(folder + "/shelved.json"):
+		var shelved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/shelved.json"))
+		units.merge(shelved.units)
+		buildings.merge(shelved.buildings)
 
 
 func unit_ids(race: String) -> Array:

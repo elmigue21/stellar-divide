@@ -135,9 +135,9 @@ func test_siege_units_break_them_best(t: T) -> void:
 			var unit := sim.spawn(id, 0, MID + Vector2(0, 20))
 			if unit.def.get("damage", 0) > 0 and Combat.can_hit(unit, wall) and unit.def["class"] != "worker":
 				var worth: float = Combat.damage(sim, unit, wall) / unit.def.cooldown / (unit.def.cost + unit.def.get("core", 0))
-				if unit.def.role == "vehicle_2":
-					siege = worth
-				elif unit.def.attack != "siege":
+				if unit.def.attack == "siege":
+					siege = maxf(siege, worth)
+				else:
 					rest = maxf(rest, worth)
 			sim.remove(unit.id)
 		t.ok(siege > rest, "%s: %.4f against %.4f for the next best" % [race, siege, rest])

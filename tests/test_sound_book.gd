@@ -174,7 +174,7 @@ func test_every_unit_has_its_lines(t: T) -> void:
 
 
 func test_vehicles_roll(t: T) -> void:
-	var defs := Defs.load_all()
+	var defs := Defs.load_all(true)
 	var book := SoundBook.new(defs)
 	for id: StringName in defs.units:
 		if String(defs.unit(id).get("role", "")).begins_with("vehicle"):

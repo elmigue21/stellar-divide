@@ -34,7 +34,8 @@ static func deposit_look(id: StringName, left: int) -> StringName:
 	return id if left >= FULL else StringName("%s_%d" % [id, left])
 
 
-static func load_all() -> Defs:
+## What is in data/shelved.json is kept for later and not in the game: only tests and tools ask for it.
+static func load_all(with_shelved := false) -> Defs:
 	var d := Defs.new()
 	d.units = _read("res://data/units.json")
 	d.buildings = _read("res://data/buildings.json")
@@ -42,6 +43,11 @@ static func load_all() -> Defs:
 	d.specials = _read("res://data/specials.json")
 	d.weapons = _read("res://data/weapons.json")
 	d.heads = _read("res://data/heads.json")
+	if with_shelved:
+		var shelved := _read("res://data/shelved.json")
+		for table: StringName in shelved:
+			for id: String in shelved[table]:
+				d.get(table)[StringName(id)] = shelved[table][id]
 	return d
 
 

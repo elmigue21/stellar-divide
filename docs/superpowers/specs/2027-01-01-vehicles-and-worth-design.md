@@ -1,5 +1,7 @@
 # Siege vehicles and what units are worth
 
+**The vehicles and their factories are out of the game for now.** Their numbers are kept in `data/shelved.json`, which only tests and tools load; models, sounds and motions stay where they are. To bring them back, move the entries to `data/units.json` and `data/buildings.json`.
+
 Asked for by the owner on 1 January 2027. This is what the game does now; the numbers are in `data/units.json` and `data/buildings.json`.
 
 ## Why

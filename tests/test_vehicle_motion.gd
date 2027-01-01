@@ -198,7 +198,7 @@ func test_it_curls_up_when_it_dies(t: T) -> void:
 
 
 func test_the_fire_hogs_flame_points_where_its_gun_does(t: T) -> void:
-	var view := EntityView.make(&"orc_fire_hog", Defs.load_all(), 0)
+	var view := EntityView.make(&"orc_fire_hog", Defs.load_all(true), 0)
 	_run(view, 0.5)
 	var fires := view.blazes.filter(func(fire: Blaze) -> bool: return fire.steady)
 	t.eq(fires.size(), 1, "one pilot flame")

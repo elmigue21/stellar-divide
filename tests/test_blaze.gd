@@ -5,26 +5,26 @@ const DT := 1.0 / 60.0
 
 
 func _killa() -> EntityView:
-	return EntityView.make(&"orc_stomper", Defs.load_all(), 0)
+	return EntityView.make(&"orc_stomper", Defs.load_all(true), 0)
 
 
 func test_orc_exhausts_burn(t: T) -> void:
 	for def_id: StringName in [&"orc_stomper", &"orc_dreadmaw"]:
-		var view := EntityView.make(def_id, Defs.load_all(), 0)
+		var view := EntityView.make(def_id, Defs.load_all(true), 0)
 		t.eq(view.blazes.size(), 2, "%s has a fire in each pipe" % def_id)
 		view.animate(DT, 0.0)
 		for fire in view.blazes:
 			t.ok(fire.position.y > view.height * 0.8 and fire.position.x < -0.5, "behind its head, at %s of %.1f m" % [fire.position, view.height])
 		t.ok(view.blazes[0].position.z * view.blazes[1].position.z < 0.0, "one on each side")
 		view.free()
-	var other := EntityView.make(&"orc_gorefang", Defs.load_all(), 0)
+	var other := EntityView.make(&"orc_gorefang", Defs.load_all(true), 0)
 	t.ok(other.blazes.is_empty(), "no pipes, no fire")
 	other.free()
 
 
 func test_orc_vehicles_burn_at_their_pipes(t: T) -> void:
 	for def_id: StringName in [&"orc_fire_hog", &"orc_sky_basher"]:
-		var view := EntityView.make(def_id, Defs.load_all(), 0)
+		var view := EntityView.make(def_id, Defs.load_all(true), 0)
 		view.animate(DT, 0.0)
 		var pipes := view.blazes.filter(func(fire: Blaze) -> bool: return not fire.steady)
 		t.eq(pipes.size(), 2, "%s has a fire in each pipe" % def_id)
@@ -61,7 +61,7 @@ func test_the_fire_dies_with_it(t: T) -> void:
 
 
 func test_the_incinerators_flames_are_alive(t: T) -> void:
-	var view := EntityView.make(&"human_incinerator", Defs.load_all(), 0)
+	var view := EntityView.make(&"human_incinerator", Defs.load_all(true), 0)
 	view.animate(DT, 0.0)
 	t.eq(view.blazes.size(), 3, "two tanks and a pilot flame")
 	t.ok(view.blazes[0].position.x < 0.0, "on its back")
