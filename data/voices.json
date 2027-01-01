@@ -209,6 +209,186 @@
 			"attack": ["Face the light!", "Judged and found wanting.", "Break upon my shield!"]
 		}
 	},
+	"human_hailstorm": {
+		"voice": {
+			"sex": "woman",
+			"age": "20s",
+			"pitch": "middle",
+			"pace": "quick",
+			"mood": "gunner who counts everything",
+			"acting": "A sharp young gunner; brisk, dry, a grin under it."
+		},
+		"lines": {
+			"select": ["Barrels are cold.", "Ten thousand rounds left.", "Point me at a crowd."],
+			"move": ["Rolling.", "Keep off the road.", "Moving the storm."],
+			"attack": ["Here comes the rain!", "Thin them out!", "Everybody down!"]
+		}
+	},
+	"human_howitzer": {
+		"voice": {
+			"sex": "man",
+			"age": "50s",
+			"pitch": "low",
+			"pace": "slow",
+			"mood": "old artilleryman",
+			"acting": "A patient older gunner; gravel, half deaf, never hurries."
+		},
+		"lines": {
+			"select": ["Gun's ready.", "Give me a wall.", "Speak up, son."],
+			"move": ["Limbering up.", "Slow and steady.", "New firing line."],
+			"attack": ["Shell away!", "Bring it down.", "Cover your ears."]
+		}
+	},
+	"human_skyguard": {
+		"voice": {
+			"sex": "man",
+			"age": "30s",
+			"pitch": "middle",
+			"pace": "clipped",
+			"mood": "radar man",
+			"acting": "A tense, exact operator who watches the sky, not the road."
+		},
+		"lines": {
+			"select": ["Skies are clear.", "Watching the clouds.", "Skyguard listening."],
+			"move": ["Relocating.", "Eyes stay up.", "On the way."],
+			"attack": ["I have a lock.", "Clear the sky!", "Swat it."]
+		}
+	},
+	"elf_thornsower": {
+		"voice": {
+			"sex": "none",
+			"age": "ageless",
+			"pitch": "middle",
+			"pace": "quick",
+			"mood": "swarm creature taught a few words",
+			"acting": "A huge insect speaking elvish: dry clicks around every word, eager."
+		},
+		"lines": {
+			"select": ["Click. We listen.", "Pods ripe.", "Hungry for many."],
+			"move": ["We scuttle.", "Six feet. Go.", "Under the leaves."],
+			"attack": ["Sow them!", "Many, many thorns!", "Pierce!"]
+		}
+	},
+	"elf_bloatback": {
+		"voice": {
+			"sex": "none",
+			"age": "ageless",
+			"pitch": "low",
+			"pace": "slow",
+			"mood": "slow, swollen creature",
+			"acting": "A giant insect with a heavy spore sac: wet, deep, short of breath."
+		},
+		"lines": {
+			"select": ["So full.", "It swells.", "Mother calls?"],
+			"move": ["Carry. Carry.", "Slow feet.", "Heavy, heavy."],
+			"attack": ["Burst!", "Their walls rot!", "Out, out!"]
+		}
+	},
+	"elf_skystalk": {
+		"voice": {
+			"sex": "none",
+			"age": "ageless",
+			"pitch": "high",
+			"pace": "halting",
+			"mood": "watchful creature",
+			"acting": "A slender insect under a tall blossom: thin, whistling, always looking up."
+		},
+		"lines": {
+			"select": ["We smell wings.", "Blossom open.", "Up. Look up."],
+			"move": ["We sway.", "Quick feet.", "Follow the wind."],
+			"attack": ["Fall, wings!", "Choke the sky!", "Spores up!"]
+		}
+	},
+	"dwarf_grapeshot_wagon": {
+		"voice": {
+			"sex": "man",
+			"age": "40s",
+			"pitch": "low",
+			"pace": "booming",
+			"mood": "cheerful gunner",
+			"acting": "A round, loud dwarf who loves a full barrel."
+		},
+		"lines": {
+			"select": ["Packed to the brim!", "Four barrels, no waiting.", "Who's first?"],
+			"move": ["Mind yer toes!", "Axles turning.", "Roll her out."],
+			"attack": ["Have a mouthful!", "Sweep 'em!", "All at once, lads!"]
+		}
+	},
+	"dwarf_earthshaker": {
+		"voice": {
+			"sex": "man",
+			"age": "60s",
+			"pitch": "low",
+			"pace": "heavy",
+			"mood": "mason turned gunner",
+			"acting": "A grim old mason who knows where walls break."
+		},
+		"lines": {
+			"select": ["I know where it cracks.", "Mortar's seated.", "Aye?"],
+			"move": ["She's heavy.", "Chocks away.", "Wheels on stone."],
+			"attack": ["Down it comes!", "Shake, ye walls!", "Crack it open!"]
+		}
+	},
+	"dwarf_stormcaller": {
+		"voice": {
+			"sex": "woman",
+			"age": "40s",
+			"pitch": "low",
+			"pace": "crackling",
+			"mood": "rune smith of storms",
+			"acting": "A hard, bright dwarf who talks to thunder."
+		},
+		"lines": {
+			"select": ["The rod hums.", "Storm's in the iron.", "Smell that air?"],
+			"move": ["Under the clouds.", "Keep clear o' the rod.", "Rolling thunder."],
+			"attack": ["Strike it down!", "Out o' my sky!", "Thunder, now!"]
+		}
+	},
+	"orc_fire_hog": {
+		"voice": {
+			"sex": "man",
+			"age": "30s",
+			"pitch": "low",
+			"pace": "snorting",
+			"mood": "pyromaniac driver",
+			"acting": "A brute who laughs at flames; snorts between words."
+		},
+		"lines": {
+			"select": ["Hog's hungry!", "Smell dat oil?", "Wot burns?"],
+			"move": ["Hog runs!", "Squeal!", "Get outta da way!"],
+			"attack": ["Roast 'em!", "Burn da lot!", "More oil!"]
+		}
+	},
+	"orc_skull_hurler": {
+		"voice": {
+			"sex": "man",
+			"age": "40s",
+			"pitch": "low",
+			"pace": "slow",
+			"mood": "dim and proud catapult boss",
+			"acting": "A huge slow orc; proud of every stone."
+		},
+		"lines": {
+			"select": ["Got a big rock.", "Wot I smash?", "Arm's down, boss."],
+			"move": ["Push it!", "Heave!", "Heavy, dis."],
+			"attack": ["Catch!", "Break da wall!", "Big rock go!"]
+		}
+	},
+	"orc_sky_basher": {
+		"voice": {
+			"sex": "man",
+			"age": "20s",
+			"pitch": "middle",
+			"pace": "bellowing",
+			"mood": "shooter who hates birds",
+			"acting": "A wild orc screaming at the sky."
+		},
+		"lines": {
+			"select": ["Nuffin' flies here!", "Where's da birdies?", "Pipes is loaded!"],
+			"move": ["Chase da birdies!", "Wheels! Go!", "Lookin' up!"],
+			"attack": ["Bash da sky!", "Down ya come!", "Pluck it!"]
+		}
+	},
 	"human_interceptor": {
 		"voice": {
 			"sex": "woman",

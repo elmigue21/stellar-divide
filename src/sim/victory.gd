@@ -12,7 +12,7 @@ static func step(sim: Sim) -> void:
 	var standing: Dictionary[int, bool] = {}
 	var with_hall: Dictionary[int, bool] = {}
 	for e in sim.structures:
-		if e.kind == Entity.Kind.BUILDING and e.finished:
+		if e.kind == Entity.Kind.BUILDING and e.finished and e.def.role != "wall":
 			standing[e.side] = true
 			if e.def.role == "town_hall":
 				with_hall[e.side] = true

@@ -42,8 +42,8 @@ func _ids_sent(list: Array, map_size: int) -> Dictionary:
 func test_round_trip(t: T) -> void:
 	var sim := World.make()
 	var e := sim.spawn(&"human_breacher", 0, Vector2(12.345, 67.891))
-	e.hp = 70.0
-	e.shield = 21.0
+	e.hp = e.max_hp / 2
+	e.shield = e.shield / 2
 	e.facing = -2.0
 	var back: Dictionary = Snapshot.decode(Snapshot.encode(77, [e], 240)[0], 240)
 	t.eq(back.tick, 77, "tick")

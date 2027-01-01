@@ -7,8 +7,13 @@ const PARTS: Array[String] = ["Body", "Turret", "LegL", "LegR", "ArmL", "ArmR", 
 ## Four legs or two arms and two legs, a body, and a turret or rider on top.
 const MAX_NODES := 6
 ## Workers that are machines or hover, known by their wheels or fins. Their joints may hang from each other.
-const MACHINE := "^(Body|Arm|Fore|Tool|Claw[LR]|Drill|Winch|Track[LR]|Wheel_[FB][LR][1-9]?|Fin_[LR][1-9]|Rotor_[1-4])$"
-const MAX_MACHINE_NODES := 16
+const MACHINE := "^(Body|Arm|Fore|Tool|Claw[LR]|Drill|Winch|Track[LR]|Wheel_[FB][LR][1-9]?|Fin_[LR][1-9]|Rotor_[1-4]|Turret|Barrel|(Leg|Shin)_[LR][1-3])$"
+## Insects, whose feelers reach past their bodies.
+const FEELERS: Array[String] = ["elf_thornsower", "elf_bloatback", "elf_skystalk"]
+## The parts of a piece of wall, and how far each may reach: {name: [lowest x, highest x, lowest z, highest z]}.
+const WALL := {"Post": [-0.4, 0.4, -0.4, 0.4], "Side_E": [0.0, 0.5, -0.3, 0.3], "Side_W": [-0.5, 0.0, -0.3, 0.3], "Side_S": [-0.3, 0.3, 0.0, 0.5], "Side_N": [-0.3, 0.3, -0.5, 0.0]}
+const MAX_WALL_TRIS := 2600
+const MAX_MACHINE_NODES := 18
 ## Cloth, hair, chains and the like that the game swings: Loose_<Kind>_<number>, hanging from a rigid node.
 const MAX_LOOSE := 4
 const MAX_MATERIALS := 6
@@ -17,7 +22,7 @@ const GRID := 160
 ## Lowest and highest allowed height, and the collision radius, by unit class.
 ## Heavy troops are as big as the rest of their race; only war machines are bigger. Dwarves may be shorter, and elves and orcs taller.
 const CLASSES := {
-	"worker": [0.7, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.3, 1.7, 0.6], "beast": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0],
+	"worker": [0.7, 1.25, 0.4], "light": [1.3, 1.7, 0.4], "heavy": [1.3, 1.7, 0.6], "beast": [1.8, 2.15, 0.6], "mech": [3.3, 4.0, 1.0], "vehicle": [1.5, 2.6, 1.0],
 	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
 	"flyer": [1.6, 2.4, 1.0], "air": [0.6, 3.4, 1.0], "nest": [1.2, 2.2, 1.4],
 }
@@ -42,12 +47,16 @@ func _init() -> void:
 	print("%-34s %5s %5s %4s %5s  %-18s %s" % ["model", "tris", "nodes", "mats", "team", "size x/y/z", "result"])
 	for id: String in ids:
 		problems.clear()
-		var line := _check(id, EXTRA_CLASS.get(id, list.units.get(id, {}).get("class", "")), list.buildings.get(id, {}),
+		var line := _check(id, EXTRA_CLASS.get(id, _class_of(list.units.get(id, {}))), list.buildings.get(id, {}),
 				list.units.get(id, {}).get("radius", 0.0) if list.units.get(id, {}).get("class", "") == "air" else 0.0)
 		print("%-34s %s  %s" % [id, line, "PASS" if problems.is_empty() else "FAIL: " + "; ".join(problems)])
 		failed += int(not problems.is_empty())
 	print("%d of %d models pass" % [ids.size() - failed, ids.size()])
 	quit(1 if failed else 0)
+
+
+func _class_of(def: Dictionary) -> String:
+	return "vehicle" if String(def.get("role", "")).begins_with("vehicle") else def.get("class", "")
 
 
 func _expect(ok: bool, problem: String) -> void:
@@ -68,12 +77,15 @@ func _check(id: String, unit_class: String, building: Dictionary, radius := 0.0)
 	var body := AABB()
 	var bounds := AABB()
 	var loose := 0
-	var machine := parts.any(func(part: Node) -> bool: return part.name.begins_with("Wheel_") or part.name.begins_with("Track") or part.name.begins_with("Fin_") or (unit_class == "worker" and part.name.begins_with("Rotor_")))
+	var machine := parts.any(func(part: Node) -> bool: return part.name.begins_with("Wheel_") or part.name.begins_with("Track") or part.name.begins_with("Fin_") or part.name.begins_with("Shin_") or (unit_class == "worker" and part.name.begins_with("Rotor_")))
 	var hovers := parts.any(func(part: Node) -> bool: return part.name.begins_with("Fin_") or part.name.begins_with("Rotor_"))
 	var machine_name := RegEx.create_from_string(MACHINE)
 	var loose_name := RegEx.create_from_string("^Loose_[A-Z][a-z]+_[1-9]$")
+	var wall: bool = building.get("role", "") == "wall"
 	for part: MeshInstance3D in parts:
-		if loose_name.search(part.name):
+		if wall:
+			_check_wall(part)
+		elif loose_name.search(part.name):
 			loose += 1
 			_check_loose(part)
 		else:
@@ -118,15 +130,19 @@ func _check(id: String, unit_class: String, building: Dictionary, radius := 0.0)
 		_expect(not materials.has("Team"), "neutral, shouldn't have Team")
 	else:
 		_expect(materials.has("Team") and materials.Team.albedo_color.is_equal_approx(Color.WHITE), "no white Team material")
-		_expect(team >= MIN_TEAM, "too little team colour")
-	if unit_class:
+		_expect(team >= (0.03 if wall else MIN_TEAM), "too little team colour")
+	if wall:
+		_expect(parts.size() == WALL.size(), "%d parts" % parts.size())
+		_expect(tris.size() <= MAX_WALL_TRIS, "too many triangles")
+		_expect(bounds.end.y >= 1.6 and bounds.end.y <= 2.3, "height %.2f" % bounds.end.y)
+	elif unit_class:
 		var limits: Array = CLASSES[unit_class]
-		_expect(tris.size() <= 6000, "too many triangles")
+		_expect(tris.size() <= (6500 if unit_class == "vehicle" else 6000), "too many triangles")
 		var lowest: float = limits[0] * (0.75 if id.begins_with("dwarf") else 1.0)
 		var highest: float = limits[1] * (1.1 if id.begins_with("orc") or id.begins_with("elf") else 1.0) + float(GEAR.get(id, 0.0))
 		_expect(bounds.end.y >= lowest and bounds.end.y <= highest, "height %.2f" % bounds.end.y)
 		# Packs and shoulders may overhang the collision circle, but not by much.
-		var reach: float = (radius if radius > 0.0 else limits[2]) * (2.0 if id.begins_with("orc") else 1.75)
+		var reach: float = (radius if radius > 0.0 else limits[2]) * (2.0 if id.begins_with("orc") or id in FEELERS else 1.75)
 		for edge: float in [-body.position.z, body.end.z, -body.position.x, body.end.x]:
 			_expect(edge <= reach, "body reaches %.2f" % edge)
 	else:
@@ -137,6 +153,27 @@ func _check(id: String, unit_class: String, building: Dictionary, radius := 0.0)
 			_expect(edge <= half + 0.005, "footprint reaches %.2f of %.2f" % [edge, half])
 	return "%5d %5d %4d %4d%%  %4.2f/%4.2f/%4.2f    " % [
 		tris.size(), parts.size(), materials.size(), roundi(team * 100), bounds.size.x, bounds.size.y, bounds.size.z]
+
+
+## The ends of a wall have to meet the next piece, and nothing may stick out past them.
+func _check_wall(part: MeshInstance3D) -> void:
+	if not WALL.has(String(part.name)):
+		problems.append("unexpected node " + part.name)
+		return
+	_expect(part.transform.is_equal_approx(Transform3D.IDENTITY), part.name + " is moved or turned")
+	var box := part.mesh.get_aabb()
+	var limits: Array = WALL[String(part.name)]
+	for pair: Array in [[limits[0], box.position.x, "lowest x"], [box.end.x, limits[1], "highest x"], [limits[2], box.position.z, "lowest z"], [box.end.z, limits[3], "highest z"]]:
+		_expect(pair[0] <= pair[1] + 0.02, "%s: %s" % [part.name, pair[2]])
+	match String(part.name):
+		"Side_E":
+			_expect(box.end.x >= 0.48, "Side_E stops short")
+		"Side_W":
+			_expect(box.position.x <= -0.48, "Side_W stops short")
+		"Side_S":
+			_expect(box.end.z >= 0.48, "Side_S stops short")
+		"Side_N":
+			_expect(box.position.z <= -0.48, "Side_N stops short")
 
 
 ## The second UV set of a loose part says how far across each vertex is and how freely it swings: 0 where it is

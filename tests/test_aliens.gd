@@ -137,10 +137,11 @@ func test_upgrades_of_players_dont_leak_to_aliens(t: T) -> void:
 	var sim := World.make()
 	var alien := Aliens.spawn(sim, LARGE, Vector2(50, 50))
 	var man := sim.spawn(VANGUARD, 0, Vector2(50, 52))
+	var before := Combat.damage(sim, man, alien)
 	sim.sides[1].upgrades[&"human_weapons_1"] = true
 	sim.sides[1].upgrades[&"human_armor_1"] = true
 	t.eq(Combat.damage(sim, alien, man), 25.0, "plain damage")
-	t.eq(Combat.damage(sim, man, alien), 8.0, "no armor but its own")
+	t.eq(Combat.damage(sim, man, alien), before, "no armor but its own")
 
 
 func test_hidden_by_fog(t: T) -> void:
@@ -169,3 +170,25 @@ func test_poison_and_splash_work_on_aliens(t: T) -> void:
 	Combat.hit(sim, sim.spawn(&"elf_sporeling", 0, Vector2(50, 44)), alien)
 	t.ok(alien.poison_left > 0.0, "poisoned")
 	t.eq(sim.winner_team, -1, "aliens don't decide who wins")
+
+
+## The first real hurdle of a match: a dozen of the cheapest troops take a camp, and it costs them, but not everything.
+func test_a_first_army_clears_a_camp(t: T) -> void:
+	for race: String in ["human", "elf", "dwarf", "orc"]:
+		for den: StringName in [&"pack", &"wraiths"]:
+			var sim := World.make(2, [], [StringName(race), &"human"])
+			sim.map.camps = [Vector2(60, 40)] as Array[Vector2]
+			sim.map.dens = [den] as Array[StringName]
+			Aliens.populate(sim)
+			var army: Array[int] = []
+			for id in sim.defs.ids_for(StringName(race), &"unit"):
+				var role: String = sim.defs.unit(id).role
+				# Orcs get more than twice as many of theirs for the same Ore.
+				for i: int in {"melee_1": 18 if race == "orc" else 8, "ranged_1": 4}.get(role, 0):
+					army.append(sim.spawn(id, 0, Vector2(44 - i / 6, 36 + i % 6 + (4 if role == "ranged_1" else 0))).id)
+			sim.issue(0, {type = &"attack_move", units = army, pos = Vector2(60, 40)})
+			World.run(sim, 60.0)
+			var left := army.filter(func(id: int) -> bool: return sim.entities.has(id)).size()
+			t.ok(not sim.units.any(func(e: Entity) -> bool: return e.team == Aliens.TEAM), "%s: the %s is beaten" % [race, den])
+			t.ok(left >= army.size() * 0.4, "%s against a %s: %d of %d live" % [race, den, left, army.size()])
+			t.ok(left < army.size(), "%s: a %s is no walkover" % [race, den])

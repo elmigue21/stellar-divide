@@ -39,7 +39,7 @@ static func launch(e: Entity) -> void:
 
 static func in_reach(sim: Sim, side_id: int, pos: Vector2) -> bool:
 	return sim.near(pos, BUILD_REACH).any(func(e: Entity) -> bool:
-		return e.side == side_id and not e.airborne and e.kind in [Entity.Kind.UNIT, Entity.Kind.BUILDING])
+		return e.side == side_id and not e.airborne and e.kind in [Entity.Kind.UNIT, Entity.Kind.BUILDING] and e.def.get("role") != "wall")
 
 
 ## Whether one of this side's own buildings is already falling onto part of an area.

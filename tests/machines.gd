@@ -96,3 +96,42 @@ static func _ball(size: Vector3) -> SphereMesh:
 	ball.radius = size.x / 2.0
 	ball.height = size.y
 	return ball
+
+
+static func _swap_wheels_for_legs(model: Node3D) -> void:
+	var shell := EntityView.material(Color("2f6a5c"))
+	for wheel: Node in model.find_children("Wheel_*", "", true, false):
+		wheel.get_parent().remove_child(wheel)
+		wheel.free()
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			var hand := "%s%d" % ["L" if side < 0.0 else "R", i + 1]
+			var leg := _add(model, "Leg_" + hand, EntityView._box(Vector3(0.06, 0.06, 0.06)), shell, Vector3(0.3 - 0.3 * i, 0.3, 0.25 * side))
+			var shin := _add(leg, "Shin_" + hand, EntityView._box(Vector3(0.05, 0.05, 0.05)), shell, Vector3(0.1 - 0.1 * i, 0.3, 0.4 * side))
+			_add(shin, "Foot_" + hand, null, shell, Vector3(0.1 - 0.1 * i, -0.6, 0.3 * side))
+
+
+## A siege vehicle on wheels with a gun, or with a throwing arm that lies back.
+static func siege(pose: String, cooldown := 3.0, crawls := false) -> EntityView:
+	var model := make("human")
+	if crawls:
+		_swap_wheels_for_legs(model)
+	for spare: String in ["Arm", "Bed"]:
+		var part := model.find_child(spare, true, false)
+		part.get_parent().remove_child(part)
+		part.free()
+	var plate := EntityView.material(Color("d8dee6"))
+	var turret := _add(model, "Turret", EntityView._box(Vector3(0.5, 0.2, 0.5)), plate, Vector3(0, 0.5, 0))
+	var gun := _add(turret, "Barrel", null, plate, Vector3(0.1, 0.2, 0))
+	var way := -1.0 if pose == "catapult" else 1.0
+	_add(gun, "Tube", EntityView._box(Vector3(1.2, 0.12, 0.12)), plate, Vector3(0.6 * way, 0, 0))
+	_add(gun, "Muzzle_1", null, plate, Vector3(1.2 * way, 0, 0))
+	var defs := Defs.load_all()
+	var view := EntityView.new()
+	view.radius = 1.0
+	view.weapon = {"pose": pose, "shot": "lob" if pose == "catapult" else "shell", "color": "ffffff", "speed": 15, "burst": "rock"}
+	var def := defs.unit(&"human_howitzer").duplicate()
+	def.cooldown = cooldown
+	view.wear(model, def)
+	view._ring = view._extra(EntityView._ring_mesh(1.0), EntityView.material(Color.WHITE, true), Vector3(0, 0.06, 0))
+	return view

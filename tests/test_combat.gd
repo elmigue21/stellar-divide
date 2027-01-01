@@ -16,22 +16,26 @@ func _damage(attacker: StringName, victim: StringName) -> float:
 
 func test_damage_formula(t: T) -> void:
 	var p := _pair(VANGUARD, &"human_juggernaut")
-	t.near(Combat.damage(p[0], p[1], p[2]), 8.0, 0.001, "tough takes 20% less")
+	var blow: float = p[1].def.damage * Combat.VERSUS.plain.get(p[2].def["class"], 1.0) * 0.8
+	t.near(Combat.damage(p[0], p[1], p[2]), blow, 0.001, "tough takes 20% less")
 	p[0].sides[0].upgrades[&"human_weapons_1"] = true
 	p[0].sides[1].upgrades[&"human_armor_1"] = true
 	p[1].flagged = true
-	t.near(Combat.damage(p[0], p[1], p[2]), 10 * 1.1 * 1.1 * 0.9 * 0.8, 0.001, "all together")
+	t.near(Combat.damage(p[0], p[1], p[2]), blow * 1.1 * 1.1 * 0.9, 0.001, "all together")
 	p[0].sides[0].upgrades[&"human_weapons_2"] = true
-	t.near(Combat.damage(p[0], p[1], p[2]), 10 * 1.2 * 1.1 * 0.9 * 0.8, 0.001, "level II adds another 10%")
+	t.near(Combat.damage(p[0], p[1], p[2]), blow * 1.2 * 1.1 * 0.9, 0.001, "level II adds another 10%")
 
 
 func test_bonus_damage(t: T) -> void:
-	t.near(_damage(&"human_marksman", VANGUARD), 16.0, 0.001, "no bonus on light")
-	t.near(_damage(&"human_marksman", &"human_aegis"), 24.0, 0.001, "50% on heavy")
-	t.near(_damage(&"human_marksman", &"human_atlas"), 24.0, 0.001, "50% on mechs")
-	t.near(_damage(&"human_marksman", &"human_war_academy"), 16.0, 0.001, "none on buildings")
-	t.near(_damage(&"human_demolisher", &"human_war_academy"), 50.0, 0.001, "siege doubles on buildings")
-	t.near(_damage(&"human_demolisher", &"human_atlas"), 25.0, 0.001, "and only there")
+	var defs := Defs.load_all()
+	var rifle: float = defs.unit(&"human_marksman").damage
+	var rocket: float = defs.unit(&"human_demolisher").damage
+	t.near(_damage(&"human_marksman", VANGUARD), rifle * 0.75, 0.001, "too slow for light troops")
+	t.near(_damage(&"human_marksman", &"human_aegis"), rifle * 1.4, 0.001, "through heavy armour")
+	t.near(_damage(&"human_marksman", &"human_atlas"), rifle * 1.6, 0.001, "and through machines")
+	t.near(_damage(&"human_marksman", &"human_war_academy"), rifle * 0.8, 0.001, "a wall is a wall")
+	t.near(_damage(&"human_demolisher", &"human_war_academy"), rocket * 2.25, 0.001, "siege weapons break buildings")
+	t.near(_damage(&"human_demolisher", &"human_atlas"), rocket, 0.001, "and only those")
 
 
 func test_splash_spares_allies(t: T) -> void:
@@ -42,14 +46,16 @@ func test_splash_spares_allies(t: T) -> void:
 	var away := sim.spawn(VANGUARD, 1, MID + Vector2(9, 0))
 	var ally := sim.spawn(VANGUARD, 2, MID + Vector2(5, 1))
 	Combat.hit(sim, gunner, target)
-	t.eq(target.hp, 82.0, "target")
-	t.eq(beside.hp, 82.0, "within 2 m")
-	t.eq(away.hp, 100.0, "outside")
-	t.eq(ally.hp, 100.0, "ally unharmed")
+	var hurt: float = gunner.def.damage * Combat.VERSUS.crowd.light
+	t.near(target.hp, target.max_hp - hurt, 0.001, "target")
+	t.near(beside.hp, beside.max_hp - hurt * Combat.SPLASH_SHARE, 0.001, "within 2 m it gets a good part")
+	t.eq(away.hp, away.max_hp, "outside")
+	t.eq(ally.hp, ally.max_hp, "ally unharmed")
 
 
 func test_slow(t: T) -> void:
 	var p := _pair(&"human_suppressor", VANGUARD)
+	p[2].hp = 999.0
 	Combat.hit(p[0], p[1], p[2])
 	Combat.hit(p[0], p[1], p[2])
 	t.near(p[2].move_speed(), 4.5 * 0.7, 0.001, "30%, not stacked")
@@ -57,30 +63,32 @@ func test_slow(t: T) -> void:
 	World.run(p[0], 1.8)
 	t.near(p[2].move_speed(), 4.5 * 0.7, 0.001, "still slow")
 	World.run(p[0], 0.4)
-	t.near(p[2].move_speed(), 4.5, 0.001, "wears off after 2 s")
+	t.near(p[2].move_speed(), p[2].speed, 0.001, "wears off after 2 s")
 
 
 func test_shield(t: T) -> void:
 	var sim := World.make()
 	var breacher := sim.spawn(&"human_breacher", 0, MID)
-	t.near(breacher.shield, 42.0, 0.001, "30% of 140")
-	Combat.hurt(sim, breacher, 50.0)
+	var full := breacher.max_hp * 0.3
+	t.near(breacher.shield, full, 0.001, "30% of its health")
+	Combat.hurt(sim, breacher, full + 8.0)
 	t.near(breacher.shield, 0.0, 0.001, "shield goes first")
-	t.near(breacher.hp, 132.0, 0.001, "the rest hits health")
+	t.near(breacher.hp, breacher.max_hp - 8.0, 0.001, "the rest hits health")
 	World.run(sim, 4.9)
 	t.near(breacher.shield, 0.0, 0.001, "nothing yet")
 	World.run(sim, 1.1)
-	t.near(breacher.shield, 4.2, 0.3, "regrows 10% per second after 5 s")
+	t.near(breacher.shield, full * 0.1, 0.3, "regrows 10% per second after 5 s")
 	World.run(sim, 20.0)
-	t.near(breacher.shield, 42.0, 0.001, "never above full")
+	t.near(breacher.shield, full, 0.001, "never above full")
 
 
 func test_attack_rate(t: T) -> void:
 	var sim := World.make()
-	sim.spawn(VANGUARD, 0, MID)
+	var fighter := sim.spawn(VANGUARD, 0, MID)
 	var wall := sim.spawn(&"human_war_academy", 1, MID + Vector2(2.5, 0.5))
 	World.run(sim, 10.0)
-	t.near(wall.hp, 700.0, 20.0, "about one hit of 10 each second")
+	var blow := Combat.damage(sim, fighter, wall)
+	t.near(wall.hp, wall.max_hp - blow * 10.0, blow * 1.5, "about one hit each second")
 
 
 func test_attack_move_engages_and_resumes(t: T) -> void:
@@ -136,13 +144,13 @@ func test_workers_do_not_auto_attack(t: T) -> void:
 
 func test_towers(t: T) -> void:
 	var sim := World.make()
-	sim.spawn(&"human_bastion_turret", 0, MID)
+	var tower := sim.spawn(&"human_bastion_turret", 0, MID)
 	var target := sim.spawn(&"human_atlas", 1, MID + Vector2(12.5, 0))
 	target.speed = 0.0
 	target.def = target.def.duplicate()
 	target.def.damage = 0
 	World.run(sim, 6.0)
-	t.near(target.hp, 640.0, 26.0, "25 every 1.5 s, edge 10.5 m away")
+	t.near(target.hp, target.max_hp - Combat.damage(sim, tower, target) * 4.0, 26.0, "every 1.5 s, edge 10.5 m away")
 	var sky := World.make()
 	sky.spawn(&"human_skywatch_battery", 0, MID)
 	var walker := sky.spawn(&"human_worker", 1, MID + Vector2(4, 0))

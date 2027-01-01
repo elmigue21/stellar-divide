@@ -9,6 +9,8 @@ const MOST_STEPS := 5
 const POSITION_STEPS := 2
 const OWN_STEPS := 4
 const FOG_STEPS := 8
+## How often players hear how much is left of the deposits they see.
+const STOCK_STEPS := 20
 
 var sim: Sim
 ## The computers playing, by side. Nothing is sent for their sides.
@@ -19,6 +21,7 @@ var _seen: Array[Dictionary] = []
 var _remembered: Array[Dictionary] = []
 ## How much each side knows to be left of the deposits, by id. Whatever isn't in here is full.
 var _told_left: Array[Dictionary] = []
+var _told_stock: Array[Dictionary] = []
 var _told_defeated: Dictionary[int, bool] = {}
 var _told_end := false
 
@@ -29,6 +32,7 @@ func _init(sim_: Sim) -> void:
 		_seen.append({})
 		_remembered.append({})
 		_told_left.append({})
+		_told_stock.append({})
 
 
 func advance(delta: float) -> void:
@@ -69,6 +73,9 @@ func _report() -> void:
 		return
 	if sim.tick % POSITION_STEPS == 0 or sim.winner_team != -1:
 		_send_positions()
+	for gain in sim.gains:
+		if not _computers.has(gain.side):
+			outgoing.emit(gain.side, &"event", {type = &"gained", id = gain.id, pos = gain.pos, amount = gain.amount, core = gain.core})
 	for side in _people():
 		if (sim.tick + side.id) % OWN_STEPS == 0:
 			outgoing.emit(side.id, &"own", _own(side))
@@ -126,9 +133,13 @@ func _send_positions() -> void:
 ## Everyone knows where the deposits are, but only who is there sees how much has been taken.
 func _tell_left(side_id: int, deposit: Entity) -> void:
 	var left := Defs.look_left(deposit.stock / deposit.def.stock)
-	if left != _told_left[side_id].get(deposit.id, Defs.FULL) and sim.is_visible(side_id, deposit.pos):
+	var stock := ceili(deposit.stock)
+	var news: bool = left != _told_left[side_id].get(deposit.id, Defs.FULL) \
+			or (stock != _told_stock[side_id].get(deposit.id, int(deposit.def.stock)) and sim.tick % STOCK_STEPS == 0)
+	if news and sim.is_visible(side_id, deposit.pos):
 		_told_left[side_id][deposit.id] = left
-		outgoing.emit(side_id, &"event", {type = &"left", id = deposit.id, left = left})
+		_told_stock[side_id][deposit.id] = stock
+		outgoing.emit(side_id, &"event", {type = &"left", id = deposit.id, left = left, stock = stock})
 
 
 ## Tells a side about things that have left its sight, died in view, or turned out to be gone.

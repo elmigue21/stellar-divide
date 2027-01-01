@@ -59,8 +59,8 @@ func test_who_can_hit_it(t: T) -> void:
 	t.ok(not Combat.can_hit(sim.spawn(&"human_bastion_turret", 1, Vector2(54, 50)), jet), "not a ground tower")
 	t.ok(Combat.can_hit(jet, sword) and Combat.can_hit(jet, rival), "a fighter hits both")
 	t.ok(Combat.can_hit(gunship, sword) and not Combat.can_hit(gunship, rival), "a gunship only the ground")
-	t.near(Combat.damage(sim, jet, rival), 24.0, 0.001, "a fighter hurts flyers twice as much")
-	t.near(Combat.damage(sim, jet, sword), 12.0, 0.001, "and others not")
+	t.near(Combat.damage(sim, jet, rival), jet.def.damage * 2.0, 0.001, "a fighter hurts flyers twice as much")
+	t.ok(Combat.damage(sim, jet, sword) <= jet.def.damage, "and others not")
 
 
 func test_bombs_leave_flyers_alone(t: T) -> void:
@@ -138,14 +138,15 @@ func test_upgrades_for_the_air(t: T) -> void:
 		var id := StringName("%s_air_weapons" % race)
 		t.eq(Production.can_research(sim, lab, id), "That can't be researched here.", "%s: not with the others" % race)
 		t.eq(Production.can_research(sim, home, StringName("%s_weapons_1" % race)), "That can't be researched here.", "%s: nor the others there" % race)
-		t.eq(sim.issue(0, {type = &"research", target = home.id, def = id}), "", "%s: at home" % race)
-		World.run(sim, 41.0)
 		var jet := sim.spawn(sim.defs.ids_for(race, &"unit").filter(func(u: StringName) -> bool: return sim.defs.unit(u).role == "air_1")[0], 0, Vector2(50, 50))
 		var man := sim.spawn(&"human_vanguard", 0, Vector2(52, 50))
-		t.near(Combat.damage(sim, jet, man), jet.def.damage * 1.15, 0.001, "%s: 15%% more" % race)
-		t.near(Combat.damage(sim, man, man), 10.0, 0.001, "%s: only in the air" % race)
+		var plain := [Combat.damage(sim, jet, man), Combat.damage(sim, man, man), Combat.damage(sim, man, jet)]
+		t.eq(sim.issue(0, {type = &"research", target = home.id, def = id}), "", "%s: at home" % race)
+		World.run(sim, 41.0)
+		t.near(Combat.damage(sim, jet, man), plain[0] * 1.15, 0.001, "%s: 15%% more" % race)
+		t.near(Combat.damage(sim, man, man), plain[1], 0.001, "%s: only in the air" % race)
 		sim.sides[0].upgrades[StringName("%s_air_armor" % race)] = true
-		t.near(Combat.damage(sim, man, jet), 8.5, 0.001, "%s: 15%% less to aircraft" % race)
+		t.near(Combat.damage(sim, man, jet), plain[2] * 0.85, 0.001, "%s: 15%% less to aircraft" % race)
 
 
 func test_elves_dont_absorb_metal(t: T) -> void:

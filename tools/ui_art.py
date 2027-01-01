@@ -285,6 +285,48 @@ def icons(only=None):
         c.rounded_rectangle((.38 * S, .27 * S, .62 * S, .35 * S), 14, fill=255)
     icon('mech', mech)
 
+    def hull(d, c, high=.58):
+        d.rounded_rectangle((.1 * S, high * S, .84 * S, .76 * S), 22, fill=255)
+        for x in (.26, .68):
+            dot(d, x, .78, .17); dot(d, x, .78, .105, 0); dot(c, x, .78, .06)
+
+    def works(d, c):
+        hull(d, c, .5)
+        d.polygon(poly((.22, .5), (.32, .26), (.62, .26), (.7, .5)), fill=255)
+        c.rounded_rectangle((.36 * S, .33 * S, .58 * S, .41 * S), 10, fill=255)
+    icon('vehicle', works)
+
+    def wall(d, c):
+        for x in (.06, .36, .66):
+            d.rectangle((x * S, .24 * S, (x + .17) * S, .5 * S), fill=255)
+        d.rectangle((.06 * S, .4 * S, .94 * S, .82 * S), fill=255)
+        for y, xs in ((.54, (.34, .66)), (.68, (.2, .5, .8))):
+            line(d, [(.06, y), (.94, y)], .018, 0)
+            for x in xs:
+                line(d, [(x, y), (x, y + .14)], .018, 0)
+        c.rectangle((.44 * S, .3 * S, .56 * S, .34 * S), fill=255)
+    icon('wall', wall)
+
+    def sweeper(d, c):
+        hull(d, c)
+        for end in ((.78, .12), (.92, .28), (.96, .46)):
+            line(d, [(.36, .52), end], .085); dot(c, *end, .045)
+        dot(d, .36, .5, .13)
+    icon('vehicle_1', sweeper)
+
+    def howitzer(d, c):
+        hull(d, c)
+        line(d, [(.3, .5), (.88, .16)], .17); dot(d, .32, .48, .16)
+        line(c, [(.46, .41), (.74, .245)], .035)
+    icon('vehicle_2', howitzer)
+
+    def skyward(d, c):
+        hull(d, c)
+        for x in (.34, .52):
+            line(d, [(x - .06, .56), (x + .1, .14)], .09)
+        c.polygon(poly((.84, .06), (.96, .3), (.84, .24), (.72, .3)), fill=255)
+    icon('vehicle_3', skyward)
+
     def gear(d, c):
         for i in range(8):
             a = i * math.tau / 8

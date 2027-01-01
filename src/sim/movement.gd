@@ -38,11 +38,18 @@ static func _find_paths(sim: Sim) -> void:
 		var goal := e.path[-1]
 		e.needs_path = false
 		follow(e, sim.nav.path(e.pos, goal))
-		e.path_short = e.path[-1].distance_to(goal) > SHORT
+		_note_end(e, goal)
 		budget -= 1
 		if budget == 0:
 			sim.path_turn = at + 1
 			return
+
+
+## Notices when a path stops short of where it should go.
+static func _note_end(e: Entity, goal: Vector2) -> void:
+	e.path_short = e.path[-1].distance_to(goal) > SHORT
+	if e.path_short:
+		e.breach_left = Combat.BREACH_SECONDS
 
 
 ## Sends one unit somewhere. The path is worked out within the next few steps.
@@ -86,6 +93,9 @@ static func send_group(sim: Sim, group: Array[Entity], goal: Vector2) -> void:
 		return
 	var shared := sim.nav.path(leader.pos, goal)
 	var center := shared[-1]
+	if center.distance_to(goal) > SHORT:
+		for e in walkers:
+			e.breach_left = Combat.BREACH_SECONDS
 	# Outer units take outer spots, so they cross each other less.
 	var ordered := group.duplicate()
 	ordered.sort_custom(func(a: Entity, b: Entity) -> bool:

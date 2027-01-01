@@ -85,11 +85,13 @@ func test_worldforge(t: T) -> void:
 	var guard := sim.spawn(&"dwarf_ironguard", 0, Vector2(40, 40))
 	var foe := sim.spawn(&"human_vanguard", 1, Vector2(41, 40))
 	var before := Combat.damage(sim, foe, guard)
+	var citadel := World.of(sim, 0, &"dwarf_worldforge_citadel")[0]
+	var at_home := Combat.damage(sim, foe, citadel)
 	side.forged = 1500.0
 	t.eq(side.forge_level(), 1, "first level")
 	t.near(Combat.damage(sim, foe, guard), before * 0.95, 0.001, "5% less")
 	side.forged = 8000.0
-	t.near(Combat.damage(sim, foe, World.of(sim, 0, &"dwarf_worldforge_citadel")[0]), before * 0.85, 0.001, "15%, buildings too")
+	t.near(Combat.damage(sim, foe, citadel), at_home * 0.85, 0.001, "15%, buildings too")
 	sim.sides[1].forged = 9000.0
 	t.eq(sim.sides[1].forge_level(), 0, "dwarves only")
 

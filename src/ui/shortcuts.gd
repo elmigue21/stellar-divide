@@ -20,6 +20,7 @@ const HELP := [
 	["Skills and buildings", [["Q W E R T", "The selected units' skills"], ["Ctrl + Q", "Your race's special ability"],
 			["QWERT ASDFG ZXCVB", "A building's buttons, as they lie"], ["B", "Building menu"],
 			["Shift or Ctrl + button", "Fill the training queue"], ["Shift + click", "Place several buildings in a row"],
+			["Hold and drag", "Lay a wall"],
 			["Esc", "Cancel, or open the menu (pauses if you play alone)"]]],
 	["Selecting", [["~", "All your troops"], ["Tab", "Next kind in the selection"], ["I", "Next idle worker"],
 			["Ctrl + 1-9", "Save a group"], ["Ctrl + Shift + 1-9", "Add to a group"], ["1-9", "Select a group and go there"],
@@ -40,6 +41,8 @@ static func lay_out(offer: Array, for_units: bool) -> Array[Dictionary]:
 	for item: Array in offer:
 		var key: String = ORDERS.get(item[0], "")
 		if item[0] == &"back":
+			if offer.size() > LAST + 1:
+				continue  # No room. Esc does the same.
 			laid.append({item = item, slot = LAST, key = ""})
 		elif item[0] == &"open_build" or (for_units and key != ""):
 			laid.append({item = item, slot = CORNER if key == "M" else GRID.find(key), key = key})
@@ -48,7 +51,7 @@ static func lay_out(offer: Array, for_units: bool) -> Array[Dictionary]:
 		taken[laid[-1].slot] = true
 	var next := 0
 	for item: Array in offer:
-		if laid.any(func(spot: Dictionary) -> bool: return is_same(spot.item, item)):
+		if item[0] == &"back" or laid.any(func(spot: Dictionary) -> bool: return is_same(spot.item, item)):
 			continue
 		while taken.has(next):
 			next += 1

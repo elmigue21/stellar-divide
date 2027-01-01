@@ -26,7 +26,7 @@ After getting new models, open it in the editor once (or run `godot --headless -
 - Over the internet, press **Invite over the internet** in the lobby: the game asks your router to open UDP port 7777 (UPnP) until you leave, and shows the address to send. If the router refuses, forward that port yourself. If your provider shares one address between customers, use a virtual network such as ZeroTier or Tailscale. The opening lasts five minutes at a time and is renewed while you host, so it closes by itself if the game crashes; on routers without time limits, the next start of the game closes it.
 - To see games from the internet in the list too, someone has to run the small [list server](server/README.md) and put its address in `project.godot`.
 - Hosts you have joined before stay on the first screen, so you type an address only once.
-- **Add computer** in the lobby gives you computer opponents or allies; the host picks their race, team and level. **Easy** thinks slower, keeps a small army and first attacks after 7 minutes; **Normal** attacks after four and a half; **Hard** has no limits and attacks as soon as its army is big enough. All of them play by your rules.
+- **Add computer** in the lobby gives you computer opponents or allies; the host picks their race, team and level. **Easy** thinks slower, keeps a small army, sends its first raid after three and a half minutes and attacks in strength from 5; **Normal** raids from two and a half and attacks from three and a half; **Hard** has no limits, raids from 2 and attacks as soon as its army is big enough. Raids go for workers and refineries. All of them put towers at their other bases, move on when the Ore at home runs out, and play by your rules.
 - Playing without other people, **Esc**, then **Place an attack dummy**, gives you something to attack that never falls. **Start sandbox** in the lobby begins with one of each of your buildings, unlimited Ore and Corepower, instant building and instant training; the same menu switches each shortcut on or off, and **Respawn the aliens** fills their camps again.
 - A computer takes over for a player who disconnects.
 - Starting alone gives you a match with no opponent that never ends, handy for trying things out.
@@ -34,6 +34,7 @@ After getting new models, open it in the editor once (or run `godot --headless -
 | Control | Does |
 |---|---|
 | Left-click, drag | Select |
+| Hold and drag after choosing a wall | Lay a line of wall |
 | Shift + left-click | Add to or remove from the selection |
 | Double-click, or Ctrl + left-click | Select everything of that kind on the screen |
 | Right-click | Move (green marker), attack (red), mine, help build or repair (gold), or set a rally point |

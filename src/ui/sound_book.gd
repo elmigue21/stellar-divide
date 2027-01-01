@@ -162,6 +162,8 @@ func step(def_id: StringName) -> StringName:
 	var own := StringName("%s_step" % def_id)
 	if def.has("tower"):
 		own = &"dwarf_tower_step"
+	if String(def.get("role", "")).begins_with("vehicle"):
+		own = StringName("%s_vehicle_%s" % [def.race, "step" if def.race == "elf" else "roll"])
 	return own if sounds.has(own) else StringName("%s_%s_step" % [def.race, def["class"]])
 
 

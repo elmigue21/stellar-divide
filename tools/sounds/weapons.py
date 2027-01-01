@@ -409,7 +409,7 @@ DEFS = [json.loads((ROOT / f"data/{file}.json").read_text("utf-8")) for file in 
 
 def lands_after(name):
     """Seconds a shot flies over the full range."""
-    return min(0.7, next(d[name]["range"] for d in DEFS if name in d) / WEAPONS[name]["speed"])
+    return min(WEAPONS[name].get("arc", 0.7), next(d[name]["range"] for d in DEFS if name in d) / WEAPONS[name]["speed"])
 
 
 def makes_way(x, name):

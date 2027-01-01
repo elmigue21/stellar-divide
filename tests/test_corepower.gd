@@ -125,7 +125,7 @@ func test_nobody_gets_stuck_without_it(t: T) -> void:
 		for role in ["town_hall", "resource", "core", "supply"]:
 			t.ok(not defs.building(defs.building_for(race, role)).has("core"), "%s %s takes only ore" % [race, role])
 		for id in defs.ids_for(race, &"unit"):
-			if defs.unit(id)["class"] == "worker" or defs.unit(id).role.ends_with("e_1") or defs.unit(id).role == "ranged_1":
+			if defs.unit(id)["class"] == "worker" or defs.unit(id).role in ["melee_1", "ranged_1"]:
 				t.ok(not defs.unit(id).has("core"), "%s takes only ore" % id)
 
 

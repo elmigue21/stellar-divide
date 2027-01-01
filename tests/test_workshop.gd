@@ -1,7 +1,7 @@
 extends RefCounted
 
 const DT := 1.0 / 60.0
-const ROLES := ["town_hall", "melee", "ranged", "upgrade", "heavy", "mech", "air", "hangar"]
+const ROLES := ["town_hall", "melee", "ranged", "upgrade", "heavy", "mech", "air", "hangar", "vehicle"]
 
 
 func _run(view: EntityView, seconds: float, working: bool, each := Callable()) -> void:

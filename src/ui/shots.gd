@@ -114,6 +114,8 @@ static func flight(weapon: Dictionary, distance: float) -> float:
 ## Seconds from the muzzle to where a round lands. Lobbed things sail for a while even over a short way.
 static func travel(weapon: Dictionary, from: Vector3, to: Vector3) -> float:
 	var time := flight(weapon, from.distance_to(to))
+	if weapon.has("arc"):
+		return clampf(from.distance_to(to) / float(weapon.speed), 0.35, weapon.arc)  # A siege shot climbs high and takes its time.
 	return clampf(time, 0.25, 0.7) if weapon.get("shot") == "lob" else time
 
 

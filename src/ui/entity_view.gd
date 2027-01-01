@@ -817,6 +817,15 @@ func _use_model(def_id: StringName, side: int, def: Dictionary) -> bool:
 	return true
 
 
+## Shows only these parts of a piece of wall.
+func join(parts: Array[String]) -> void:
+	if _model == null:
+		return
+	for part in _model.find_children("*", "Node3D", true, false):
+		if part.name == &"Post" or String(part.name).begins_with("Side_"):
+			part.visible = parts.has(String(part.name))
+
+
 ## Puts a model on and finds the parts that move.
 func wear(model: Node3D, def: Dictionary) -> void:
 	_body.add_child(model)
@@ -833,7 +842,7 @@ func wear(model: Node3D, def: Dictionary) -> void:
 	if _turret != null:
 		_turret_rest = _turret.position
 	if def.has("class"):
-		var kind: GDScript = FlyerMotion if def.get("flies", false) else MachineMotion if MachineMotion.suits(model) else UnitMotion
+		var kind: GDScript = FlyerMotion if def.get("flies", false) else VehicleMotion if VehicleMotion.suits(model) else MachineMotion if MachineMotion.suits(model) else UnitMotion
 		motion = kind.new(model, def, height, get_instance_id(), weapon)
 		motion.give_head(head)
 		if motion is FlyerMotion:

@@ -5,6 +5,8 @@ extends RefCounted
 const BASE_INCOME := 1.0
 const REFINERY_INCOME := 5.0
 const CORE_INCOME := 2.5
+## An extractor's owner is told each time it has brought in this much.
+const TOLD_GAIN := 5.0
 const DEVOUR_SPEED := 1.25
 const CONQUER_BONUS := 0.1
 const CONQUER_LIMIT := 0.5
@@ -15,6 +17,8 @@ const WORK_REACH := 1.2
 const HAUL_REACH := 3.5
 const HAUL_ROOM := 2.2
 const CANCEL_REFUND := 0.75
+## How many pieces of wall one order lays.
+const MOST_WALLS := 40
 ## How much faster something falls for every orc worker at the mark.
 const GUIDED := 0.5
 
@@ -40,6 +44,7 @@ static func _pay_income(sim: Sim) -> void:
 	var working: Array[int] = []
 	var mined: Array[float] = []
 	var drawn: Array[float] = []
+	var brought: Dictionary[Entity, float] = {}
 	working.resize(sim.sides.size())
 	mined.resize(sim.sides.size())
 	drawn.resize(sim.sides.size())
@@ -57,18 +62,28 @@ static func _pay_income(sim: Sim) -> void:
 		deposit.stock -= amount
 		if deposit.stock < 0.0001:
 			deposit.stock = 0.0
+		brought[e] = amount
 		working[e.side] += 1
 		(mined if e.def.role == "resource" else drawn)[e.side] += amount
+	for e in brought:
+		e.gained += brought[e] * (1.0 + _conquer_bonus(sim.sides[e.side], working[e.side]))
+		var dry: bool = sim.entities[e.deposit_id].stock <= 0.0
+		if e.gained >= TOLD_GAIN - 0.001 or (dry and e.gained >= 1.0):
+			var told := e.gained if dry else TOLD_GAIN
+			sim.tell_gain(e, told, e.def.role == "core")
+			e.gained -= told
 	for side in sim.sides:
 		if side.alive:
-			var bonus := 0.0
-			if side.race == &"human":
-				bonus = clampf(CONQUER_BONUS * (working[side.id] - 1), 0.0, CONQUER_LIMIT)
+			var bonus := _conquer_bonus(side, working[side.id])
 			var gained := BASE_INCOME * Sim.DT + mined[side.id] * (1.0 + bonus)
 			side.corepower += drawn[side.id] * (1.0 + bonus)
 			side.ore += gained
 			side.tally.mined += gained
 			side.forged += mined[side.id] + drawn[side.id]
+
+
+static func _conquer_bonus(side: Side, working: int) -> float:
+	return clampf(CONQUER_BONUS * (working - 1), 0.0, CONQUER_LIMIT) if side.race == &"human" else 0.0
 
 
 ## Counts a worker towards its site if it is close enough, else keeps it walking there.
@@ -229,6 +244,35 @@ static func place(sim: Sim, side_id: int, def_id: StringName, pos: Vector2) -> E
 	site.hp = site.max_hp * START_HEALTH
 	clear_ground(sim)
 	return site
+
+
+## Lays as much of a wall as there is room and Ore for. Returns the pieces, or why there are none.
+static func place_line(sim: Sim, side_id: int, def_id: StringName, from: Vector2, to: Vector2) -> Dictionary:
+	var laid: Array[Entity] = []
+	var refused := ""
+	for pos in wall_line(from, to):
+		var problem := can_place(sim, side_id, def_id, pos)
+		if problem == "":
+			laid.append(place(sim, side_id, def_id, pos))
+		elif refused == "":
+			refused = problem
+	return {laid = laid, refused = refused if laid.is_empty() else ""}
+
+
+## The middles of the cells from one place to another. Each shares a whole side with the last, so nobody slips through.
+static func wall_line(from: Vector2, to: Vector2) -> Array[Vector2]:
+	var cell := Vector2i(from.floor())
+	var way := Vector2i(to.floor()) - cell
+	var line: Array[Vector2] = [Vector2(cell) + Vector2(0.5, 0.5)]
+	var done := Vector2i.ZERO
+	while done != way.abs() and line.size() < MOST_WALLS:
+		# Whichever direction lags behind goes next.
+		if done.y >= absi(way.y) or (done.x < absi(way.x) and (done.x + 0.5) * absi(way.y) <= (done.y + 0.5) * absi(way.x)):
+			done.x += 1
+		else:
+			done.y += 1
+		line.append(Vector2(cell + done * way.sign()) + Vector2(0.5, 0.5))
+	return line
 
 
 ## Nudges units off ground that has just been built on.

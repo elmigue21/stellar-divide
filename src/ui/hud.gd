@@ -345,6 +345,7 @@ func _what_to_offer() -> Array:
 				offer.append([id])
 		if not _selection.skilled("builds").is_empty():
 			offer.append([&"open_build"])
+			offer.append(_wall())
 		if not _selection.skilled("repairs").is_empty():
 			offer.append([&"repair"])
 		for id: int in units:
@@ -354,7 +355,10 @@ func _what_to_offer() -> Array:
 	else:
 		var buildings := _selection.my_buildings()
 		var producer := _producer()
-		if producer >= 0:
+		var walls := buildings.filter(func(id: int) -> bool: return _selection.defs.building(_state.entities[id].def_id).role == "wall")
+		if not walls.is_empty():
+			offer.append([&"cancel", walls[0]])
+		elif producer >= 0:
 			var def_id := _state.entities[producer].def_id
 			for id in _selection.defs.ids_for(_race(), &"unit"):
 				if _selection.defs.unit(id).from == String(def_id):
@@ -368,6 +372,8 @@ func _what_to_offer() -> Array:
 		if _race() == &"orc" and (buildings.is_empty() or producer >= 0
 				and _selection.defs.building(_state.entities[producer].def_id).role == "town_hall"):
 			offer.append([&"open_build"])
+			if producer < 0:
+				offer.append(_wall())
 	if not _selection.can_detach().is_empty():
 		offer.append([&"detach"])
 	if not _selection.can_anchor().is_empty():
@@ -383,8 +389,15 @@ func _what_to_offer() -> Array:
 
 
 func _offer_buildings(offer: Array) -> void:
-	for id in _selection.defs.ids_for(_race(), &"building"):
-		offer.append([&"build", id])
+	var all := _selection.defs.ids_for(_race(), &"building")
+	for id in all:
+		# With no room for everything, the wall is the one left out: workers have it on their own card.
+		if all.size() <= Shortcuts.LAST + 1 or _selection.defs.building(id).role != "wall":
+			offer.append([&"build", id])
+
+
+func _wall() -> Array:
+	return [&"build", _selection.defs.building_for(_race(), "wall")]
 
 
 func _make_buttons(offer: Array) -> void:
@@ -422,7 +435,12 @@ func _make_buttons(offer: Array) -> void:
 				button.pressed.connect(close_build)
 			&"cancel":
 				button.set_up("Remove" if _state.entities[item[1]].finished else "Cancel construction", Style.icon("cancel"))
-				button.pressed.connect(func() -> void: order.emit({type = &"cancel", target = item[1]}))
+				button.pressed.connect(func() -> void:
+					var role: String = _selection.defs.building(_state.entities[item[1]].def_id).get("role", "")
+					# Walls come in many pieces, and all that are selected go together.
+					for id: int in _selection.my_buildings() if role == "wall" else [item[1]]:
+						if role != "wall" or _selection.defs.building(_state.entities[id].def_id).role == "wall":
+							order.emit({type = &"cancel", target = id}))
 			&"detach":
 				button.set_up("Detach", Style.icon("detach"))
 				button.pressed.connect(func() -> void: order.emit({type = &"detach", units = _selection.can_detach()}))
@@ -477,16 +495,16 @@ func _describe(def: Dictionary) -> String:
 	if def.get("class") == "worker":
 		return _describe_worker(def)
 	if def.has("class"):
-		return "%s unit. Hits %s.\nHealth %d   Damage %d   Range %d" % [def["class"].capitalize(),
+		return "%s unit. Hits %s.\nHealth %d   Damage %d   Range %d\n%s" % [def["class"].capitalize(),
 				{"ground": "ground targets", "air": "flying targets", "both": "ground and flying targets"}.get(def.targets, "targets"),
-				def.hp, def.damage, def.range]
+				def.hp, def.damage, def.range, Combat.good_against(def.get("attack", "even"))]
 	if def.has("radius"):
 		return "Strengthens your troops nearby." if def.has("damage") else "Heals your troops nearby."
 	return {"town_hall": "The heart of your base.", "resource": "Digs up Ore. Goes on an Ore deposit.",
 			"core": "Draws up Corepower by itself; nothing has to be carried. Goes on a Corepower deposit.",
 			"melee": "Trains close fighters.", "supply": "Makes room for a larger army.", "reactor": "Makes room for a larger army and speeds up training and research.",
 			"air": "Builds aircraft and mends those nearby.", "hangar": "Improves aircraft and mends those nearby.", "seed": "Spreads roots by itself and gathers a little Ore.", "ranged": "Trains ranged troops.", "heavy": "Trains heavy troops.",
-			"mech": "Builds giant war machines.", "upgrade": "Researches upgrades.", "ground_tower": "Shoots ground targets.",
+			"mech": "Builds giant war machines.", "wall": "Keeps those on foot out. Hold the mouse button and drag to lay a line.", "vehicle": "Builds siege vehicles: against troops, buildings and aircraft.", "upgrade": "Researches upgrades.", "ground_tower": "Shoots ground targets.",
 			"air_tower": "Shoots flying targets."}.get(def.get("role", ""), "Upgrade for your whole army.")
 
 

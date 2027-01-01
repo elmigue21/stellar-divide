@@ -74,6 +74,23 @@ plain black. Team colour stays on every unit, but never as the only thing that d
 | Corebreaker Rig | A derrick full of violet light between two tusks |
 | Supply Yard | Two torn red roofs one above the other, boxes everywhere |
 | Flight Pit | An aircraft on a rail under one great slanting sail |
+| Motor Pool | Low garage with its roller door up, a yellow crane on the roof with a white gun barrel hanging from it, stacks of tyres |
+| Hailstorm | Sand-coloured, six wheels, two fat rotary guns side by side and two round drums behind them |
+| Howitzer | White, on tracks, one barrel nearly as long as the rest of it, two spades behind |
+| Skyguard | Dark navy truck, a square rack of four missiles tilted at the sky, pale round dish beside it |
+| Thornsower | The widest and flattest roach, teal scales, three long pods fanned out from a violet thistle on its back |
+| Bloatback | The biggest roach, brown, one huge glowing sac of amber and magenta on its back |
+| Skystalk | The slimmest roach, cream, a tall bending stalk on its back with a big open blossom |
+| Brood Hollow | A hive that gapes like a jaw full of ivory teeth, glowing cocoons inside and on its flanks |
+| Thorn Hedge | A dark hedge of wound roots with ivory thorns and violet buds |
+| Siegewright Yard | Iron portal crane with a mortar's barrel hanging from it, over a walled yard |
+| Grapeshot Wagon | Brass, on four big wheels, ten fat barrels in two rows across its front |
+| Earthshaker | Black with soot, on tracks, one giant mortar gaping at the sky |
+| Stormcaller | Pale stone and silver, tall anvil between two prongs with blue stones at their tips |
+| Wreck Garage | A leaning shed of patched plates, a crane with a wreck on its hook, stacks of tyres, two tall chimneys |
+| Fire Hog | Red, low, a boar's head of steel as long as a third of it, two fuel drums behind |
+| Skull Hurler | Bone and dark wood, two tusks holding up a girder that lies back with a horned skull in its bowl |
+| Sky Basher | Dirty yellow half-track, four long barrels of different kinds fanned out at the sky |
 
 ## Humans: units (`Human - Units.png`)
 
@@ -1819,6 +1836,276 @@ The navy banner behind the troops in `Human - Units.png`, planted in the ground.
 6. Pale iron bands round the mast
 7. Foot of three claws round a ring of blue light
 8. The cloth waves in the wind
+
+## Humans: siege vehicles (no picture)
+
+### `human_motor_pool`, Motor Pool
+
+A wide low garage with its roller door up and a crane on the roof that carries a gun barrel.
+
+1. Low garage with one big open gate, wider than it is high
+2. Roller door wound up on a drum over the gate, its last slats hanging below it
+3. Yellow crane with splayed legs standing on the roof
+4. Long white gun barrel with a muzzle brake hanging from it on cables
+5. Half-built sand-coloured armoured car in the gate, no turret, one wheel off
+6. Stacks of black spare tyres outside
+7. Grey-white bevelled blocks over dark walls, amber light inside
+8. Banners beside the gate and big roof plates in the team's colour
+
+### `human_hailstorm`, Hailstorm
+
+A fast six-wheeled armoured car with two fat rotary guns side by side: it mows down troops.
+
+1. Six-wheeled armoured car with a pair of rotary guns
+2. Each gun a bundle of six barrels held by rings
+3. Round ammunition drum behind each gun, a belt of brass running over to it
+4. Sand-coloured plates over dark steel
+5. Long wedge of a nose with blue windows in it
+6. Big black tyres showing outside the hull
+7. Low turret on a ring
+8. Team colour along both shoulders and over the guns
+
+### `human_howitzer`, Howitzer
+
+A low white tracked gun carriage under one enormous barrel: it takes buildings down from far away.
+
+1. Tracked gun carriage with a single huge barrel
+2. Barrel reaches far past the front of the hull
+3. Heavy muzzle brake with slots, wider than the barrel
+4. Two recoil spades on arms behind
+5. White plates, dark belts with steel wheels in them
+6. Hull low and flat, the gun high above it between two cheeks
+7. Gun shield in two swept halves in the team's colour
+8. Thick breech behind, big brass shells standing on the rear deck
+
+### `human_skyguard`, Skyguard
+
+A dark four-wheeled truck that carries a rack of missiles tilted at the sky, and a radar dish: it hunts aircraft.
+
+1. Four-wheeled missile truck
+2. Square rack tilted up steeply
+3. Four fat tubes with pale missiles in them, tips orange
+4. Round pale radar dish on a mast beside the rack
+5. Dark navy plates
+6. Low cab in front with a wide blue windscreen
+7. Rack held between two cheeks on a turning ring
+8. Team colour on the rack's top and sides and on the cab roof
+
+### `human_wall`, Barrier Wall
+
+A barrier of white armour plates on sloping feet, with a line of blue light along it and square posts.
+
+1. Armoured wall that runs on without a gap
+2. White plates over dark steel
+3. One line of blue light along both faces
+4. Feet sloping outwards
+5. Steel rib at every metre
+6. Square post, thicker and taller than the wall, with lit slots
+7. Cap on the post and thin line along the top in the team's colour
+8. Louvred vents low in the plates
+
+## Elves: siege beasts without a picture
+
+The owner wants no plants on wheels and no guns: these are living creatures like cockroaches, whose weapons are flesh, chitin and fungus swelling out of their backs. All are low and oval with overlapping back plates, a small head under a round shield, two long feelers and six thorny legs. Wing cases are in the team's colour.
+
+### `elf_brood_hollow`, Brood Hollow
+
+A living hive of woven roots where the siege beasts hatch.
+
+1. Hive with one wide, dark opening in front
+2. Ivory teeth of thorn curving over the opening like a jaw
+3. Big glowing cocoons inside, amber and green
+4. More cocoons in clusters on the flanks
+5. Cocoons wrapped in a net of pale silk
+6. First hatchling crawling out between broken egg shells
+7. Plates in the team's colour overlapping down its back like a beast's
+8. Two horns at the top, roots running over the whole
+
+### `elf_thornsower`, Thornsower
+
+A broad flat roach that throws thorns from a fan of seed pods on its back.
+
+1. Broad, flat roach with pods on its back
+2. Three long seed pods fanned out forwards, level
+3. Pods split at the mouth, ivory thorns showing in violet light
+4. Dark teal plates covered in scales with violet edges
+5. Violet thistle tuft standing up behind the pods, a few small mushrooms beside it
+6. Long ivory spines all round the tuft, more along the rim
+7. Six thorny jointed legs, knees above the hips
+8. Small head under a round shield, two long feelers
+
+### `elf_bloatback`, Bloatback
+
+The biggest of them, carrying a swollen sac of spores ready to spit.
+
+1. Roach with one huge round sac on its back
+2. Sac looks translucent, amber and magenta light inside
+3. Net of dark veins over the sac
+4. Puckered fleshy mouth pointing forward and up
+5. Plates burst open in a thick lip round the sac, leaves of the team's colour round it
+6. Warm brown bark plates with amber edges
+7. Small glowing blisters coming up before the sac
+8. Six stout thorny legs, longer and heavier than the other two
+
+### `elf_skystalk`, Skystalk
+
+A slim pale roach with a flower on a tall stalk growing out of its back.
+
+1. Slim roach with a tall flower on its back
+2. Stalk slightly curved, leaning forward and up
+3. Open blossom at the top, looking at the sky
+4. Petals cream to gold, an inner ring standing up
+5. Cluster of glowing golden spores at its heart
+6. Cream plates with golden edges
+7. Front of the body raised a little
+8. Six long thin thorny legs, knees above the hips
+
+### `elf_wall`, Thorn Hedge
+
+A hedge of thick thorned roots that grows on from one piece to the next.
+
+1. Unbroken hedge, no gap between pieces
+2. Thick roots wound round each other
+3. Dark violet and teal bark
+4. Ivory thorns along the top and standing out at both sides
+5. A few small glowing violet buds
+6. Thin line of leaves in the team's colour along the top
+7. Post of five wound roots, higher than the hedge
+8. Crown of thorns on the post round a glowing bud, team leaves under it
+
+## Dwarves: siege machines (no picture; made to go with `Dwarves - Buildings.png` and `Workers.png`)
+
+### `dwarf_siegewright_yard`, Siegewright Yard
+
+A walled yard of dark stone where a great iron crane lowers a mortar's barrel onto a half-built Earthshaker.
+
+1. Yard with an iron portal crane standing over it
+2. A mortar's barrel hanging from the crane on chains
+3. Thick stone walls on three sides, open at the front
+4. Half-built tracked hull under the crane, without its gun
+5. Furnace with a burning mouth and one tall chimney
+6. Iron-shod wheels leaning on the wall
+7. Team colour along the tops of the walls and on the crane
+8. Ramp out through the gate
+
+### `dwarf_grapeshot_wagon`, Grapeshot Wagon
+
+An armoured brass wagon with an organ gun: two rows of short fat barrels, side by side across its front.
+
+1. Wagon with an organ gun on it
+2. Ten barrels in two rows of five, short and fat
+3. The bank of barrels nearly as wide as the wagon
+4. Four big spoked wheels shod with iron
+5. Brass all over, bound in dark iron
+6. Low riveted hull with a sloping nose
+7. Team colour on the mudguards and over the gun
+8. Blue runes on the gun, amber lamps in front
+
+### `dwarf_earthshaker`, Earthshaker
+
+A squat black tracked carriage built round one giant mortar, tilted up.
+
+1. Tracked carriage with one giant mortar
+2. Mouth of the mortar wide and flared, a fire deep inside
+3. Tilted up about 40 degrees
+4. Rings of blue runes round the barrel
+5. Black sooty iron
+6. Broad tracks with round wheels, armour over them in the team's colour
+7. Big round bombs in a rack behind
+8. Low hull, squat and massive
+
+### `dwarf_stormcaller`, Stormcaller
+
+A pale stone carriage that carries a tall rune-carved anvil between two silver prongs, lightning in the stones at their tips.
+
+1. Anvil-shaped mast between two prongs on a carriage
+2. Prongs pointing up and forwards
+3. A blue glowing stone at the tip of each
+4. Blue runes carved down the mast
+5. Pale stone and bright silver
+6. Four wheels of stone rimmed with silver
+7. Tallest and narrowest on top of the three
+8. Team colour on the mudguards and decks
+
+### `dwarf_wall`, Runestone Wall
+
+Dark stone blocks bound with riveted iron, blue light in the seams, between squat stone posts.
+
+1. Wall of big dark stone blocks
+2. Upright straps of riveted iron, evenly spaced
+3. Blue light in the seams between the blocks
+4. A band of iron with blue runes along it
+5. Thick stone foot and coping
+6. Square posts, higher and wider than the wall
+7. Team colour on the posts' caps and in a thin line along the top
+8. Unbroken when repeated
+
+## Orcs: siege vehicles (no picture)
+
+### `orc_wreck_garage`, Wreck Garage
+
+A crooked shed of stolen plates where wrecks go in on a hook and come out as war buggies.
+
+1. Shed of mismatched iron plates, leaning to one side
+2. Wide open gate with two great tusks curving over it
+3. Half-built buggy with a boar's head standing in the gate, a wheel missing
+4. Scrap crane beside the shed, taller than its roof
+5. Wreck hanging from the crane's hook on a chain
+6. Stacks of black tyres in the yard
+7. Two tall exhaust chimneys on the roof
+8. Roof sheets in the clan's colour, no two laid straight
+
+### `orc_fire_hog`, Fire Hog
+
+A low red buggy with the steel head of a boar in front that breathes fire.
+
+1. Boar's head of steel in front, on a neck that turns
+2. Flamethrower nozzle sticking out of its mouth
+3. Two ivory tusks curling up beside the snout
+4. Flat snout with two nostrils, and glowing eyes
+5. Four fat black tyres with spikes standing out of them
+6. Two red fuel drums lying side by side behind
+7. Low hull, everything but the head and the drums below the top of the wheels
+8. Two exhaust pipes sweeping up behind
+
+### `orc_skull_hurler`, Skull Hurler
+
+A catapult on wheels that throws a spiked boulder carved like a skull.
+
+1. Catapult on four wheels
+2. Girder of scrap iron as its throwing arm, lying back
+3. Iron bowl at the end of the arm
+4. Spiked boulder with a skull's face in the bowl
+5. Two great tusks as the posts that carry the axle
+6. Winch with a drum of chain under the arm
+7. Bed of dark timber, wooden wheels with iron tyres
+8. Plates in the clan's colour over the wheels
+
+### `orc_sky_basher`, Sky Basher
+
+A dirty yellow half-track with four flak guns that don't match.
+
+1. Four long barrels side by side, pointing at the sky
+2. No two barrels alike in thickness, length or muzzle
+3. Half-track: two wheels in front, two belts behind
+4. Gunner's seat behind the guns
+5. Big iron shield in two halves beside the guns, with the skull on it
+6. Dirty yellow plates with black stripes
+7. Bonnet and cab in front with a toothed grille
+8. Two exhaust pipes behind the cab
+
+### `orc_wall`, Scrap Barricade
+
+A palisade of sharpened logs held together by rails, nails and stolen plates.
+
+1. Wall of upright split logs with pointed tops
+2. Tops of uneven height
+3. Scrap plates of different colours nailed over the logs, a little crooked
+4. Steel spikes standing out of both faces
+5. Iron rails running along it without a break from piece to piece
+6. Upper rail in the clan's colour
+7. Square post of timber in an iron boot, taller than the wall
+8. Spiked iron hat in the clan's colour on the post
 
 ## Scores
 

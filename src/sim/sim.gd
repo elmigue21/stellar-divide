@@ -24,6 +24,8 @@ var vision: Vision
 var tick := 0
 ## Whether only one person is playing, which allows attack dummies.
 var practice := false
+## What came in during this step, for the owners to see.
+var gains: Array[Dictionary] = []
 ## The team that has won, or -1 while the match is on.
 var winner_team := -1
 
@@ -63,10 +65,16 @@ func _init(defs_: Defs, map_: MapData, sides_: Array[Side]) -> void:
 	_index_units()
 
 
+## Tells an owner what came in at a place.
+func tell_gain(e: Entity, amount: float, core: bool) -> void:
+	gains.append({side = e.side, id = e.id, pos = e.pos, amount = roundi(amount), core = core})
+
+
 func step() -> void:
 	if winner_team != -1:
 		return
 	tick += 1
+	gains.clear()
 	_index_units()
 	for e in units:
 		e.working = false

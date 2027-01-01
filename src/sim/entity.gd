@@ -37,6 +37,8 @@ var progress := 1.0
 var self_building := false
 ## What a deposit has left, and which deposit a resource building sits on.
 var stock := 0.0
+## What an extractor has brought in since its owner was last told.
+var gained := 0.0
 var deposit_id := -1
 ## Ore a worker has on it, how long until the next load is dug, and the deposit it goes back to.
 var carrying := 0.0
@@ -100,6 +102,8 @@ var walked := 0
 ## A target it couldn't get to, and how long to leave it alone.
 var avoid_id := -1
 var avoid_left := 0.0
+## There was no way to where it is going, so for this long walls are fair game.
+var breach_left := 0.0
 ## Shot at recently, so it goes after enemies from further away.
 var provoked_left := 0.0
 

@@ -19,6 +19,7 @@ func test_a_lost_party_is_not_followed_by_the_next(t: T) -> void:
 	sim.spawn_beacon(Vector2(48, 48))
 	_army(sim, 16)
 	var brain := Computer.new(sim, 0)
+	brain._next_wave = 100  # Only the party matters here.
 	_think(brain)
 	t.eq(brain._party.size(), Computer.PARTY, "some go to the beacon")
 	for id in brain._party.duplicate():

@@ -41,6 +41,25 @@ A worker whose model has `Wheel_*`, `Track*`, `Fin_*` or `Rotor_*` nodes moves b
 
 `tests/machines.gd` has plain stand-ins with these parts for the tests.
 
+## Siege vehicles
+
+A vehicle has the wheels or tracks above, or six legs, and a weapon on top, and moves by `src/ui/vehicle_motion.gd`. The `pose` in `data/weapons.json` says how it fires.
+
+| Part | What it does |
+|---|---|
+| `Turret` | Turns to the target whichever way the hull drives, and rides on the hull's springs |
+| `Barrel` in `Turret` | A gun slides back along its length and creeps home; a throwing arm is modelled lying back and whips over by 100 degrees. The origin is the trunnion or the axle |
+| `Muzzle_*` in `Barrel` | Empties where shots leave, taken in turn |
+| `Leg_L1` to `Leg_L3`, `Leg_R1` to `Leg_R3` | An insect's legs, from the hip, directly under the model. Three step while three stand, and a foot on the ground stays where it is. They curl up when it dies |
+| `Shin_*` in `Leg_*`, `Foot_*` in `Shin_*` | From the knee down, and an empty at the tip. `src/ui/insect_legs.gd` bends the knees |
+
+| Pose | How it fires |
+|---|---|
+| `volley` | Many small kicks |
+| `howitzer` | It sinks on its springs, then one kick throws the nose up; the barrel comes home slowly |
+| `catapult` | The arm strains lower, whips over, slams into its stop, shudders, and is wound down click by click |
+| `spew` | The sac (`Barrel`) swells, squeezes its load out with the whole body pushed down, and hangs slack before it fills again |
+
 ## What flies
 
 Aircraft and winged creatures move by `src/ui/flyer_motion.gd`. The game puts them up in the air, so a model stands with its lowest point at about y = 0, nose towards +X. Every part's origin is its joint, and parts sit directly under the model.

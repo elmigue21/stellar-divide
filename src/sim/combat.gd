@@ -3,6 +3,17 @@ extends RefCounted
 ## Picking targets, attacking, and what happens on a hit.
 
 const SPLASH := 2.0
+## What those beside the target take of it.
+const SPLASH_SHARE := 0.6
+## What each kind of attack does to each kind of target, as a share of its damage. What isn't named takes all of it.
+const VERSUS: Dictionary[String, Dictionary] = {
+	"plain": {"heavy": 0.85, "mech": 0.7, "building": 0.8, "wall": 0.5},
+	"crowd": {"light": 1.3, "heavy": 0.9, "mech": 0.6, "building": 0.6, "wall": 0.35},
+	"piercing": {"light": 0.75, "heavy": 1.4, "mech": 1.6, "building": 0.8, "wall": 0.5},
+	"siege": {"light": 0.7, "heavy": 0.9, "air": 0.7, "building": 2.25, "wall": 3.0},
+	"flak": {"light": 0.8, "heavy": 0.7, "mech": 0.7, "air": 2.0, "building": 0.5, "wall": 0.3},
+	"even": {},
+}
 const SLOW_SECONDS := 2.0
 const POISON_SECONDS := 4.0
 const POISON_DAMAGE := 3.0
@@ -16,6 +27,8 @@ const CHASE_SPARE := 2.0
 const HARMLESS := 100.0
 const CLOSE := 3.0
 const AVOID_SECONDS := 4.0
+## How long someone who found no way in looks for a wall to break.
+const BREACH_SECONDS := 12.0
 const PROVOKED_SECONDS := 6.0
 const PROVOKED_REACH := 20.0
 ## How near someone has to be to help a unit under fire.
@@ -39,6 +52,7 @@ static func step(sim: Sim) -> void:
 		e.slow_left = maxf(0.0, e.slow_left - Sim.DT)
 		e.root_left = maxf(0.0, e.root_left - Sim.DT)
 		e.avoid_left = maxf(0.0, e.avoid_left - Sim.DT)
+		e.breach_left = maxf(0.0, e.breach_left - Sim.DT)
 		e.provoked_left = maxf(0.0, e.provoked_left - Sim.DT)
 		e.root_wait = maxf(0.0, e.root_wait - Sim.DT)
 		if e.poison_left > 0.0:
@@ -83,6 +97,12 @@ static func _fight(sim: Sim, e: Entity) -> void:
 		if target == null or e.provoked_left <= 0.0 or (found != null and not _harmless(found)):
 			target = found
 			gap = e.gap_to(target) if target != null else INF
+	if e.breach_left > 0.0 and gap > reach and not _is_wall(target):
+		var goal: Vector2 = target.pos if target != null else e.order.get("spot", e.order.get("pos", e.pos))
+		var wall := _wall_in_the_way(sim, e, goal, notice)
+		if wall != null:
+			target = wall
+			gap = e.gap_to(wall)
 	if target == null:
 		if e.target_id >= 0:
 			e.target_id = -1
@@ -118,7 +138,8 @@ static func _keep_track(sim: Sim, e: Entity, scanning: bool) -> bool:
 		e.order.seen = target != null and sim.can_see(e.side, target)
 	if e.order.seen:
 		e.order.pos = target.pos
-		e.target_id = target.id
+		if e.breach_left <= 0.0 or not _is_wall(sim.entities.get(e.target_id)):
+			e.target_id = target.id
 		return true
 	e.target_id = -1
 	if e.anchored or sim.is_visible(e.side, e.order.pos) or (e.path.is_empty() and e.path_short):
@@ -190,6 +211,8 @@ static func _closest(sim: Sim, e: Entity, distance: float, limit: float) -> Enti
 	for other in nearby:
 		if other.team == e.team or other.def_id == Practice.DUMMY or not can_hit(e, other):
 			continue
+		if _is_wall(other):
+			continue  # Only worth it when it is in the way.
 		var score := e.gap_to(other)
 		if other.id == e.avoid_id and e.avoid_left > 0.0 and score > e.def.range:
 			continue
@@ -198,6 +221,23 @@ static func _closest(sim: Sim, e: Entity, distance: float, limit: float) -> Enti
 		if score < best_score and _may_go_for(sim, e, other) and sim.can_see(e.side, other):
 			best = other
 			best_score = score
+	return best
+
+
+static func _is_wall(e: Entity) -> bool:
+	return e != null and e.def.get("role") == "wall"
+
+
+## The enemy wall to break on the way to somewhere: the one that is the least of a detour.
+static func _wall_in_the_way(sim: Sim, e: Entity, goal: Vector2, distance: float) -> Entity:
+	var best: Entity = null
+	var least := INF
+	for other in sim.structures_near(e.pos, distance + e.radius):
+		if _is_wall(other) and can_hit(e, other) and sim.can_see(e.side, other):
+			var detour := e.pos.distance_to(other.pos) + other.pos.distance_to(goal)
+			if detour < least:
+				best = other
+				least = detour
 	return best
 
 
@@ -211,21 +251,29 @@ static func can_hit(e: Entity, other: Entity) -> bool:
 	return e.def.targets == "both" or (e.def.targets == "air") == other.in_air()
 
 
+## Said on a unit's card.
+static func good_against(kind: String) -> String:
+	return {"plain": "Good against light troops, weak against machines.",
+			"crowd": "Strong against light troops, weak against machines and buildings.",
+			"piercing": "Strong against heavy troops and machines, weak against light troops.",
+			"siege": "Destroys buildings, weak against light troops.",
+			"flak": "Strong against aircraft, weak against everything else.",
+			"even": "Equally good against everything."}.get(kind, "")
+
+
+static func kind_of(victim: Entity) -> String:
+	return "wall" if _is_wall(victim) else "building" if victim.kind == Entity.Kind.BUILDING else victim.def.get("class", "")
+
+
 static func damage(sim: Sim, e: Entity, victim: Entity) -> float:
-	var amount: float = e.def.damage
+	var amount: float = e.def.damage * VERSUS[e.def.get("attack", "even")].get(kind_of(victim), 1.0)
 	if e.side >= 0:
 		amount *= 1.0 + sim.sides[e.side].upgrade_total(sim, "air_weapons" if e.flies else "weapons")
 	if e.flagged:
 		amount *= 1.0 + sim.defs.special(&"human_rally_flag").damage
 	match e.def.get("effect", ""):
-		"anti_armor" when victim.def.get("class") in ["heavy", "mech"]:
-			amount *= 1.5
 		"ambush" when victim.kind == Entity.Kind.UNIT and _is_alone(sim, victim):
 			amount *= 1.5
-		"anti_air" when victim.flies:
-			amount *= 2.0
-		"siege" when victim.kind == Entity.Kind.BUILDING:
-			amount *= 2.0
 	if victim.kind == Entity.Kind.UNIT and victim.side >= 0:
 		amount *= 1.0 - sim.sides[victim.side].upgrade_total(sim, "air_armor" if victim.flies else "armor")
 	if victim.side >= 0:
@@ -253,7 +301,7 @@ static func hit(sim: Sim, e: Entity, victim: Entity) -> void:
 		if other.kind == Entity.Kind.UNIT:
 			_afflict(e, other)
 			_provoke(sim, other, e)
-		hurt(sim, other, damage(sim, e, other), e.side)
+		hurt(sim, other, damage(sim, e, other) * (1.0 if other == victim else SPLASH_SHARE), e.side)
 
 
 ## Sends a unit, and friends close by, after whoever is shooting at it, unless they have something to do.

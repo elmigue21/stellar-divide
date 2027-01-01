@@ -60,8 +60,8 @@ func test_landing_crushes_enemies(t: T) -> void:
 	friend.def = friend.def.duplicate()
 	friend.def.damage = 0
 	World.run(sim, 0.8)
-	t.eq(enemy.hp, 50.0, "50 damage")
-	t.eq(friend.hp, 45.0, "orcs are spared")
+	t.eq(enemy.hp, enemy.max_hp - 50.0, "50 damage")
+	t.eq(friend.hp, friend.max_hp, "orcs are spared")
 	t.ok(sim.nav.is_walkable(enemy.pos), "pushed off")
 
 
@@ -99,7 +99,7 @@ func test_air_tower_shoots_falling_troops(t: T) -> void:
 	var brute := sim.spawn(&"orc_warbrute", 0, Vector2(50, 56))
 	Drops.launch(brute)
 	World.run(sim, 2.9)
-	t.near(brute.hp, 198 - 3 * 32, 0.1, "40 a second, less 20% for being tough; ground tower can't")
+	t.near(brute.hp, brute.max_hp - 3 * 32, 0.1, "40 a second, less 20% for being tough; ground tower can't")
 	World.run(sim, 0.3)
 	var landed := brute.hp
 	sim.remove(World.of(sim, 1, &"human_bastion_turret")[0].id)

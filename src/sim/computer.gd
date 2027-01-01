@@ -4,17 +4,21 @@ extends RefCounted
 
 ## How well it plays. Every level keeps to the same rules, prices and sight as a person; the easier ones are only slower:
 ## steps between thoughts, the largest army, workers, deposits, things in each queue, the size of its first wave, seconds before that,
-## and whether it researches and uses its race's own trick.
+## whether it researches and uses its race's own trick, how many go on a raid, how many seconds before and between raids, and how many
+## towers guard each of its bases away from home.
 const LEVELS: Dictionary[StringName, Dictionary] = {
-	&"easy": {think = 80, army = 14, workers = 5, deposits = 2, queue = 1, wave = 10, attack = 480.0, clever = false},
-	&"normal": {think = 60, army = 24, workers = 6, deposits = 2, queue = 1, wave = 12, attack = 360.0, clever = true},
-	&"hard": {think = 20, army = 1000, workers = 8, deposits = 4, queue = 2, wave = 20, attack = 0.0, clever = true},
+	&"easy": {think = 80, army = 14, workers = 5, deposits = 2, queue = 1, wave = 8, attack = 300.0, clever = false, raiders = 3, raid = 210.0, towers = 1},
+	&"normal": {think = 60, army = 24, workers = 6, deposits = 2, queue = 1, wave = 10, attack = 210.0, clever = true, raiders = 4, raid = 150.0, towers = 2},
+	&"hard": {think = 20, army = 1000, workers = 8, deposits = 4, queue = 2, wave = 16, attack = 0.0, clever = true, raiders = 5, raid = 120.0, towers = 2},
 }
 ## [role, how many, army size to have first], in the order it wants them.
 const BUILD_ORDER := [["resource", 1, 0], ["melee", 1, 0], ["core", 1, 2], ["ranged", 1, 2], ["ground_tower", 1, 4],
-		["resource", 2, 8], ["upgrade", 1, 10], ["heavy", 1, 12], ["core", 2, 14], ["resource", 3, 16], ["mech", 1, 18],
+		["resource", 2, 8], ["upgrade", 1, 10], ["heavy", 1, 12], ["core", 2, 14], ["resource", 3, 16], ["mech", 1, 18], ["vehicle", 1, 20],
 		["melee", 2, 20], ["ground_tower", 2, 22], ["reactor", 1, 22], ["ranged", 2, 24], ["air", 1, 26], ["resource", 4, 28],
 		["hangar", 1, 30], ["mech", 2, 32], ["core", 3, 34], ["air", 2, 42]]
+## What it reckons an enemy has before it has seen any, and how much of what it saw it still counts on a think later.
+const GUESS := {"light": 4.0, "heavy": 2.0, "mech": 1.0, "building": 2.0}
+const RECALL := 0.997
 const WORKERS := {&"human": 8, &"elf": 7, &"dwarf": 7, &"orc": 7}
 ## The better workers each race gets once it has an army of some size.
 const SPECIALISTS := {&"human": {&"human_engineer_drone": 1}, &"elf": {&"elf_grove_tender": 1},
@@ -32,9 +36,9 @@ const NEARLY_DRY := 800.0
 const DRY_ARMY := 5
 ## With this much Corepower lying about it needs no more extractors.
 const PLENTY := 300.0
-const WAVE_GROWTH := 6
+const WAVE_GROWTH := 4
 ## After this many seconds without an attack it settles for one unit less every few seconds, down to a handful.
-const PATIENCE := 180.0
+const PATIENCE := 90.0
 const IMPATIENCE := 10.0
 const SMALLEST_WAVE := 8
 const LARGEST_WAVE := 50
@@ -48,6 +52,29 @@ const BEHIND := 18.0
 ## Deposits this near a start belong to whoever starts there.
 const HOME := 13.0
 const ERRAND_SECONDS := 150.0
+## What is further from home than this is a base of its own, and how near its towers stand.
+const AWAY := 18.0
+const GUARDED := 10.0
+## The army it has before it puts towers there, and how many troops a raid leaves at home.
+const GUARD_ARMY := 6
+const STAY_HOME := 8
+## How much room small forces leave around an alien camp, and how far from one they pass.
+const CLEAR := 15.0
+const DETOUR := 18.0
+const BESIDE := 4.0
+## How many metres of detour it is worth not to walk past one more camp.
+const PAST_A_CAMP := 60.0
+## Whoever is this far from where the army waits comes home the same careful way.
+const FAR := 25.0
+## How far around a fight it counts heads, and how many times stronger the others have to be before it runs. Twice the heads
+## are four times as strong. A raid is there to do damage, not to fight, and leaves as soon as it is the weaker one.
+const FIGHT := 15.0
+const HOPELESS := 3.0
+const RISKY := 1.0
+## It attacks again once it is this much stronger than whoever beat it, or after so many seconds.
+const SURE := 1.2
+const MEMORY := 150.0
+const RUN_SECONDS := 12.0
 const SPROUTS := 4
 const WAITING := Vector2(-1, -1)
 
@@ -74,8 +101,23 @@ var _claim_role := ""
 var _party: Array[int] = []
 ## No party leaves before this step. A lost one is not followed by the next at once.
 var _party_after := 0
+## Who is out to bother someone's workers, since when, and when the next may go.
+var _raid: Array[int] = []
+var _raid_began := 0
+var _next_raid := 0
+## How strong the enemy was that it last ran from, and when that was.
+var _met := 0.0
+var _met_at := -1000000
+## Who is running home, and until when.
+var _running: Dictionary[int, int] = {}
+## How much is left at each place with Ore or Corepower, as far as it has seen.
+var _left: Dictionary[Vector2, float] = {}
+## Which of the known enemy buildings dig for something.
+var _known_wells: Dictionary[int, bool] = {}
 ## Whether it has seen anyone fly.
 var _fears_air := false
+## How many enemies of each kind it has seen, slowly forgotten.
+var _foes: Dictionary[String, float] = {}
 ## What each building will train next, once it can be paid for.
 var _picks: Dictionary[int, StringName] = {}
 ## Deposits it gave up on, and when to try again.
@@ -93,12 +135,15 @@ var _threats: Array[Entity] = []
 func _init(sim: Sim, side_id: int, level: StringName = &"hard") -> void:
 	_level = LEVELS[level]
 	_next_wave = _level.wave
+	_next_raid = roundi(_level.raid / Sim.DT)
 	_sim = sim
 	_side = sim.sides[side_id]
 	_rng.seed = side_id + 1 + sim.map.size
 	_home = sim.map.starts[side_id]
 	for spot in sim.map.deposits + sim.map.cores:
 		_looked[spot] = -1
+	for spot in sim.map.all_deposits():
+		_left[spot] = INF
 
 
 ## Call after every step of the simulation.
@@ -139,14 +184,18 @@ func _take_stock() -> void:
 	for e in _sim.structures:
 		if e.side == _side.id and e.kind in [Entity.Kind.BUILDING, Entity.Kind.DROP]:
 			_buildings.append(e)
-		elif e.kind == Entity.Kind.BUILDING and e.team != _side.team and _sim.can_see(_side.id, e):
+		elif e.kind == Entity.Kind.BUILDING and e.team != _side.team and e.def.role != "wall" and _sim.can_see(_side.id, e):
 			known_enemies[e.id] = e.pos
+			_known_wells[e.id] = e.def.role in ["resource", "core"]
 	for id: int in known_enemies.keys():
 		if _sim.is_visible(_side.id, known_enemies[id]) and not _sim.entities.has(id):
 			known_enemies.erase(id)
 	for spot in _looked:
 		if _sim.is_visible(_side.id, spot):
 			_looked[spot] = _sim.tick
+	for e in _sim.structures:
+		if e.kind == Entity.Kind.DEPOSIT and _sim.is_visible(_side.id, e.pos):
+			_left[e.pos] = e.stock
 	for e in _buildings:
 		if e.def.role == "town_hall":
 			_home = e.pos
@@ -158,6 +207,44 @@ func _take_stock() -> void:
 			_threats.append(e)
 		if e.flies and e.team != _side.team and e.team != Aliens.TEAM and _sim.can_see(_side.id, e):
 			_fears_air = true
+	_count_foes()
+
+
+func _count_foes() -> void:
+	for kind: String in _foes:
+		_foes[kind] *= RECALL
+	var now: Dictionary[String, float] = {}
+	for e in _sim.units:
+		if e.side >= 0 and e.team != _side.team and e.def["class"] != "worker" and _sim.can_see(_side.id, e):
+			now[Combat.kind_of(e)] = now.get(Combat.kind_of(e), 0.0) + 1.0
+	now["building"] = known_enemies.size()
+	for kind: String in now:
+		_foes[kind] = maxf(_foes.get(kind, 0.0), now[kind])
+
+
+## How well a unit's weapon suits the enemies it knows of: 1 is as its card says, 0 is no use at all.
+func worth(def_id: StringName) -> float:
+	var def := _sim.defs.unit(def_id)
+	var factors := Combat.VERSUS[def.get("attack", "even")]
+	var total := 0.0
+	var good := 0.0
+	for kind: String in ["light", "heavy", "mech", "air", "building"]:
+		var many: float = GUESS.get(kind, 0.0) + 2.0 * _foes.get(kind, 0.0)
+		total += many
+		if def.targets == "both" or (def.targets == "air") == (kind == "air"):
+			good += many * factors.get(kind, 1.0)
+	return good / total
+
+
+## Picks one at random, those that suit the enemy far more often.
+func _choose(choices: Array) -> StringName:
+	var shares := choices.map(func(id: StringName) -> float: return pow(worth(id), 3.0))
+	var left: float = _rng.randf() * shares.reduce(func(sum: float, share: float) -> float: return sum + share, 0.0)
+	for i in choices.size():
+		left -= shares[i]
+		if left <= 0.0 and shares[i] > 0.0:
+			return choices[i]
+	return choices.back()
 
 
 # --- Building ---
@@ -167,10 +254,17 @@ func _build() -> Vector2:
 	_man_sites()
 	if not _sim.has_town_hall(_side.id):
 		return _raise("town_hall", _home)
+	var ground := _new_home()
+	if ground != Vector2.INF:
+		return _raise("town_hall", ground)
 	# Elven buildings grow by themselves, so two can.
 	if _buildings.filter(func(e: Entity) -> bool: return not e.finished and e.def.role != "ground_tower").size() >= (2 if _side.race == &"elf" else 1):
 		return Vector2.ZERO
 	var strength := _side.population(_sim)
+	if strength >= GUARD_ARMY:
+		var open := _unguarded()
+		if open != Vector2.INF:
+			return _raise("ground_tower", open)
 	var wanted := BUILD_ORDER.duplicate()
 	if _fears_air:
 		wanted.insert(3, ["air_tower", 2, 4])
@@ -216,6 +310,51 @@ func _build() -> Vector2:
 func _saving_for(def: Dictionary) -> Vector2:
 	var core: int = def.get("core", 0)
 	return Vector2(def.cost if _side.corepower >= core else 0, core)
+
+
+## Its refineries with Ore left and nobody fighting over them, the closest to home first.
+func _good_wells() -> Array[Entity]:
+	var wells := _buildings.filter(func(e: Entity) -> bool:
+		var deposit: Entity = _sim.entities.get(e.deposit_id)
+		return e.def.role == "resource" and e.finished and deposit != null and deposit.stock > 0.0 and not _enemies_at(e.pos, NEAR))
+	wells.sort_custom(func(a: Entity, b: Entity) -> bool: return a.pos.distance_to(_home) < b.pos.distance_to(_home))
+	return wells
+
+
+## The Ore nearest to one of its town halls, or null once that is all gone.
+func _ore_by_a_hall(finished_only: bool) -> Entity:
+	for e in _buildings:
+		if e.def.role == "town_hall" and (e.finished or not finished_only):
+			var deposit := Mining.nearest_deposit(_sim, _side.id, e.pos)
+			if deposit != null:
+				return deposit
+	return null
+
+
+## Where another town hall is worth its price: by a good refinery, when no Ore is left near those it has. INF if nowhere.
+func _new_home() -> Vector2:
+	if _ore_by_a_hall(false) != null:
+		return Vector2.INF
+	for e in _good_wells():
+		if _sim.entities[e.deposit_id].stock > NEARLY_DRY:
+			return e.pos
+	return Vector2.INF
+
+
+## One of its bases away from home that has too few towers, or INF.
+func _unguarded() -> Vector2:
+	var def := _sim.defs.building(_sim.defs.building_for(_side.race, "ground_tower"))
+	if _sim.missing_need(_side.id, def.needs) != "" or _side.corepower < def.core:
+		return Vector2.INF
+	for e in _buildings:
+		if not e.def.role in ["resource", "core", "town_hall"] or not e.finished or e.pos.distance_to(_home) < AWAY or _enemies_at(e.pos, NEAR):
+			continue
+		var deposit: Entity = _sim.entities.get(e.deposit_id)
+		if e.def.role != "town_hall" and (deposit == null or deposit.stock <= 0.0):
+			continue
+		if _buildings.filter(func(o: Entity) -> bool: return o.def.role == "ground_tower" and o.pos.distance_to(e.pos) < GUARDED).size() < _level.towers:
+			return e.pos
+	return Vector2.INF
 
 
 func _runs_dry() -> bool:
@@ -266,10 +405,14 @@ func _builders(spot: Vector2) -> Array[int]:
 
 ## Sends someone to sites whose builder has died or been called away.
 func _man_sites() -> void:
-	for e in _workers:
-		var deposit := Mining.nearest_deposit(_sim, _side.id, _home) if e.order.is_empty() and e.def.load > 0 else null
-		if deposit != null:
-			_order({type = &"gather", units = [e.id], target = deposit.id})
+	var idle := _workers.filter(func(e: Entity) -> bool: return e.order.is_empty() and e.def.load > 0)
+	if not idle.is_empty():
+		var ore := _ore_by_a_hall(true)
+		var wells: Array[Entity] = []
+		if ore == null:
+			wells = _good_wells()
+		if ore != null or not wells.is_empty():
+			_order({type = &"gather", units = _ids(idle), target = ore.id if ore != null else wells[0].deposit_id})
 	for site in _buildings:
 		if site.finished or site.self_building or site.kind == Entity.Kind.DROP:
 			continue
@@ -289,15 +432,34 @@ func _choose_claim(role: String) -> void:
 		if _sim.map.worldcore != Vector2.INF:
 			spots.append(_sim.map.worldcore)
 	for spot: Vector2 in spots:
-		if _given_up.get(spot, 0) > _sim.tick or _taken(spot):
+		if _given_up.get(spot, 0) > _sim.tick or _taken(spot) or _left.get(spot, INF) <= 0.0 or _is_doorstep(spot):
 			continue
-		if _sim.map.starts.any(func(p: Vector2) -> bool: return p != _sim.map.starts[_side.id] and p.distance_to(spot) < HOME):
-			continue  # Someone else's doorstep.
 		if strength < MIDDLE_ARMY and not _sim.map.camps.is_empty() and spot == _sim.map.camps[-1]:
 			continue
 		if _claim == Vector2.INF or spot.distance_to(_home) < _claim.distance_to(_home):
 			_claim = spot
 	_claim_began = _sim.tick
+
+
+## Whether this is right by where someone else started who is still playing.
+func _is_doorstep(spot: Vector2) -> bool:
+	return _sim.sides.any(func(s: Side) -> bool: return s != _side and s.alive and _sim.map.starts[s.id].distance_to(spot) < HOME)
+
+
+## Whether it will run out of Ore and there is none left that it could simply take.
+func _hungry() -> bool:
+	return _runs_dry() and not _sim.map.deposits.any(func(spot: Vector2) -> bool:
+		return _left[spot] > 0.0 and not _taken(spot) and not _is_doorstep(spot))
+
+
+## The enemy refinery it knows of with the most Ore under it, or INF.
+func _richest_enemy() -> Vector2:
+	var best := Vector2.INF
+	for id in known_enemies:
+		var spot := known_enemies[id]
+		if _known_wells.get(id, false) and _sim.map.deposits.has(spot) and _left[spot] > 0.0 and (best == Vector2.INF or _left[spot] > _left[best]):
+			best = spot
+	return best
 
 
 func _taken(spot: Vector2) -> bool:
@@ -307,6 +469,12 @@ func _taken(spot: Vector2) -> bool:
 				return e.team == _side.team and e.kind == Entity.Kind.BUILDING and e.pos.distance_to(spot) < 2.0)
 
 
+## Leaves a place alone for a while.
+func _give_up_claim() -> void:
+	_given_up[_claim] = _sim.tick + int(ERRAND_SECONDS / Sim.DT)
+	_claim = Vector2.INF
+
+
 ## Returns what to save for it, or WAITING while the place isn't safe.
 func _take_claim(def_id: StringName) -> Vector2:
 	var def := _sim.defs.building(def_id)
@@ -314,8 +482,7 @@ func _take_claim(def_id: StringName) -> Vector2:
 		_claim = Vector2.INF
 		return Vector2.ZERO
 	if _sim.tick - _claim_began > ERRAND_SECONDS / Sim.DT:
-		_given_up[_claim] = _sim.tick + int(ERRAND_SECONDS / Sim.DT)
-		_claim = Vector2.INF
+		_give_up_claim()
 		return Vector2.ZERO
 	var rootless: bool = _side.race == &"elf" and not Network.covers(_sim, _side.id, _claim, int(def.size), true)
 	if rootless and not _workers.any(func(e: Entity) -> bool: return e.def.has("plants")):
@@ -409,18 +576,20 @@ func _train(saving: Vector2) -> void:
 			continue
 		var choices := _sim.defs.ids_for(_side.race, &"unit").filter(func(id: StringName) -> bool:
 			var def := _sim.defs.unit(id)
-			return def.from == String(e.def_id) and def.pop > 0 and def.get("core", 0) <= _side.corepower - saving.y and _sim.missing_need(_side.id, def.needs) == "")
+			return def.from == String(e.def_id) and def.pop > 0 and _sim.missing_need(_side.id, def.needs) == "")
+		var least := INF
+		for id: StringName in choices:
+			least = minf(least, _sim.defs.unit(id).get("core", 0))
+		choices = choices.filter(func(id: StringName) -> bool: return _sim.defs.unit(id).get("core", 0) <= _side.corepower - saving.y)
 		if choices.is_empty():
+			if least < INF and e.queue.is_empty():
+				saving.y += least  # Or the others would use it up for ever, and this one would stand idle.
 			continue
-		if _fears_air:
-			# Whoever can shoot upwards goes in twice more.
-			var archers := choices.filter(func(id: StringName) -> bool: return _sim.defs.unit(id).targets != "ground")
-			choices += archers + archers
 		if _side.corepower > PLENTY:
 			var special := choices.filter(func(id: StringName) -> bool: return _sim.defs.unit(id).get("core", 0) > 0)
 			choices = special if not special.is_empty() else choices
 		if not choices.has(_picks.get(e.id, &"")):
-			_picks[e.id] = choices[_rng.randi() % choices.size()]
+			_picks[e.id] = _choose(choices)
 		var pick := _picks[e.id]
 		if _side.ore < saving.x + _sim.defs.unit(pick).cost:
 			# The others leave it enough, or only the cheapest would ever be trained.
@@ -458,8 +627,15 @@ func _command() -> void:
 	var here: Array[Entity] = []
 	var wave: Array[Entity] = []
 	var party: Array[Entity] = []
+	var raid: Array[Entity] = []
+	for id: int in _running.keys():
+		if _sim.tick >= _running[id]:
+			_running.erase(id)
 	for e in _army:
-		(wave if _wave.has(e.id) else party if _party.has(e.id) else here).append(e)
+		if _running.has(e.id) and e.pos.distance_to(_camp) > NEAR:
+			continue
+		(wave if _wave.has(e.id) else party if _party.has(e.id) else raid if _raid.has(e.id) else here).append(e)
+	_lead_raid(raid, here)
 	if not _threats.is_empty() or not _lead_party(party, here):
 		here.append_array(party)
 		_party = []
@@ -470,15 +646,28 @@ func _command() -> void:
 		here.append_array(near_home)
 		_send(here, goal)
 		wave = wave.filter(func(e: Entity) -> bool: return not near_home.has(e))
-	elif _weigh(here) >= _enough() and wave.is_empty() and _sim.tick * Sim.DT >= _level.attack:
+	elif _weigh(here) >= _enough() and wave.is_empty() and _sim.tick * Sim.DT >= _level.attack \
+			and not (_claim != Vector2.INF and _claim_role == "resource") and _dares(here):
 		begin_wave(here, _next_target())
 		return
-	elif _claim != Vector2.INF and here.size() >= mini(CLEARING_ARMY, maxi(_side.population(_sim) / 2, 1)) \
-			and _side.population(_sim) >= (DRY_ARMY if _claim_role == "resource" and _runs_dry() else CLEARING_ARMY):
-		_send(here, _claim)
 	else:
-		_send(here, _camp)
+		_start_raid(here)
+		_gather(here)
 	_lead(wave)
+
+
+## Has the troops at home wait there, or clear the ground it wants next.
+func _gather(here: Array[Entity]) -> void:
+	if _claim != Vector2.INF and here.size() >= mini(CLEARING_ARMY, maxi(_side.population(_sim) / 2, 1)) \
+			and _side.population(_sim) >= (DRY_ARMY if _claim_role == "resource" and _runs_dry() else CLEARING_ARMY):
+		if _flees(here, RISKY, true):
+			_give_up_claim()
+		else:
+			_march(here, _claim)
+	else:
+		var far := here.filter(func(e: Entity) -> bool: return e.pos.distance_to(_camp) > FAR)
+		_march(far, _camp)
+		_send(here.filter(func(e: Entity) -> bool: return not far.has(e)), _camp)
 
 
 ## How large the next wave has to be. A small army doesn't wait to become bigger than it may, and nobody waits for ever.
@@ -511,6 +700,83 @@ func _lead_party(party: Array[Entity], here: Array[Entity]) -> bool:
 	return true
 
 
+## Keeps sending a few quick troops to where someone else digs. Whoever is left of a beaten raid comes home.
+func _lead_raid(raid: Array[Entity], here: Array[Entity]) -> void:
+	if raid.size() * 2 <= _level.raiders or _sim.tick - _raid_began > ERRAND_SECONDS / Sim.DT:
+		here.append_array(raid)
+		_raid = []
+		return
+	if _flees(raid, RISKY):
+		_raid = []
+		return
+	var goal := _digging_place(_middle(raid))
+	if goal != Vector2.INF:
+		_march(raid, goal)
+
+
+func _start_raid(here: Array[Entity]) -> void:
+	var able := here.filter(func(e: Entity) -> bool: return e.can_act() and not e.anchored and e.def.targets != "air")
+	if not _raid.is_empty() or _sim.tick < _next_raid or able.size() < _level.raiders + STAY_HOME:
+		return
+	able.sort_custom(func(a: Entity, b: Entity) -> bool: return a.def.speed > b.def.speed)
+	var raid: Array[Entity] = able.slice(0, _level.raiders)
+	for e in raid:
+		here.erase(e)
+	_raid = _ids(raid)
+	_raid_began = _sim.tick
+	_next_raid = _sim.tick + roundi(_level.raid / Sim.DT)
+	_lead_raid(raid, here)
+
+
+## Where the nearest enemy digs: a place it knows of, else by where one of them started. INF if nobody is left.
+func _digging_place(from: Vector2) -> Vector2:
+	var places: Array[Vector2] = []
+	for id in known_enemies:
+		if _known_wells.get(id, false):
+			places.append(known_enemies[id])
+	if places.is_empty():
+		for side in _sim.sides:
+			if side.alive and side.team != _side.team:
+				places.append(_closest(_sim.map.deposits, _sim.map.starts[side.id]))
+	return _closest(places, from)
+
+
+## Where to go first on the way to a goal, for troops too few to fight their way past the aliens: beside any camp in between,
+## on the side with the fewest others.
+func _around(from: Vector2, goal: Vector2) -> Vector2:
+	for camp in _sim.map.camps:
+		if not _is_by_the_way(camp, from, goal, goal):
+			continue
+		var best := Vector2.INF
+		var least := INF
+		for side: float in [-1.0, 1.0]:
+			var spot := _sim.nav.nearest_free(camp + from.direction_to(goal).orthogonal() * side * DETOUR)
+			var cost := from.distance_to(spot) + spot.distance_to(goal)
+			for other in _sim.map.camps:
+				if other != camp and (_is_by_the_way(other, from, spot, goal) or _is_by_the_way(other, spot, goal, goal)):
+					cost += PAST_A_CAMP
+			if cost < least:
+				best = spot
+				least = cost
+		# Only from right beside it is the rest of the way free.
+		return best if from.distance_to(best) > BESIDE else goal
+	return goal
+
+
+## Whether someone walking from one place to another would wake this camp. The one at the goal is what they came for.
+static func _is_by_the_way(camp: Vector2, from: Vector2, to: Vector2, goal: Vector2) -> bool:
+	return goal.distance_to(camp) >= CLEAR and (camp - from).dot(to - from) > 0.0 \
+			and Geometry2D.get_closest_point_to_segment(camp, from, to).distance_to(camp) <= CLEAR
+
+
+static func _closest(places: Array[Vector2], to: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for place in places:
+		if best == Vector2.INF or place.distance_squared_to(to) < best.distance_squared_to(to):
+			best = place
+	return best
+
+
 static func _weigh(list: Array[Entity]) -> int:
 	var total := 0
 	for e in list:
@@ -525,7 +791,7 @@ func begin_wave(troops: Array[Entity], goal: Vector2) -> void:
 	_wave_goal = goal
 	_wave_began = _sim.tick
 	_next_wave = mini(_next_wave + WAVE_GROWTH, LARGEST_WAVE)
-	_send(troops, goal)
+	_march(troops, goal)
 
 
 func _lead(wave: Array[Entity]) -> void:
@@ -535,11 +801,69 @@ func _lead(wave: Array[Entity]) -> void:
 	if _weigh(wave) * 3 < _wave_strength:
 		_wave = []  # Too few left; they walk back to the others.
 		return
+	if _flees(wave):
+		_wave = []
+		return
 	var middle := _middle(wave)
 	if middle.distance_to(_wave_goal) < NEAR and not _enemies_at(_wave_goal, NEAR) \
 			or not known_enemies.is_empty() and not known_enemies.values().has(_wave_goal):
 		_wave_goal = _next_target(middle)
-	_send(wave, _wave_goal)
+	_march(wave, _wave_goal)
+
+
+## What a group is worth in a fight: all it deals times all it can take, so twice as many are four times as strong.
+static func power(list: Array[Entity]) -> float:
+	var deals := 0.0
+	var takes := 0.0
+	for e in list:
+		if e.def.get("damage", 0) > 0 and e.def.has("cooldown") and e.finished and e.def.get("class", "") != "worker":
+			deals += e.def.damage / e.def.cooldown
+			takes += e.hp + e.shield
+	return deals * takes
+
+
+## Turns troops around that can't win against what they see in front of them. Aliens only count for those who came
+## to clear them out. Returns whether it did.
+func _flees(troops: Array[Entity], limit := HOPELESS, aliens := false) -> bool:
+	if troops.is_empty():
+		return false
+	var middle := _middle(troops)
+	var foes: Array[Entity] = []
+	var friends: Array[Entity] = []
+	for e in _sim.near(middle, FIGHT):
+		if _is_enemy(e) and (aliens or e.team != Aliens.TEAM):
+			foes.append(e)
+		elif e.team == _side.team:
+			friends.append(e)
+	var theirs := power(foes)
+	if theirs <= power(friends) * limit or middle.distance_to(_home) < ALARM_DISTANCE:
+		return false
+	if not aliens:
+		_met = theirs
+		_met_at = _sim.tick
+	for e in troops:
+		_running[e.id] = _sim.tick + roundi(RUN_SECONDS / Sim.DT)
+	_order({type = &"move", units = _ids(troops), pos = _camp})
+	return true
+
+
+## Whether these could beat whoever it ran from last, unless that is long ago.
+func _dares(troops: Array[Entity]) -> bool:
+	return _sim.tick - _met_at > MEMORY / Sim.DT or power(troops) > _met * SURE
+
+
+## Sends troops to a goal far away. Only a large force goes straight through; the others hurry past the aliens.
+func _march(troops: Array[Entity], goal: Vector2) -> void:
+	if troops.is_empty():
+		return
+	var way := goal if _weigh(troops) >= MIDDLE_ARMY else _around(_middle(troops), goal)
+	if way == goal or _sim.near(_middle(troops), FIGHT).any(func(e: Entity) -> bool: return _is_enemy(e) and e.team != Aliens.TEAM):
+		_send(troops, goal)  # Nobody walks past people without shooting.
+		return
+	var late := troops.filter(func(e: Entity) -> bool:
+		return e.can_act() and not e.anchored and not (e.order.get("type") == &"move" and e.order.pos.distance_to(way) < 1.0) and e.pos.distance_to(way) > 3.0)
+	if not late.is_empty():
+		_order({type = &"move", units = _ids(late), pos = way})
 
 
 static func _middle(list: Array[Entity]) -> Vector2:
@@ -549,14 +873,19 @@ static func _middle(list: Array[Entity]) -> Vector2:
 	return sum / list.size()
 
 
-## The closest enemy building it knows of, else the deposit it has looked at least lately.
+## The closest enemy building it knows of, else where an enemy started, else the deposit it has looked at least lately.
 func _next_target(from := _home) -> Vector2:
-	var best := Vector2.INF
+	var best := _richest_enemy() if _hungry() else Vector2.INF
+	if best != Vector2.INF:
+		return best
 	for pos: Vector2 in known_enemies.values():
 		if best == Vector2.INF or pos.distance_squared_to(from) < best.distance_squared_to(from):
 			best = pos
 	if best != Vector2.INF:
 		return best
+	var den := _digging_place(from)
+	if den != Vector2.INF and (_looked[den] < 0 or _sim.tick - _looked[den] > ERRAND_SECONDS / Sim.DT):
+		return den
 	for spot in _looked:
 		if best == Vector2.INF or _looked[spot] < _looked[best] \
 				or (_looked[spot] == _looked[best] and spot.distance_squared_to(from) < best.distance_squared_to(from)):

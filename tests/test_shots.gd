@@ -42,7 +42,8 @@ func test_every_shot_shows(t: T) -> void:
 	for id: StringName in _shooters(defs):
 		var view := EntityView.make(id, defs, 0)
 		var end := view.muzzle()
-		t.ok(end.is_finite() and (end.x > 0.1 or view.weapon.get("from") == "back" or view.weapon.get("pose") == "drop") and end.y > view.lift - 0.2 + 0.4 * float(view.lift == 0.0) and end.y < view.lift + view.height * 1.1, "%s shoots from its front, %s" % [id, end])
+		# A throwing arm lies back at rest and lets go at the top, which test_vehicle_motion.gd looks at.
+		t.ok(end.is_finite() and (end.x > 0.1 or view.weapon.get("from") == "back" or view.weapon.get("pose") in ["drop", "catapult"]) and end.y > view.lift - 0.2 + 0.4 * float(view.lift == 0.0) and end.y < view.lift + view.height * 1.1, "%s shoots from its front, %s" % [id, end])
 		var before := shots.drawn
 		shots.fire(view, view.weapon, Vector3(6, 1, 0))
 		t.ok(shots.drawn > before, "%s shows at once" % id)

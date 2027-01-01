@@ -7,6 +7,8 @@ signal gone(id: int, died: bool)
 signal fired(id: int)
 ## Less is left of a deposit than it looked like.
 signal mined(id: int)
+## Ore or Corepower came in at one of this player's buildings.
+signal gained(id: int, pos: Vector2, amount: int, core: bool)
 signal refused(reason: String)
 signal side_defeated(side: int)
 ## A player left and a computer plays on for them.
@@ -44,6 +46,8 @@ class Seen:
 	var roots := 0
 	## For deposits: how full it looks, as in Defs.look_left.
 	var left := Defs.FULL
+	## For deposits: how much there is, as far as this player has seen.
+	var stock := 0
 	var tick := -1
 	## Recent [time, position] pairs, oldest first.
 	var samples: Array[Array] = []
@@ -123,12 +127,17 @@ func _apply_event(event: Dictionary) -> void:
 			e.fresh = event.get("fresh", false)
 			e.airborne = event.get("airborne", false)
 			e.samples = [[now, event.pos]]
+			e.stock = int(Defs.DEPOSITS.get(e.def_id, {}).get("stock", 0))
 			entities[e.id] = e
 			shown.emit(e.id)
 		&"left":
 			if entities.has(event.id):
-				entities[event.id].left = event.left
-				mined.emit(event.id)
+				entities[event.id].stock = event.stock
+				if entities[event.id].left != event.left:
+					entities[event.id].left = event.left
+					mined.emit(event.id)
+		&"gained":
+			gained.emit(event.id, event.pos, event.amount, event.core)
 		&"remember":
 			if entities.has(event.id):
 				entities[event.id].remembered = true

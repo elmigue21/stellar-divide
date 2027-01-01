@@ -4,7 +4,7 @@ extends RefCounted
 ## sparks, spores or flames come out. It winds up and down smoothly and leaves the building exactly as it was.
 
 ## Roles that train or research.
-const ROLES := ["town_hall", "melee", "ranged", "upgrade", "heavy", "mech", "air", "hangar"]
+const ROLES := ["town_hall", "melee", "ranged", "upgrade", "heavy", "mech", "air", "hangar", "vehicle"]
 ## Seconds from one beat to the next.
 const BEATS := {"human": 1.5, "elf": 3.0, "dwarf": 1.1, "orc": 1.3}
 const WIND_UP := 0.6

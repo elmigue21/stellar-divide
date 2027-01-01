@@ -145,6 +145,8 @@ static func _build(sim: Sim, side_id: int, order: Dictionary) -> String:
 	var emergency: bool = sim.defs.building(def_id).get("role") == "town_hall" and not sim.has_town_hall(side_id)
 	if crew.is_empty() and not emergency and sim.sides[side_id].race != &"orc":
 		return "A worker has to build that."
+	if order.has("to") and sim.defs.building(def_id).get("role") == "wall":
+		return _build_wall(sim, side_id, order, crew)
 	var refused := Construction.can_place(sim, side_id, def_id, order.pos)
 	if refused != "":
 		return refused
@@ -152,6 +154,17 @@ static func _build(sim: Sim, side_id: int, order: Dictionary) -> String:
 	site.self_building = emergency
 	_assign(crew, site, order.get("queued") is bool and order.queued)
 	return ""
+
+
+static func _build_wall(sim: Sim, side_id: int, order: Dictionary, crew: Array[Entity]) -> String:
+	if not _has_pos(sim, {pos = order.to}):
+		return "That is not on the map."
+	var wall := Construction.place_line(sim, side_id, _def_id(order), order.pos, order.to)
+	var queued: bool = order.get("queued") is bool and order.queued
+	for piece: Entity in wall.laid:
+		_assign(crew, piece, queued)
+		queued = true
+	return wall.refused
 
 
 static func _gather(sim: Sim, side_id: int, order: Dictionary) -> String:
@@ -238,6 +251,9 @@ static func _cancel(sim: Sim, side_id: int, order: Dictionary) -> String:
 	if target.kind == Entity.Kind.DROP:
 		return "It is already on its way down."
 	if target.kind == Entity.Kind.SPECIAL:
+		sim.remove(target.id)
+		return ""
+	if target.finished and target.def.get("role") == "wall":
 		sim.remove(target.id)
 		return ""
 	if not target.finished:

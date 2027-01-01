@@ -108,6 +108,7 @@ func _play() -> void:
 	await _shot("4_base")
 	await _train_everything(game, sim)
 	await _shot("5_army")
+	await _lay_wall(game, sim)
 	if race != &"human":
 		Engine.time_scale = 1.0
 		await call("_try_%s" % race, game, sim)
@@ -364,7 +365,7 @@ func _build_everything(game: Node, sim: Sim) -> void:
 	await _frames(3)
 	for id in game.defs.ids_for(race, &"building"):
 		var def: Dictionary = game.defs.building(id)
-		if def.get("hidden", false):
+		if def.get("hidden", false) or def.role == "wall":
 			continue
 		game.rig.look_at_spot(home.lerp((sim.map.cores if def.role == "core" else sim.map.deposits)[0], 0.7))
 		await _select_workers(game)
@@ -399,6 +400,45 @@ func _build_everything(game: Node, sim: Sim) -> void:
 			await _until(func() -> bool: return _own(sim, id)[-1].progress > 0.4, "half built")
 			await _shot("3b_building")
 		await _until(func() -> bool: return _own(sim, id).all(func(e: Entity) -> bool: return e.finished), "finished %s" % def.name)
+
+
+## Drags out a line with a corner's worth of a turn, lets it be built, and takes a piece down again.
+func _lay_wall(game: Node, sim: Sim) -> void:
+	var id: StringName = game.defs.building_for(race, "wall")
+	var def: Dictionary = game.defs.building(id)
+	var home := sim.map.starts[0]
+	var from := Vector2.INF
+	var to := Vector2.INF
+	for i in 400:
+		from = (home + Vector2.from_angle(i * 2.4) * (4.0 + i * 0.02)).floor() + Vector2(0.5, 0.5)
+		to = from + Vector2(7, 3)
+		if Construction.wall_line(from, to).all(func(pos: Vector2) -> bool: return Construction.can_place(sim, 0, id, pos) == ""):
+			break
+	game.rig.look_at_spot((from + to) / 2.0)
+	await _frames(3)
+	await _select_workers(game)
+	await _press("%s (%s)" % [def.name, Style.price(def)])
+	var ends: Array[Vector2] = []
+	for spot: Vector2 in [from, to]:
+		ends.append(game.rig.camera.unproject_position(Vector3(spot.x, 0, spot.y)))
+	await _mouse(ends[0], MOUSE_BUTTON_LEFT, true)
+	var move := InputEventMouseMotion.new()
+	move.position = ends[1]
+	_feed(move)
+	await _frames(4)
+	check(game._wall != null and game._wall.pieces() == 11 and game._wall.good == 11, "the preview follows the mouse")
+	await _shot("4d_wall_preview")
+	await _mouse(ends[1], MOUSE_BUTTON_LEFT, false)
+	await _until(func() -> bool: return _own(sim, id).size() == 11, "a whole line is laid")
+	check(game._wall == null and game._mode == &"", "and the mouse is free again")
+	await _until(func() -> bool: return _own(sim, id).all(func(e: Entity) -> bool: return e.finished), "the wall gets built")
+	game.selection.pick([])
+	await _frames(10)
+	await _shot("4e_wall")
+	game.selection.pick([_own(sim, id)[5].id])
+	await _frames(3)
+	await _press("Remove")
+	await _until(func() -> bool: return _own(sim, id).size() == 10, "a piece is taken down")
 
 
 func _train_everything(game: Node, sim: Sim) -> void:

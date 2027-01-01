@@ -6,10 +6,11 @@ extends Node3D
 var _good := EntityView.material(Color(0.35, 1.0, 0.5, 0.5))
 var _bad := EntityView.material(Color(1.0, 0.25, 0.2, 0.5))
 var _parts: Array[MeshInstance3D] = []
+var view: EntityView
 
 
 func _init(def_id: StringName, defs: Defs, side: int) -> void:
-	var view := EntityView.make(def_id, defs, side)
+	view = EntityView.make(def_id, defs, side)
 	add_child(view)
 	for part: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

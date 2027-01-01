@@ -3,7 +3,12 @@ extends RefCounted
 
 func _real_map(race: StringName, other: StringName) -> Sim:
 	var sides: Array[Side] = [Side.make(0, 0, race, "A"), Side.make(1, 1, other, "B")]
-	return Sim.new(Defs.load_all(), MapGen.generate(3, 2), sides)
+	var sim := Sim.new(Defs.load_all(), MapGen.generate(3, 2), sides)
+	for e in sim.structures:
+		if e.side == 1:
+			e.max_hp = 1e9  # Nobody defends it, and a raid would end the match.
+			e.hp = 1e9
+	return sim
 
 
 func _measure(level: StringName, race: StringName, seconds: float) -> Dictionary:

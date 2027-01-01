@@ -156,9 +156,9 @@ func test_healing(t: T) -> void:
 	sim.sides[0].upgrades[&"elf_lifebloom_all"] = true
 	World.run(sim, 2.0)
 	t.near(hurt[2].hp, 66.0, 0.8, "everyone after the upgrade")
-	hurt[0].hp = 99.9
+	hurt[0].hp = hurt[0].max_hp - 0.1
 	World.run(sim, 2.0)
-	t.eq(hurt[0].hp, 100.0, "never above full")
+	t.eq(hurt[0].hp, hurt[0].max_hp, "never above full")
 
 
 func test_absorb(t: T) -> void:
@@ -181,7 +181,7 @@ func test_poison(t: T) -> void:
 	Combat.hit(sim, archer, target)
 	sim.remove(archer.id)
 	World.run(sim, 6.0)
-	t.near(target.hp, 100 - 16 - 12, 0.3, "two hits of 8, then 3 per second for 4 s, not stacked")
+	t.near(target.hp, target.max_hp - 2 * archer.def.damage - 12, 0.3, "two hits, then 3 per second for 4 s, not stacked")
 
 
 func test_root(t: T) -> void:

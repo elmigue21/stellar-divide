@@ -171,3 +171,15 @@ func test_every_unit_has_its_lines(t: T) -> void:
 				t.eq(speakers[id].lines[mood].size(), 3, "%s has something to say to %s" % [id, mood])
 	for race: String in RACES:
 		t.ok(speakers.has("%s_announcer" % race), "%s have an announcer" % race)
+
+
+func test_vehicles_roll(t: T) -> void:
+	var defs := Defs.load_all()
+	var book := SoundBook.new(defs)
+	for id: StringName in defs.units:
+		if String(defs.unit(id).get("role", "")).begins_with("vehicle"):
+			var race: String = defs.unit(id).race
+			var sound := StringName("%s_vehicle_%s" % [race, "step" if race == "elf" else "roll"])
+			t.eq(book.step(id), sound, "%s doesn't stomp" % id)
+			t.ok(book.sounds.has(sound), "and they are heard")
+			t.ok(book.sounds.has(id), "%s has its own shot" % id)

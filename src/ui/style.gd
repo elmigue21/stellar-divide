@@ -166,12 +166,15 @@ static func icon_for(def: Dictionary) -> Texture2D:
 		if def.has("holds"):
 			return icon("ore" if def.holds == "resource" else "corepower")
 		return icon("heavy" if "armo" in def.name.to_lower() else "upgrade" if not "weapon" in def.name.to_lower() else "attack")
-	return icon(role.rstrip("_0123456789"))
+	# Vehicles have a number for what they do, not for a step up.
+	return icon(role if role.begins_with("vehicle") else role.rstrip("_0123456789"))
 
 
 ## I, II or III for units and upgrades that come in steps.
 static func tier_of(def: Dictionary) -> String:
 	var role: String = def.get("role", "")
+	if role.begins_with("vehicle"):
+		return ""
 	if role != "":
 		return TIERS.get(role.right(1), "")
 	var last: String = def.name.get_slice(" ", def.name.get_slice_count(" ") - 1)

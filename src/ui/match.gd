@@ -1,6 +1,7 @@
 extends Node3D
 ## The match on screen: draws what ClientState knows and turns input into orders.
 
+const GAIN_SECONDS := 1.1
 const DRAG_START := 10.0
 const CROWD := 160
 
@@ -18,12 +19,19 @@ var _mode: StringName = &""
 var _mode_def: StringName = &""
 var _ghost: Placement
 var _ghost_problem := ""
+## A wall being laid, where it starts once the mouse is down, and what it was last worked out for.
+var _wall: WallGhost
+var _wall_from := Vector2.INF
+var _wall_at: Array = []
+var _walls_changed := false
 ## What the mouse is over, looked up a few times a second.
 var _hovered := -1
 var _mouse := Vector2.ZERO
 var _hover_wait := 0.0
 ## Left-click ripples and earnings floating up: {at, age, text}.
 var _ripples: Array[Dictionary] = []
+## Sums rising from the buildings they came in at.
+var _gains: Array[Dictionary] = []
 var _loaded: Dictionary[int, bool] = {}
 var _face := Style.font(700)
 var _roots: RootView
@@ -69,6 +77,9 @@ func _ready() -> void:
 	state.mined.connect(func(id: int) -> void:
 		_show(id)
 		_shots.quake(_views[id].position, _views[id].radius * 0.8, 0.7))
+	state.gained.connect(func(id: int, pos: Vector2, amount: int, core: bool) -> void:
+		var high: float = _views[id].lift + _views[id].height * 0.8 if _views.has(id) else 2.0
+		_gains.append({at = Vector3(pos.x, high, pos.y), age = 0.0, text = "+%d" % amount, color = Style.CORE if core else Style.GOLD_BRIGHT}))
 	state.fired.connect(func(id: int) -> void:
 		if _views.has(id):
 			_views[id].attacked())
@@ -132,7 +143,12 @@ func _process(delta: float) -> void:
 	_dying = _dying.filter(func(view: EntityView) -> bool: return not view.is_gone())
 	rig.at_play = not hud.menu_open()
 	_move_ghost()
+	if _walls_changed:
+		_join_walls()
 	_look_under_mouse(delta)
+	for gain in _gains:
+		gain.age += delta
+	_gains = _gains.filter(func(gain: Dictionary) -> bool: return gain.age < GAIN_SECONDS)
 	for ripple in _ripples:
 		ripple.age += delta
 	_ripples = _ripples.filter(func(ripple: Dictionary) -> bool: return ripple.age < (0.3 if ripple.text == "" else 1.2))
@@ -146,6 +162,9 @@ func _input(event: InputEvent) -> void:
 		rig.drag_to(_mouse)
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE and not event.pressed:
 			rig.let_go()
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and _wall_from != Vector2.INF:
+			_use_spot(event.position, event.shift_pressed)
+			_wall_from = Vector2.INF
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -174,7 +193,9 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 					_show_order(order, target)
 		MOUSE_BUTTON_LEFT when event.pressed:
 			_ripples.append({at = event.position, age = 0.0, text = ""})
-			if _mode != &"":
+			if _wall != null:
+				_wall_from = _snap(_ground(event.position))
+			elif _mode != &"":
 				_use_spot(event.position, event.shift_pressed)
 			elif event.double_click or event.ctrl_pressed:
 				_pick_kind(entity_at(event.position))
@@ -305,7 +326,10 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 	_mode = mode
 	_mode_def = def_id
 	_chained = false
-	if mode == &"build":
+	if mode == &"build" and defs.building(def_id).role == "wall":
+		_wall = WallGhost.new(def_id, defs, Session.my_side())
+		add_child(_wall)
+	elif mode == &"build":
 		_ghost = Placement.new(def_id, defs, Session.my_side())
 		add_child(_ghost)
 	_roots.show_reach(mode in [&"build", &"sprout"])
@@ -314,7 +338,7 @@ func _begin(mode: StringName, def_id: StringName) -> void:
 			&"attack_move": "Choose where to attack.", &"move": "Choose where to go.",
 			&"defend": "Choose what place to defend.", &"patrol": "Choose where to patrol to.",
 			&"guard": "Choose whom to guard.", &"repair": "Choose what to repair.", &"dummy": "Choose where to put the dummy."}
-	hud.say(what[mode] + " Esc cancels.")
+	hud.say(("Hold the mouse button and drag to lay a wall." if _wall != null else what[mode]) + " Esc cancels.")
 
 
 func _end_mode() -> void:
@@ -323,6 +347,11 @@ func _end_mode() -> void:
 	if _ghost != null:
 		_ghost.queue_free()
 		_ghost = null
+	if _wall != null:
+		_wall.queue_free()
+		_wall = null
+	_wall_from = Vector2.INF
+	_wall_at = []
 
 
 func _use_spot(screen: Vector2, again: bool) -> void:
@@ -332,6 +361,9 @@ func _use_spot(screen: Vector2, again: bool) -> void:
 		&"build":
 			order = {type = &"build", units = selection.my_units(), def = _mode_def, pos = _snap(pos),
 					queued = _chained or again}
+			if _wall_from != Vector2.INF:
+				order.pos = _wall_from
+				order.to = _snap(pos)
 			_chained = _chained or again
 		&"dummy":
 			order = {type = &"dummy", pos = pos}
@@ -369,12 +401,41 @@ func _use_spot(screen: Vector2, again: bool) -> void:
 
 
 func _move_ghost() -> void:
+	if _wall != null:
+		_move_wall()
 	if _ghost != null:
 		var pos := _snap(_ground(_mouse))
 		_ghost.position = Vector3(pos.x, 0, pos.y)
 		var me: Dictionary = Session.info.sides[Session.my_side()]
 		_ghost_problem = Placement.problem(state, defs, _map, StringName(me.race), Session.my_side(), _mode_def, pos)
 		_ghost.show_allowed(_ghost_problem == "")
+
+
+## A wall takes some working out, so only when the mouse is over another metre, or once in a while.
+func _move_wall() -> void:
+	var to := _snap(_ground(_mouse))
+	var from := _wall_from if _wall_from != Vector2.INF else to
+	var now := [from, to, Time.get_ticks_msec() / 250]
+	if now == _wall_at:
+		return
+	_wall_at = now
+	var race := StringName(Session.info.sides[Session.my_side()].race)
+	_wall.stretch(from, to, func(pos: Vector2) -> String:
+		return Placement.problem(state, defs, _map, race, Session.my_side(), _mode_def, pos), state.own.get("ore", 0.0))
+	_ghost_problem = _wall.problem
+
+
+## Makes walls run on into each other. A wall of someone else's stands on its own.
+func _join_walls() -> void:
+	_walls_changed = false
+	var cells: Dictionary[int, Dictionary] = {}
+	var walls: Array[int] = []
+	for id in _views:
+		if defs.building(state.entities[id].def_id).get("role") == "wall":
+			walls.append(id)
+			cells.get_or_add(_views[id].side, {})[Vector2i(state.entities[id].pos.floor())] = true
+	for id in walls:
+		_views[id].join(WallJoins.sides(cells[_views[id].side], Vector2i(state.entities[id].pos.floor())))
 
 
 # --- Showing what a click did ---
@@ -417,7 +478,7 @@ func _look_under_mouse(delta: float) -> void:
 		return
 	_hover_wait = 0.08
 	var over_ui := get_viewport().gui_get_hovered_control() != null
-	var now := -1 if over_ui or _ghost != null else entity_at(_mouse)
+	var now := -1 if over_ui or _ghost != null or _wall != null else entity_at(_mouse)
 	if now != _hovered:
 		if _views.has(_hovered):
 			_views[_hovered].set_hovered(false)
@@ -503,6 +564,7 @@ func _show(id: int) -> void:
 	if not e.finished:
 		view.add_site()
 	_views[id] = view
+	_walls_changed = _walls_changed or defs.building(e.def_id).get("role") == "wall"
 	view.set_ring_color(ClickMarker.MOVE if selection.is_mine(id) else ClickMarker.ATTACK if selection.is_enemy(id) else ClickMarker.WORK)
 	view.set_selected(selection.ids.has(id))
 
@@ -516,6 +578,7 @@ func _hide(id: int, died: bool) -> void:
 			_views[id].queue_free()
 		_views.erase(id)
 		_loaded.erase(id)
+		_walls_changed = _walls_changed or defs.building(state.entities[id].def_id).get("role") == "wall"
 
 
 ## The dwarven building this worker is pulling out of the ground, or -1.
@@ -560,6 +623,13 @@ func _draw_overlay() -> void:
 		var rally: Vector2 = state.own.get("buildings", {}).get(id, {}).get("rally", Vector2.INF)
 		if rally != Vector2.INF:
 			canvas.draw_line(_on_screen(id), rig.camera.unproject_position(Vector3(rally.x, 0, rally.y)), Color(Style.CYAN, 0.8), 2.0, true)
+	_draw_stocks(canvas)
+	for gain in _gains:
+		# Shoots up, slows down and fades.
+		var share: float = gain.age / GAIN_SECONDS
+		var size := roundi(19.0 * (1.0 + 0.35 * sin(minf(share * 4.0, 1.0) * PI)))
+		var spot := rig.camera.unproject_position(gain.at) - Vector2(40, 46.0 * (1.0 - pow(1.0 - share, 3.0)))
+		_write(canvas, spot, gain.text, size, Color(gain.color, 1.0 - smoothstep(0.6, 1.0, share)))
 	for ripple in _ripples:
 		if ripple.text == "":
 			var share: float = ripple.age / 0.3
@@ -569,7 +639,10 @@ func _draw_overlay() -> void:
 			var fade := 1.0 - smoothstep(0.7, 1.2, ripple.age)
 			canvas.draw_string_outline(_face, spot, ripple.text, HORIZONTAL_ALIGNMENT_CENTER, 60, 17, 6, Color(Style.NIGHT, fade))
 			canvas.draw_string(_face, spot, ripple.text, HORIZONTAL_ALIGNMENT_CENTER, 60, 17, Color(Style.CYAN, fade))
-	if _ghost != null and _ghost_problem != "":
+	if _wall != null and _wall.problem == "" and _wall.pieces() > 1:
+		canvas.draw_string_outline(_face, _mouse + Vector2(24, 8), _wall.note(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 7, Style.NIGHT)
+		canvas.draw_string(_face, _mouse + Vector2(24, 8), _wall.note(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.GOLD_BRIGHT)
+	if (_ghost != null or _wall != null) and _ghost_problem != "":
 		var mouse := _mouse + Vector2(24, 8)
 		canvas.draw_string_outline(_face, mouse, _ghost_problem, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 7, Style.NIGHT)
 		canvas.draw_string(_face, mouse, _ghost_problem, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.WARNING)
@@ -578,6 +651,31 @@ func _draw_overlay() -> void:
 		if _drag_from.distance_to(to) >= DRAG_START:
 			canvas.draw_rect(Rect2(_drag_from, to - _drag_from).abs(), Color(Style.CYAN, 0.12))
 			canvas.draw_rect(Rect2(_drag_from, to - _drag_from).abs(), Style.CYAN, false, 1.5)
+
+
+## How much is left of each deposit, in front of it or of what stands on it.
+func _draw_stocks(canvas: Control) -> void:
+	var screen := canvas.get_viewport_rect().grow(40.0)
+	for id in _views:
+		var e := state.entities[id]
+		if not Defs.DEPOSITS.has(e.def_id) or state.fog_level(e.pos) == 0:
+			continue
+		var at := rig.camera.unproject_position(_views[id].position + Vector3(0, 0, _views[id].radius + 0.9))
+		if not screen.has_point(at):
+			continue
+		var full: int = Defs.DEPOSITS[e.def_id].stock
+		var color := Style.CORE if Defs.DEPOSITS[e.def_id].holds == "core" else Style.GOLD
+		_write(canvas, at + Vector2(-40, 5), stock_words(e.stock, full), 14, color if e.stock > 0 else Style.MUTED)
+
+
+static func stock_words(stock: int, full: int) -> String:
+	return "%d/%d" % [stock, full]
+
+
+## Text with a dark edge, in the middle of 80 pixels from `spot`.
+func _write(canvas: Control, spot: Vector2, text: String, size: int, color: Color) -> void:
+	canvas.draw_string_outline(_face, spot, text, HORIZONTAL_ALIGNMENT_CENTER, 80, size, 6, Color(Style.NIGHT, color.a))
+	canvas.draw_string(_face, spot, text, HORIZONTAL_ALIGNMENT_CENTER, 80, size, color)
 
 
 func _make_world() -> void:

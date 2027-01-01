@@ -278,6 +278,16 @@ static func _look(e: ClientState.Seen) -> Dictionary:
 			anchored = e.anchored, carrying = e.carrying}
 
 
+## A wall is many small buildings. Only the last one of them is worth a word.
+func _more_wall_to_come(e: ClientState.Seen) -> bool:
+	return _is_wall(e) and state.entities.values().any(func(other: ClientState.Seen) -> bool:
+		return other.side == e.side and not other.finished and _is_wall(other))
+
+
+func _is_wall(e: ClientState.Seen) -> bool:
+	return defs.building(e.def_id).get("role") == "wall"
+
+
 ## Ten times a second: compares everything in sight with how it was.
 func _scan() -> void:
 	while not _fights.is_empty() and _fights[0] < _clock - FIGHT_SECONDS:
@@ -293,7 +303,7 @@ func _scan() -> void:
 			_warn(id)
 		if e.finished and not was.finished:
 			_growing.erase(id)
-			if mine:
+			if mine and not _more_wall_to_come(e):
 				alert_at = e.pos
 				Sound.play(StringName("%s_built" % _race_of(id)))
 		if was.airborne and not e.airborne:
