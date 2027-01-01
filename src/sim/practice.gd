@@ -9,6 +9,8 @@ const RECOVER_SECONDS := 1.5
 ## Shortcuts a player can switch on: endless ore, and no waiting for buildings or for training.
 const HELPS: Array[StringName] = [&"money", &"build", &"train"]
 const PLENTY := 99999.0
+## The races of a sandbox. A side's place decides its colour: blue, red, green and purple.
+const RACES: Array[StringName] = [&"human", &"orc", &"elf", &"dwarf"]
 
 
 static func step(sim: Sim) -> void:
@@ -51,6 +53,14 @@ static func help(sim: Sim, side_id: int, what: Variant, on: Variant) -> String:
 		side.ore = PLENTY if on else side.own_money.x
 		side.corepower = PLENTY if on else side.own_money.y
 	return ""
+
+
+## A side of every race, each against all the others. The one you begin as carries your name.
+static func sides_for(race: StringName, player_name: String) -> Array[Side]:
+	var sides: Array[Side] = []
+	for i in RACES.size():
+		sides.append(Side.make(i, i, RACES[i], player_name if RACES[i] == race else String(RACES[i]).capitalize()))
+	return sides
 
 
 ## Puts up one of each of a side's buildings around its hall, ready to use, for a match that begins as a sandbox.

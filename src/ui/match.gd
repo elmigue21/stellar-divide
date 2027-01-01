@@ -49,6 +49,8 @@ func _ready() -> void:
 	state = Session.state
 	defs = Defs.load_all()
 	selection = Selection.new(state, defs, Session.info.sides, Session.my_side())
+	selection.hands = Session.info.hands
+	selection.side_taken.connect(_play_as)
 	_map = MapGen.generate(Session.info.map_seed, Session.info.sides.size())
 	_make_world()
 	rig.map_size = _map.size
@@ -69,6 +71,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.wants_spot.connect(_begin)
 	hud.order.connect(Session.send_order)
+	hud.look.connect(_look_at)
 	hud.leave.connect(_leave.bind(""))
 	hud.overlay.draw.connect(_draw_overlay)
 	Session.session_ended.connect(_leave)
@@ -464,6 +467,7 @@ func _show_order(order: Dictionary, target := -1) -> void:
 
 ## Everything of one kind on the screen, as a double-click asks for.
 func _pick_kind(id: int) -> void:
+	selection.reach_for(id)
 	if id < 0 or not selection.is_mine(id):
 		return
 	var kind := state.entities[id].def_id
@@ -565,8 +569,21 @@ func _show(id: int) -> void:
 		view.add_site()
 	_views[id] = view
 	_walls_changed = _walls_changed or defs.building(e.def_id).get("role") == "wall"
-	view.set_ring_color(ClickMarker.MOVE if selection.is_mine(id) else ClickMarker.ATTACK if selection.is_enemy(id) else ClickMarker.WORK)
+	_paint_ring(id)
 	view.set_selected(selection.ids.has(id))
+
+
+func _paint_ring(id: int) -> void:
+	_views[id].set_ring_color(ClickMarker.MOVE if selection.is_mine(id) else ClickMarker.ATTACK if selection.is_enemy(id) else ClickMarker.WORK)
+
+
+## In a sandbox: another race is the player's own from now on.
+func _play_as(side: int) -> void:
+	_end_mode()
+	Session.play_as(side)
+	_roots.play_as(side)
+	for id in _views:
+		_paint_ring(id)
 
 
 func _hide(id: int, died: bool) -> void:

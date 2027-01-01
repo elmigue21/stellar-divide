@@ -6,6 +6,8 @@ extends CanvasLayer
 signal wants_spot(mode: StringName, def_id: StringName)
 signal order(order: Dictionary)
 signal leave
+## The camera should go to this place.
+signal look(spot: Vector2)
 ## The page of buildings opened or closed.
 signal page_turned(open: bool)
 
@@ -69,6 +71,9 @@ var _helps: Dictionary[StringName, Button] = {}
 var _commands := GridContainer.new()
 ## The one thing only this race can do: a flag, a sprout, a drop, or towers that walk.
 var _skill: CommandButton
+## The three pieces of the console's picture, and the buttons that take over another race in a sandbox.
+var _frame: Array[TextureRect] = []
+var _races: Dictionary[int, Button] = {}
 var _ending := PanelContainer.new()
 var _ending_text := Style.heading("", 40)
 ## [button, def_id] for buttons that depend on money and requirements.
@@ -106,6 +111,7 @@ func _ready() -> void:
 	_make_tip(screen)
 	_make_idle(screen)
 	_make_skill(screen)
+	_make_races(screen)
 	_make_menu(screen)
 	_screens = Screens.new(_selection)
 	screen.add_child(_screens)
@@ -542,21 +548,17 @@ func _make_console(screen: Control) -> void:
 	console.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(console)
 	# The ends keep their shape on any screen; only the middle stretches.
-	var picture: Texture2D = load("res://assets/ui/console_%s.png" % _race())
-	var zoom := picture.get_height() / CONSOLE
-	var width := picture.get_width() / zoom
-	for part: Array in [[0.0, LEFT, 0.0, 0.0, 0.0, LEFT], [LEFT, width - RIGHT, 0.0, 1.0, LEFT, -RIGHT], [width - RIGHT, width, 1.0, 1.0, -RIGHT, 0.0]]:
-		var cut := AtlasTexture.new()
-		cut.atlas = picture
-		cut.region = Rect2(part[0] * zoom, 0, (part[1] - part[0]) * zoom, picture.get_height())
-		var rect := Style.picture(cut, 0)
+	for part: Array in [[0.0, 0.0, 0.0, LEFT], [0.0, 1.0, LEFT, -RIGHT], [1.0, 1.0, -RIGHT, 0.0]]:
+		var rect := Style.picture(null, 0)
 		rect.stretch_mode = TextureRect.STRETCH_SCALE
-		rect.anchor_left = part[2]
-		rect.anchor_right = part[3]
+		rect.anchor_left = part[0]
+		rect.anchor_right = part[1]
 		rect.anchor_bottom = 1.0
-		rect.offset_left = part[4]
-		rect.offset_right = part[5]
+		rect.offset_left = part[2]
+		rect.offset_right = part[3]
 		console.add_child(rect)
+		_frame.append(rect)
+	_paint_console()
 	# Clicks on the console must not reach the battlefield.
 	_slot(console, Rect2(0, 6, 268, CONSOLE - 6))
 	var middle := _slot(console, Rect2(268, LOW, 0, CONSOLE - LOW))
@@ -616,6 +618,19 @@ func _make_console(screen: Control) -> void:
 	_commands.add_theme_constant_override("h_separation", 4)
 	_commands.add_theme_constant_override("v_separation", 4)
 	_slot(console, Rect2(-344, 31, 326, 194), true).add_child(_commands)
+
+
+## Gives the console the look of the race being played.
+func _paint_console() -> void:
+	var picture: Texture2D = load("res://assets/ui/console_%s.png" % _race())
+	var zoom := picture.get_height() / CONSOLE
+	var width := picture.get_width() / zoom
+	var cuts := [0.0, LEFT, width - RIGHT, width]
+	for i in _frame.size():
+		var cut := AtlasTexture.new()
+		cut.atlas = picture
+		cut.region = Rect2(cuts[i] * zoom, 0, (cuts[i + 1] - cuts[i]) * zoom, picture.get_height())
+		_frame[i].texture = cut
 
 
 func _make_message(screen: Control) -> void:
@@ -729,7 +744,7 @@ func _make_menu(screen: Control) -> void:
 	box.add_child(FullScreen.button())
 	box.add_child(VolumeSliders.new())
 	var give_up := Button.new()
-	give_up.text = "Surrender"
+	give_up.text = "Surrender" if _selection.hands.is_empty() else "Leave the sandbox"
 	give_up.pressed.connect(func() -> void:
 		_menu.hide()
 		_confirm_surrender())
@@ -812,6 +827,54 @@ func _make_skill(screen: Control) -> void:
 	screen.add_child(_skill)
 
 
+## In a sandbox, a button for each race: it takes that race over and goes to its base.
+func _make_races(screen: Control) -> void:
+	if _selection.hands.is_empty():
+		return
+	var row := HBoxContainer.new()
+	row.position = Vector2(146, 3)
+	row.add_theme_constant_override("separation", 2)
+	screen.add_child(row)
+	for side: int in _selection.hands:
+		var race := String(_selection.sides[side].race)
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.toggle_mode = true
+		button.text = race.capitalize()
+		button.icon = load("res://assets/ui/crest_%s.png" % race)
+		button.add_theme_constant_override("icon_max_width", 24)
+		button.add_theme_font_size_override("font_size", 15)
+		for look_: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+			button.add_theme_color_override(look_, EntityView.color_of(side).lightened(0.55))
+		button.tooltip_text = "Play this race. Clicking any of its units or buildings does the same."
+		button.pressed.connect(func() -> void:
+			_selection.take(side)
+			_mark_race()
+			look.emit(_selection.next_base()))
+		row.add_child(button)
+		_races[side] = button
+	_mark_race()
+	_selection.side_taken.connect(_on_side_taken.bind(screen))
+
+
+func _mark_race() -> void:
+	for side in _races:
+		_races[side].set_pressed_no_signal(side == _selection.my_side)
+
+
+func _on_side_taken(_side: int, screen: Control) -> void:
+	_mark_race()
+	_paint_console()
+	var place := _skill.get_index()
+	_skill.queue_free()
+	_tip.hide()
+	_make_skill(screen)
+	screen.move_child(_skill, place)
+	_building = false
+	_shown = ""
+	_refresh()
+
+
 func use_skill() -> void:
 	if _skill.disabled:
 		say(_skill.get_meta("reason", ""))
@@ -862,8 +925,13 @@ func _confirm_surrender() -> void:
 	_asking = true
 	var ask := ConfirmationDialog.new()
 	ask.theme = Style.theme()
-	ask.dialog_text = "Give up this match?"
-	ask.confirmed.connect(func() -> void: order.emit({type = &"surrender"}))
+	var sandbox := not _selection.hands.is_empty()
+	ask.dialog_text = "Leave the sandbox?" if sandbox else "Give up this match?"
+	ask.confirmed.connect(func() -> void:
+		if sandbox:
+			leave.emit()
+		else:
+			order.emit({type = &"surrender"}))
 	ask.visibility_changed.connect(func() -> void:
 		if not ask.visible:
 			_asking = false

@@ -244,13 +244,20 @@ func _practise() -> void:
 	await _until(func() -> bool: return _scene() == "match" and not Session.state.own.is_empty(), "match opened")
 	var game := get_tree().current_scene
 	var sim: Sim = Session._host.sim
+	# The base fills the first view, so look for room beside it.
+	for i in 400:
+		var at := sim.map.starts[0] + Vector2.from_angle(i * 2.4) * (6.0 + i * 0.03)
+		if sim.is_visible(0, at) and sim.nav.is_free(NavGrid.corner(at, 7), 7):
+			game.rig.look_at_spot(at)
+			break
+	await _frames(3)
 	var place := _open_ground(game, sim)
 	game.rig.look_at_spot(place)
 	game.rig.zoom(-5)
 	await _frames(5)
 	await _key(KEY_ESCAPE)
 	await _until(func() -> bool: return Session.state.own.get("helps", []).size() == 3, "the sandbox starts with every shortcut on")
-	check(sim.sides[1].helps.is_empty(), "the computer gets none")
+	check(sim.sides[4].helps.is_empty(), "the computer gets none")
 	await _frames(3)
 	var then := sim.tick
 	var clock: float = Session.state.now
@@ -271,11 +278,11 @@ func _practise() -> void:
 	await _frames(3)
 	check(get_tree().paused, "paused again")
 	await _shot("d0_paused")
-	await _press("Surrender")
+	await _press("Leave the sandbox")
 	await _frames(3)
 	then = sim.tick
 	await _frames(10)
-	check(sim.tick == then, "also while it asks about giving up")
+	check(sim.tick == then, "also while it asks about leaving")
 	for ask: ConfirmationDialog in get_tree().root.find_children("*", "ConfirmationDialog", true, false):
 		ask.hide()
 	await _until(func() -> bool: return sim.tick > then, "no means go on")
@@ -302,6 +309,10 @@ func _practise() -> void:
 		sim.remove(e.id)
 	await _press("Respawn the aliens")
 	await _until(func() -> bool: return aliens.call() == many, "the aliens come back")
+	await _key(KEY_ESCAPE)
+	await _frames(3)
+	await _key(KEY_ESCAPE)
+	await _play_every_race(game, sim, place)
 	await _key(KEY_ESCAPE)
 	await _frames(3)
 	await _press("Place an attack dummy")
@@ -352,6 +363,45 @@ func _practise() -> void:
 	print("  drawing alone: %.1f ms" % ((Time.get_ticks_usec() - began) / 60000.0))
 	game.set_process(true)
 	await _shot("d4_crowd")
+
+
+## In the sandbox: takes each race over by its button, one by a click, and sends it at another.
+func _play_every_race(game: Node, sim: Sim, place: Vector2) -> void:
+	for side: int in [1, 2, 3]:
+		await _press(String(sim.sides[side].race).capitalize())
+		await _frames(25)
+		check(Session.my_side() == side and game.selection.my_side == side, "%s are taken over" % sim.sides[side].race)
+		check(Session.state.own.buildings.has(World.of(sim, side, sim.defs.building_for(sim.sides[side].race, "town_hall"))[0].id), "and their buildings are known")
+		await _shot("d0_race_%s" % sim.sides[side].race)
+	var hall: Entity = World.of(sim, 1, sim.defs.building_for(&"orc", "town_hall"))[0]
+	game.rig.look_at_spot(hall.pos)
+	await _frames(10)
+	await _click(game._on_screen(hall.id))
+	await _frames(3)
+	check(Session.my_side() == 1 and game.selection.ids.size() == 1, "a click takes over the orcs: playing %d, %s picked, %s under the mouse, which is over %s" % [Session.my_side(), game.selection.ids, game.entity_at(game._on_screen(hall.id)), get_viewport().gui_get_hovered_control()])
+	game.rig.look_at_spot(place)
+	var armies: Array[Array] = [[], [], [], []]
+	for side in 4:
+		for i in 6:
+			var kinds := sim.defs.ids_for(sim.sides[side].race, &"unit").filter(func(id: StringName) -> bool: return sim.defs.unit(id)["class"] in ["light", "heavy"])
+			armies[side].append(sim.spawn(kinds[i % kinds.size()], side, sim.nav.nearest_free(place + Vector2.from_angle(TAU * side / 4.0) * 7.0 + Vector2(i % 3, i / 3) * 1.5)))
+	await _frames(20)
+	var mine := armies[1].map(func(e: Entity) -> int: return e.id).filter(func(id: int) -> bool: return Session.state.entities.has(id))
+	game.selection.pick(mine)
+	var target: Entity = armies[0].filter(func(e: Entity) -> bool: return Session.state.entities.has(e.id))[0]
+	await _click(game._on_screen(target.id), MOUSE_BUTTON_RIGHT)
+	await _frames(10)
+	check(sim.entities.values().any(func(e: Entity) -> bool: return e.side == 1 and e.order.get("target", -1) == target.id), "they are sent at the humans")
+	await get_tree().create_timer(1.0).timeout
+	await _shot("d0_race_fight")
+	for e: Entity in armies[0] + armies[1] + armies[2] + armies[3]:
+		if sim.entities.has(e.id):
+			sim.remove(e.id)
+	await _press("Human")
+	await _frames(5)
+	check(Session.my_side() == 0, "and back to the humans")
+	game.rig.look_at_spot(place)
+	await _frames(5)
 
 
 func _build_everything(game: Node, sim: Sim) -> void:

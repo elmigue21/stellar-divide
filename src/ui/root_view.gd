@@ -62,6 +62,12 @@ func _init(state: ClientState, defs: Defs, sides: Array, my_side: int, soils: Ar
 	add_child(_strands)
 
 
+## Shows another side's roots as your own.
+func play_as(side: int) -> void:
+	_my_side = side
+	_stale = true
+
+
 ## Marks the edge of your own roots while you choose where to build.
 func show_reach(on: bool) -> void:
 	for soil in _soils:

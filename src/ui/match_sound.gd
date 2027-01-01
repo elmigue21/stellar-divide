@@ -50,6 +50,8 @@ var _picking := false
 var _lost := false
 var _menu_was_open := false
 var _upgrades := -1
+## The side that was being played when its numbers last came in.
+var _played := -1
 var _idle := 0
 var _hold_refusal := -1.0
 
@@ -348,6 +350,10 @@ func _warn(id: int) -> void:
 
 
 func _on_own() -> void:
+	if _played != selection.my_side:
+		_played = selection.my_side
+		_upgrades = -1
+		_idle = state.own.get("idle", []).size()
 	var upgrades: int = state.own.get("upgrades", []).size()
 	if _upgrades >= 0 and upgrades > _upgrades:
 		Sound.play(StringName("%s_researched" % selection.sides[selection.my_side].race))

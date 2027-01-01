@@ -3,11 +3,15 @@ extends RefCounted
 ## What the player has selected, and what a click means for it.
 
 signal changed
+## Another of the player's races is being played now.
+signal side_taken(side: int)
 
 var state: ClientState
 var defs: Defs
 var sides: Array
 var my_side: int
+## The sides the player can take over: all of them in a sandbox, none in an ordinary match.
+var hands: Array = []
 var ids: Array[int] = []
 ## The one kind that leads after cycling through them, or "" while the costliest does.
 var kind: StringName = &""
@@ -24,15 +28,39 @@ func _init(state_: ClientState, defs_: Defs, sides_: Array, my_side_: int) -> vo
 	state.shown.connect(_let_go_under)
 
 
+## Picking something of another side the player has takes that side over.
 func pick(list: Array) -> void:
+	if not list.is_empty() and not list.any(is_mine):
+		reach_for(list[0])
 	ids.assign(list)
 	kind = &""
 	changed.emit()
 
 
+## Takes over the side this belongs to, if the player has it.
+func reach_for(id: int) -> void:
+	if state.entities.has(id) and hands.has(state.entities[id].side):
+		take(state.entities[id].side)
+
+
+func take(side: int) -> void:
+	if side == my_side or not hands.has(side):
+		return
+	my_side = side
+	ids.clear()
+	kind = &""
+	side_taken.emit(side)
+	changed.emit()
+
+
 ## Selects the player's units among these, or their buildings if there are no units.
 func pick_box(list: Array) -> void:
-	var mine := list.filter(func(id: int) -> bool: return is_mine(id))
+	if not list.any(is_mine):
+		for id: int in list:
+			if hands.has(state.entities[id].side):
+				reach_for(id)
+				break
+	var mine := list.filter(is_mine)
 	var units := mine.filter(is_unit)
 	pick(units if not units.is_empty() else mine.filter(is_building))
 

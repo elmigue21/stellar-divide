@@ -24,6 +24,9 @@ var _told_left: Array[Dictionary] = []
 var _told_stock: Array[Dictionary] = []
 var _told_defeated: Dictionary[int, bool] = {}
 var _told_end := false
+## In a sandbox, one person plays all of `sim.hands`: the side that hears the news for them, and the one being played now.
+var _seat := -1
+var _played := -1
 
 
 func _init(sim_: Sim) -> void:
@@ -52,6 +55,29 @@ func take_over(side_id: int, replaces_player := false, level: StringName = &"har
 		_tell_all({type = &"taken_over", side = side_id})
 
 
+## Lets one person play several sides by turns. Everything about them is told to `seat`.
+func play_all(sides: Array[int], seat: int) -> void:
+	sim.hands = sides
+	_seat = seat
+	_played = seat
+
+
+## Changes which of those sides is being played.
+func play_as(side_id: int) -> void:
+	if sim.hands.has(side_id):
+		_played = side_id
+		outgoing.emit(_seat, &"own", _own(sim.sides[side_id]))
+
+
+## Who hears the news about a side.
+func _listener(side_id: int) -> int:
+	return _seat if sim.hands.has(side_id) else side_id
+
+
+func _played_by(side: Side) -> Side:
+	return sim.sides[_played] if side.id == _seat else side
+
+
 ## Whether only one person is playing, with or without computers.
 func alone() -> bool:
 	return _people().size() == 1
@@ -60,11 +86,14 @@ func alone() -> bool:
 func submit(side_id: int, order: Dictionary) -> String:
 	sim.practice = alone()
 	var refused := sim.issue(side_id, order)
+	if refused == "" and order.get("type") == &"help":
+		for other in sim.hands:
+			sim.issue(other, order)
 	if refused != "":
-		outgoing.emit(side_id, &"event", {type = &"rejected", reason = refused})
+		outgoing.emit(_listener(side_id), &"event", {type = &"rejected", reason = refused})
 	elif alone():
 		# The menu changes things while the match is paused, when no other news comes.
-		outgoing.emit(side_id, &"own", _own(sim.sides[side_id]))
+		outgoing.emit(_listener(side_id), &"own", _own(_played_by(sim.sides[_listener(side_id)])))
 	return refused
 
 
@@ -75,10 +104,10 @@ func _report() -> void:
 		_send_positions()
 	for gain in sim.gains:
 		if not _computers.has(gain.side):
-			outgoing.emit(gain.side, &"event", {type = &"gained", id = gain.id, pos = gain.pos, amount = gain.amount, core = gain.core})
+			outgoing.emit(_listener(gain.side), &"event", {type = &"gained", id = gain.id, pos = gain.pos, amount = gain.amount, core = gain.core})
 	for side in _people():
 		if (sim.tick + side.id) % OWN_STEPS == 0:
-			outgoing.emit(side.id, &"own", _own(side))
+			outgoing.emit(side.id, &"own", _own(_played_by(side)))
 		if (sim.tick + side.id) % FOG_STEPS == 0:
 			outgoing.emit(side.id, &"fog", _fog(side))
 	for side in sim.sides:
@@ -93,7 +122,7 @@ func _report() -> void:
 
 
 func _people() -> Array[Side]:
-	return sim.sides.filter(func(side: Side) -> bool: return not _computers.has(side.id))
+	return sim.sides.filter(func(side: Side) -> bool: return not _computers.has(side.id) and _listener(side.id) == side.id)
 
 
 func _tell_all(event: Dictionary) -> void:
@@ -186,15 +215,28 @@ func _own(side: Side) -> Dictionary:
 
 ## What a player may know of a side's score: enemies' stay secret until it can't matter any more.
 func _score_for(of: Side, side: Side) -> Dictionary:
-	return of.tally.duplicate() if of.team == side.team or sim.winner_team != -1 or sim.sees_all(side.id) else {}
+	return of.tally.duplicate() if of.team == side.team or (sim.hands.has(of.id) and sim.hands.has(side.id)) or sim.winner_team != -1 or sim.sees_all(side.id) else {}
 
 
 func _fog(side: Side) -> Dictionary:
 	if sim.sees_all(side.id):
 		return {all = true}
-	var visible := sim.vision.visible[side.team]
+	var visible := _together(sim.vision.visible, side)
 	return {
 		size = visible.size(),
 		visible = visible.compress(FileAccess.COMPRESSION_DEFLATE),
-		explored = sim.vision.explored[side.team].compress(FileAccess.COMPRESSION_DEFLATE),
+		explored = _together(sim.vision.explored, side).compress(FileAccess.COMPRESSION_DEFLATE),
 	}
+
+
+## What a side knows of the map, with that of the others the same person plays.
+func _together(known: Dictionary[int, PackedByteArray], side: Side) -> PackedByteArray:
+	if not sim.hands.has(side.id):
+		return known[side.team]
+	var all := known[side.team].duplicate()
+	for other in sim.hands:
+		if other != side.id:
+			var more := known[sim.sides[other].team]
+			for i in all.size():
+				all[i] |= more[i]
+	return all

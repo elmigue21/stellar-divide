@@ -166,3 +166,109 @@ func test_aliens_come_back_when_asked(t: T) -> void:
 	World.run(sim, 1.0)
 	t.eq(sim.issue(0, {type = &"aliens"}), "", "as often as you like")
 	t.eq(count.call(), all, "never too many")
+
+
+# --- A sandbox with every race in it ---
+
+func _everyone(map_seed := 1, race: StringName = &"human") -> Sim:
+	var sides := Practice.sides_for(race, "me")
+	var sim := Sim.new(Defs.load_all(), MapGen.generate(map_seed, sides.size()), sides)
+	sim.hands = [0, 1, 2, 3]
+	for side in sides:
+		Practice.set_up(sim, side.id)
+	return sim
+
+
+func test_a_sandbox_has_a_base_of_every_race(t: T) -> void:
+	for map_seed in 4:
+		var sim := _everyone(map_seed, &"dwarf")
+		var races := sim.sides.map(func(side: Side) -> StringName: return side.race)
+		races.sort()
+		t.eq(races.size(), 4, "four races")
+		for race: StringName in [&"human", &"elf", &"dwarf", &"orc"]:
+			t.ok(races.has(race), "%s is there" % race)
+		var teams := {}
+		var colors := {}
+		for side in sim.sides:
+			teams[side.team] = true
+			colors[EntityView.color_of(side.id)] = true
+			for id in sim.defs.ids_for(side.race, &"building"):
+				t.eq(World.of(sim, side.id, id).size(), 1, "map %d: one %s" % [map_seed, id])
+		t.eq(teams.size(), 4, "each against all the others")
+		t.eq(colors.size(), 4, "each in a colour of its own")
+
+
+func test_a_race_keeps_its_colour_whoever_you_begin_as(t: T) -> void:
+	var first := Practice.sides_for(&"human", "me")
+	var second := Practice.sides_for(&"orc", "me")
+	for i in first.size():
+		t.eq(first[i].race, second[i].race, "side %d" % i)
+
+
+func test_one_person_plays_every_side(t: T) -> void:
+	var sim := _everyone()
+	var host := MatchHost.new(sim)
+	host.play_all([0, 1, 2, 3], 0)
+	t.ok(host.alone(), "still one person")
+	var told := {}
+	var others := []
+	host.outgoing.connect(func(side: int, channel: StringName, payload: Variant) -> void:
+		if side != 0:
+			others.append(channel)
+		told.get_or_add(channel, []).append(payload))
+	World.run_host(host, 1.0)
+	var shown := {}
+	for event: Dictionary in told[&"event"]:
+		if event.type == &"show" and event.side >= 0:
+			shown[event.side] = true
+	t.eq(shown.size(), 4, "all four bases are in sight")
+	t.eq(others, [], "everything goes to the one who plays")
+	t.ok(told[&"own"][-1].practice, "it is still a sandbox")
+	var home := sim.map.starts[2]
+	var fog: Dictionary = told[&"fog"][-1]
+	var seen: PackedByteArray = fog.visible.decompress(fog.size, FileAccess.COMPRESSION_DEFLATE)
+	t.ok(seen[int(home.y / Vision.CELL) * ceili(sim.map.size / Vision.CELL) + int(home.x / Vision.CELL)] > 0, "no fog over the other bases")
+	told.clear()
+	host.play_as(2)
+	t.eq(told[&"own"][-1].buildings.keys().size(), sim.structures.filter(func(e: Entity) -> bool: return e.side == 2 and e.kind == Entity.Kind.BUILDING).size(), "right away it is about the chosen race")
+	World.run_host(host, 1.0)
+	t.eq(told[&"own"][-1].workers, sim.sides[2].count_units(sim, true), "and it stays so")
+	var unit: Entity = sim.units.filter(func(e: Entity) -> bool: return e.side == 2)[0]
+	t.eq(host.submit(2, {type = &"stop", units = [unit.id]}), "", "the chosen race obeys")
+	host.play_as(7)
+	t.eq(told[&"own"][-1].workers, sim.sides[2].count_units(sim, true), "a side that isn't there can't be chosen")
+
+
+func test_races_in_a_sandbox_can_fight(t: T) -> void:
+	var sim := _everyone()
+	var host := MatchHost.new(sim)
+	host.play_all([0, 1, 2, 3], 0)
+	var target: Entity = sim.units.filter(func(e: Entity) -> bool: return e.side == 1)[0]
+	var mine := sim.spawn(&"human_vanguard", 0, sim.nav.nearest_free(target.pos + Vector2(3, 0)))
+	t.eq(host.submit(0, {type = &"attack", units = [mine.id], target = target.id, pos = target.pos}), "", "told to attack another race")
+	World.run_host(host, 4.0)
+	t.ok(target.hp < target.max_hp, "and does")
+	var hall: Entity = World.of(sim, 2, sim.defs.building_for(sim.sides[2].race, "town_hall"))[0]
+	var other := sim.spawn(&"human_vanguard", 0, sim.nav.nearest_free(sim.map.starts[0] + Vector2(6, 0)))
+	t.eq(host.submit(0, {type = &"attack", units = [other.id], target = hall.id, pos = hall.pos}), "", "also what only that race itself has in sight")
+
+
+func test_shortcuts_count_for_every_race(t: T) -> void:
+	var sim := _everyone()
+	var host := MatchHost.new(sim)
+	host.play_all([0, 1, 2, 3], 0)
+	host.submit(0, {type = &"help", what = &"money", on = true})
+	t.ok(sim.sides.all(func(side: Side) -> bool: return side.helps.has(&"money")), "on for all")
+	host.submit(3, {type = &"help", what = &"money", on = false})
+	t.ok(sim.sides.all(func(side: Side) -> bool: return side.helps.is_empty()), "off for all")
+
+
+func test_a_sandbox_never_ends(t: T) -> void:
+	var sim := _everyone()
+	for side_id in [1, 2, 3]:
+		for e in sim.structures.filter(func(e: Entity) -> bool: return e.side == side_id):
+			sim.remove(e.id)
+	World.run(sim, 2.0)
+	t.eq(sim.winner_team, -1, "nobody wins")
+	t.ok(sim.sides.all(func(side: Side) -> bool: return side.alive), "nobody is out")
+	t.ok(sim.units.any(func(e: Entity) -> bool: return e.side == 1), "who is left without a base stays")

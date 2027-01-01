@@ -188,25 +188,35 @@ func set_choice(race: StringName, team: int) -> void:
 		_choice.rpc_id(HOST, race, team)
 
 
-## A sandbox is a match for one person that begins with one of each building, and every shortcut from Practice switched on.
+## A sandbox is a match for one person, who plays every race by turns. Each begins with one of each building, and every
+## shortcut from Practice is switched on.
 func start_match(sandbox := false) -> void:
 	if not is_host() or _host != null:
 		return
 	var sides: Array[Side] = []
 	var shared: Array = []
-	for i in players.size():
-		var p: Dictionary = players[i]
-		_sides[p.id] = i
-		sides.append(Side.make(i, p.team, p.race, p.name))
-		shared.append({name = p.name, race = p.race, team = p.team})
+	var hands: Array[int] = []
+	if sandbox:
+		var me: Dictionary = players.filter(func(p: Dictionary) -> bool: return p.id == HOST)[0]
+		sides = Practice.sides_for(me.race, me.name)
+		hands.assign(range(sides.size()))
+		_sides[HOST] = Practice.RACES.find(me.race)
+	for p: Dictionary in players:
+		if not _sides.has(p.id):
+			_sides[p.id] = sides.size()
+			sides.append(Side.make(sides.size(), p.team + hands.size(), p.race, p.name))
+	for side in sides:
+		shared.append({name = side.name, race = side.race, team = side.team})
 	var map_seed := randi()
 	var sim := Sim.new(Defs.load_all(), MapGen.generate(map_seed, sides.size()), sides)
-	if sandbox:
-		Practice.set_up(sim, _sides[HOST])
+	for side_id in hands:
+		Practice.set_up(sim, side_id)
 	_host = MatchHost.new(sim)
+	if sandbox:
+		_host.play_all(hands, _sides[HOST])
 	_host.outgoing.connect(_deliver)
 	for p: Dictionary in players:
-		var details := {map_seed = map_seed, sides = shared, you = _sides[p.id]}
+		var details := {map_seed = map_seed, sides = shared, you = _sides[p.id], hands = hands}
 		if p.id < 0:
 			_host.take_over(_sides[p.id], false, p.level)
 		elif p.id == HOST:
@@ -216,6 +226,13 @@ func start_match(sandbox := false) -> void:
 	if sandbox:
 		for what in Practice.HELPS:
 			_host.submit(_sides[HOST], {type = &"help", what = what, on = true})
+
+
+## Plays another side of a sandbox from now on.
+func play_as(side_id: int) -> void:
+	if _host != null and info.hands.has(side_id):
+		info.you = side_id
+		_host.play_as(side_id)
 
 
 func send_order(order: Dictionary) -> void:

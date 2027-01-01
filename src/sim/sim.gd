@@ -24,6 +24,8 @@ var vision: Vision
 var tick := 0
 ## Whether only one person is playing, which allows attack dummies.
 var practice := false
+## The sides one person plays by turns in a sandbox. They share what they see, and none of them wins or is out.
+var hands: Array[int] = []
 ## What came in during this step, for the owners to see.
 var gains: Array[Dictionary] = []
 ## The team that has won, or -1 while the match is on.
@@ -245,11 +247,19 @@ func has_town_hall(side_id: int, include_sites := true) -> bool:
 
 
 func is_visible(side_id: int, pos: Vector2) -> bool:
-	return sees_all(side_id) or vision.level(sides[side_id].team, pos) == 2
+	return sees_all(side_id) or _sight(side_id, pos) == 2
 
 
 func is_explored(side_id: int, pos: Vector2) -> bool:
-	return sees_all(side_id) or vision.level(sides[side_id].team, pos) > 0
+	return sees_all(side_id) or _sight(side_id, pos) > 0
+
+
+func _sight(side_id: int, pos: Vector2) -> int:
+	var best := vision.level(sides[side_id].team, pos)
+	if hands.has(side_id):
+		for other in hands:
+			best = maxi(best, vision.level(sides[other].team, pos))
+	return best
 
 
 ## Players whose whole team is out watch the rest of the match without fog.

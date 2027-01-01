@@ -7,7 +7,7 @@ const REVEAL_SECONDS := 180.0
 
 
 static func step(sim: Sim) -> void:
-	if sim.tick % CHECK_STEPS != 0:
+	if sim.tick % CHECK_STEPS != 0 or not sim.hands.is_empty():
 		return
 	var standing: Dictionary[int, bool] = {}
 	var with_hall: Dictionary[int, bool] = {}

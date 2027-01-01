@@ -250,6 +250,29 @@ func test_a_beacon_is_never_an_enemy(t: T) -> void:
 	t.eq(s.order_for_click(20, HERE), {type = &"move", units = [1], pos = HERE}, "going there takes it")
 
 
+func test_picking_another_of_your_races_takes_it_over(t: T) -> void:
+	var s := _make()
+	s.pick([5])
+	t.eq(s.my_side, 0, "never in an ordinary match")
+	s.hands = [0, 1]
+	var taken: Array[int] = []
+	s.side_taken.connect(func(side: int) -> void: taken.append(side))
+	s.pick([5])
+	t.eq([s.my_side, s.ids, taken], [1, [5], [1]], "one click")
+	t.ok(s.is_mine(5) and s.is_enemy(1), "the other race is the enemy now")
+	t.eq(s.order_for_click(1, HERE).type, &"attack", "and can be attacked")
+	s.pick_box([2, 1])
+	t.eq([s.my_side, s.ids], [0, [2, 1]], "a box round others")
+	s.pick_box([5, 2])
+	t.eq([s.my_side, s.ids], [0, [2]], "a box round both keeps to the race you play")
+	s.pick([7])
+	t.eq(s.my_side, 0, "not one that isn't yours to play")
+	s.pick([8])
+	t.eq(s.my_side, 0, "nor a deposit")
+	s.take(1)
+	t.eq([s.my_side, s.ids], [1, []], "by its button, nothing is selected")
+
+
 # --- What the command card offers ---
 
 func _offer(s: Selection, picked: Array, race: StringName) -> Array:
