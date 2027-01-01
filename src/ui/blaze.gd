@@ -12,6 +12,8 @@ const FIRES := {&"orc_stomper": [Vector2(0.1, 1.25), Vector3(-0.23, 0.97, 0.0), 
 	&"orc_grot_hauler": [Vector2(0.024, 0.4), Vector3.UP, Vector3(0.125, 1.0, 0.235), Vector3(0.125, 1.0, -0.235)],
 	&"orc_boma_rig": [Vector2(0.03, 0.45), Vector3.UP, Vector3(-0.42, 1.06, 0.15)],
 	&"orc_dreadzepplin": [Vector2(0.073, 0.9), Vector3(-0.18, 0.98, 0.0), Vector3(-0.842, 2.372, 1.275), Vector3(-0.842, 2.372, -1.275)],
+	&"orc_fire_hog": [Vector2(0.063, 0.7), Vector3(-0.45, 0.89, 0.0), Vector3(-1.408, 1.98, 0.726), Vector3(-1.408, 1.98, -0.726)],
+	&"orc_sky_basher": [Vector2(0.06, 0.7), Vector3(-0.12, 0.99, 0.0), Vector3(0.132, 1.892, 0.737), Vector3(0.132, 1.892, -0.737)],
 	&"human_incinerator": [Vector2(0.042, 0.3), Vector3.UP, Vector3(-0.31, 1.40, 0.127), Vector3(-0.31, 1.40, -0.127)]}
 
 ## How far the tips are blown aside, in metres.

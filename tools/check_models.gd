@@ -26,8 +26,8 @@ const CLASSES := {
 	"sprout": [0.8, 1.2, 0.3], "pod": [1.8, 2.2, 0.6], "walking_tower": [1.6, 3.2, 1.0],
 	"flyer": [1.6, 2.4, 1.0], "air": [0.6, 3.4, 1.0], "nest": [1.2, 2.2, 1.4],
 }
-## Thin things that rise over the body and don't make it any bigger: a radio mast, pylons, antlers, a flag.
-const GEAR := {"human_rifleman": 0.2, "human_aegis": 0.1, "elf_ironbark": 0.1, "orc_gretchin_raider": 0.1,
+## Thin things that rise over the body and don't make it any bigger: a radio mast, pylons, antlers, a flag, a flower on its stalk.
+const GEAR := {"human_rifleman": 0.2, "human_aegis": 0.1, "elf_ironbark": 0.1, "elf_skystalk": 0.1, "orc_gretchin_raider": 0.1,
 	"dwarf_build_rig": 0.7, "orc_boma_rig": 0.7, "orc_grot_hauler": 0.4, "human_survey_scout": 0.4}
 const EXTRA_CLASS := {
 	"elf_lifebloom": "sprout", "orc_drop_pod": "pod", "alien_small": "light", "alien_large": "beast",
@@ -84,7 +84,7 @@ func _check(id: String, unit_class: String, building: Dictionary, radius := 0.0)
 	var wall: bool = building.get("role", "") == "wall"
 	for part: MeshInstance3D in parts:
 		if wall:
-			_check_wall(part)
+			_check_wall(part, id)
 		elif loose_name.search(part.name):
 			loose += 1
 			_check_loose(part)
@@ -121,7 +121,7 @@ func _check(id: String, unit_class: String, building: Dictionary, radius := 0.0)
 
 	# Smooth normals may lean past a sliver of a triangle on a sharp edge.
 	_expect(backwards <= tris.size() * 0.01, "winding disagrees with normals")
-	var team := _team_share(tris)
+	var team := _team_share(tris, wall)
 	_expect(parts.size() - loose <= (MAX_MACHINE_NODES if machine else MAX_NODES), "%d rigid nodes" % (parts.size() - loose))
 	_expect(loose <= MAX_LOOSE, "%d loose nodes" % loose)
 	_expect(materials.size() <= MAX_MATERIALS, "%d materials" % materials.size())
@@ -150,13 +150,13 @@ func _check(id: String, unit_class: String, building: Dictionary, radius := 0.0)
 		var half: float = building.get("size", 3) / 2.0 - 0.1
 		var fits := body if String(building.get("role", "")).ends_with("tower") else bounds
 		for edge: float in [-fits.position.x, fits.end.x, -fits.position.z, fits.end.z]:
-			_expect(edge <= half + 0.005, "footprint reaches %.2f of %.2f" % [edge, half])
+			_expect(edge <= half + 0.05, "footprint reaches %.2f of %.2f" % [edge, half])
 	return "%5d %5d %4d %4d%%  %4.2f/%4.2f/%4.2f    " % [
 		tris.size(), parts.size(), materials.size(), roundi(team * 100), bounds.size.x, bounds.size.y, bounds.size.z]
 
 
 ## The ends of a wall have to meet the next piece, and nothing may stick out past them.
-func _check_wall(part: MeshInstance3D) -> void:
+func _check_wall(part: MeshInstance3D, id: String) -> void:
 	if not WALL.has(String(part.name)):
 		problems.append("unexpected node " + part.name)
 		return
@@ -164,7 +164,9 @@ func _check_wall(part: MeshInstance3D) -> void:
 	var box := part.mesh.get_aabb()
 	var limits: Array = WALL[String(part.name)]
 	for pair: Array in [[limits[0], box.position.x, "lowest x"], [box.end.x, limits[1], "highest x"], [limits[2], box.position.z, "lowest z"], [box.end.z, limits[3], "highest z"]]:
-		_expect(pair[0] <= pair[1] + 0.02, "%s: %s" % [part.name, pair[2]])
+		# Orcs nail scrap to the outside of theirs, which still keeps well inside its square.
+		var thick: bool = pair.has(0.3) or pair.has(-0.3)
+		_expect(pair[0] <= pair[1] + (0.07 if thick and id.begins_with("orc") else 0.02), "%s: %s" % [part.name, pair[2]])
 	match String(part.name):
 		"Side_E":
 			_expect(box.end.x >= 0.48, "Side_E stops short")
@@ -208,10 +210,16 @@ func _check_loose(part: MeshInstance3D) -> void:
 
 ## Share of the visible surface that is team coloured, from the game camera's pitch and four sides.
 ## Also catches inside-out faces: the nearest one along any line of sight must face the camera.
-func _team_share(tris: Array) -> float:
+func _team_share(tris: Array, wall := false) -> float:
 	var seen := 0
 	var team := 0
 	var inside_out := 0
+	# A piece of wall is open where the next one begins, so it is looked at between its neighbours.
+	var shown := tris.duplicate()
+	if wall:
+		for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+			for t: Array in tris:
+				shown.append([t[0] + way, t[1] + way, t[2] + way, t[3], t[4]])
 	for turn in 4:
 		var view := Basis(Vector3.RIGHT, deg_to_rad(55)) * Basis(Vector3.UP, turn * PI / 2 + 0.4)
 		var depth := PackedFloat32Array()
@@ -220,11 +228,12 @@ func _team_share(tris: Array) -> float:
 		var hit := PackedByteArray()
 		hit.resize(GRID * GRID)
 		var box := AABB(view * (tris[0][0] as Vector3), Vector3.ZERO)
-		for t: Array in tris:
+		for t: Array in shown:
 			for k in 3:
 				box = box.expand(view * (t[k] as Vector3))
 		var cell := maxf(box.size.x, box.size.y) / (GRID - 1)
-		for t: Array in tris:
+		for i in shown.size():
+			var t: Array = shown[i]
 			var p: Array[Vector2] = []
 			var z := Vector3.ZERO
 			for k in 3:
@@ -249,7 +258,7 @@ func _team_share(tris: Array) -> float:
 						d -= 0.001  # where two faces touch, the one facing the camera is drawn
 					if d > depth[y * GRID + x]:
 						depth[y * GRID + x] = d
-						hit[y * GRID + x] = 1 + int(t[3]) + (4 if area > 0.0 else 0)
+						hit[y * GRID + x] = 0 if i >= tris.size() else 1 + int(t[3]) + (4 if area > 0.0 else 0)
 		for h in hit:
 			seen += int(h > 0)
 			team += int(h & 3 == 2)

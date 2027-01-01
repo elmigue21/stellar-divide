@@ -9,7 +9,7 @@ const KICK := {"howitzer": [0.16, 1.1], "volley": [0.045, 0.16], "spew": [0.0, 1
 ## How hard the shot rocks the hull.
 const ROCK := {"howitzer": 1.7, "volley": 0.35, "catapult": -1.5, "spew": 1.2}
 ## Radians an arm swings over, and how much further down it strains before.
-const THROW := 1.75
+const THROW := 1.55
 const STRAIN := 0.1
 ## How far a gun without a crew sinks.
 const LIMP := 0.34

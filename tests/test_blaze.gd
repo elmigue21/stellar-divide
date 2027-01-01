@@ -22,6 +22,17 @@ func test_orc_exhausts_burn(t: T) -> void:
 	other.free()
 
 
+func test_orc_vehicles_burn_at_their_pipes(t: T) -> void:
+	for def_id: StringName in [&"orc_fire_hog", &"orc_sky_basher"]:
+		var view := EntityView.make(def_id, Defs.load_all(), 0)
+		view.animate(DT, 0.0)
+		var pipes := view.blazes.filter(func(fire: Blaze) -> bool: return not fire.steady)
+		t.eq(pipes.size(), 2, "%s has a fire in each pipe" % def_id)
+		if pipes.size() == 2:
+			t.ok(pipes[0].position.z * pipes[1].position.z < 0.0 and pipes[0].position.y > view.height * 0.6, "one on each side, up at the top: %s" % pipes[0].position)
+		view.free()
+
+
 func test_flames_trail_behind_and_swing_back(t: T) -> void:
 	var view := _killa()
 	view.animate(DT, 0.0)
