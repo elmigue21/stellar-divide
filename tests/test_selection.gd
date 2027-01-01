@@ -307,6 +307,8 @@ func test_an_extractor_hides_its_deposit(t: T) -> void:
 			s.save_group(4)
 			show.call(21, pair[1], owner, false)
 			t.eq(s.cover_of(20), 21, "not once something is being built on it, by side %d" % owner)
+			t.eq(s.meant(20), 21, "a click on what sticks out of it is for the building")
+			t.eq([s.meant(21), s.meant(1), s.meant(-1)], [21, 1, -1], "anything else is meant as it is")
 			t.eq(s.ids, [], "it is let go of")
 			t.ok(not s.recall_group(4), "and can't be called back")
 			t.eq(s.cover_of(21), -1, "the building itself can be selected")

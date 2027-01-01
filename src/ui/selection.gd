@@ -229,6 +229,12 @@ func cover_of(id: int) -> int:
 	return -1
 
 
+## What a click on something is for: the building, where a deposit sticks out from under it.
+func meant(id: int) -> int:
+	var cover := cover_of(id)
+	return cover if cover >= 0 else id
+
+
 ## Why the player can't afford or unlock something yet, or "". The host has the final say.
 func why_not(def_id: StringName) -> String:
 	var def := {}

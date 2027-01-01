@@ -174,9 +174,36 @@ func _sweep_extractors(game: Node, sim: Sim) -> void:
 		check(game.selection.ids.size() == 1 and (game.selection.ids[0] == building.id or game.selection.is_unit(game.selection.ids[0])),
 				"a click selects %s" % building.def_id)
 		await _shot("4c_%s" % role)
+	await _click_on_crystals(game, sim)
 	game.selection.pick([])
 	game.rig.look_at_spot(Vector2(view.x, view.z))
 	await _frames(3)
+
+
+## The Worldcore's crystals stick out from under an enemy's extractor. A click on them attacks the extractor.
+func _click_on_crystals(game: Node, sim: Sim) -> void:
+	var core: Entity = sim.entities.values().filter(func(e: Entity) -> bool: return e.def_id == &"worldcore")[0]
+	var built := sim.spawn(&"human_core_extractor", 1, core.pos)
+	var scout := sim.spawn(&"human_interceptor", 0, core.pos + Vector2(6, -6))
+	scout.max_hp = 100000.0
+	scout.hp = scout.max_hp
+	game.rig.look_at_spot(core.pos)
+	await _until(func() -> bool: return Session.state.entities.has(built.id), "an extractor on the Worldcore")
+	await _frames(3)
+	game.selection.pick([scout.id])
+	var middle: Vector2 = game._on_screen(core.id)
+	var found := {}
+	for x in range(-120, 121, 8):
+		for y in range(-120, 121, 8):
+			if _hit(game, core.id, middle + Vector2(x, y)) < EntityView.ON_GROUND:
+				var under: int = game.entity_at(middle + Vector2(x, y))
+				if under < 0 or not game.selection.is_unit(under):
+					var order: Dictionary = game.selection.order_for_click(under, core.pos)
+					var what := "%s %d" % [order.type, order.get("target", -1)]
+					found[what] = found.get(what, 0) + 1
+	check(found.keys() == ["attack %d" % built.id], "every click on its crystals attacks the extractor: %s" % found)
+	sim.remove(built.id)
+	sim.remove(scout.id)
 
 
 ## A deposit looks emptier the more is taken, and can still be clicked when nothing is left.
