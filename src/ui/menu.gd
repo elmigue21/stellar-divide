@@ -59,6 +59,11 @@ func _ready() -> void:
 	_status.text = notice
 	notice = ""
 	box.add_child(_status)
+	box.add_child(HSeparator.new())
+	var exit := Button.new()
+	exit.text = "Exit game"
+	exit.pressed.connect(Session.exit_game)
+	box.add_child(exit)
 	_add_volumes()
 	Session.failed.connect(_on_failed)
 	Session.lobby_changed.connect(_on_lobby)

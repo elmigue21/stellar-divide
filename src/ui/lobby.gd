@@ -50,6 +50,9 @@ func _ready() -> void:
 	leave.pressed.connect(func() -> void:
 		Session.leave()
 		_go("res://src/ui/menu.tscn"))
+	var exit := Button.new()
+	exit.text = "Exit game"
+	exit.pressed.connect(Session.exit_game)
 	_add.text = "Add computer"
 	_add.pressed.connect(Session.add_computer)
 	_add.visible = Session.is_host()
@@ -59,7 +62,7 @@ func _ready() -> void:
 	_sandbox.text = "Start sandbox"
 	_sandbox.tooltip_text = "One of each building, unlimited resources, instant building and instant training"
 	_sandbox.pressed.connect(Session.start_match.bind(true))
-	for button: Button in [leave, _add, _sandbox, _start]:
+	for button: Button in [exit, leave, _add, _sandbox, _start]:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		buttons.add_child(button)
 	Session.lobby_changed.connect(_show_players)

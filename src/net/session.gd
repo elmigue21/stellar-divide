@@ -118,6 +118,12 @@ func leave() -> void:
 	_sides = {}
 
 
+## Leaves, and closes the game once that has been said to whoever needs to know.
+func exit_game() -> void:
+	leave()
+	get_tree().create_timer(0.3).timeout.connect(get_tree().quit)
+
+
 ## What others get to know of this game before they join.
 func _about() -> Dictionary:
 	return {id = finder.id, name = players[0].name, port = port, players = players.size(), version = version, started = _host != null}
