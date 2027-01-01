@@ -11,8 +11,8 @@ const EDGE := 14.0
 var camera := Camera3D.new()
 var map_size := 96.0
 var edge_pan := true
-## Keeps the mouse in the window during play, so it stops at the edge instead of slipping out.
-var hold_mouse := true
+## Whether the edges do anything right now: not while a menu is open.
+var at_play := true
 var _distance := 34.0
 ## The ground the mouse has hold of, or INF.
 var _held := Vector2.INF
@@ -30,8 +30,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var push := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	var view := get_viewport()
-	var steering := edge_pan and hold_mouse and get_window().has_focus()
-	FullScreen.steering = steering
+	var steering := edge_pan and at_play and get_window().has_focus()
+	FullScreen.playing = edge_pan
 	if steering and _held == Vector2.INF:
 		push += edge_push(view.get_mouse_position(), view.get_visible_rect().size)
 	if push != Vector2.ZERO:
@@ -39,7 +39,7 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	FullScreen.steering = false
+	FullScreen.playing = false
 
 
 ## Which way a mouse at the edge of the window pushes the camera.

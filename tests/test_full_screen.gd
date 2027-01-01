@@ -60,11 +60,26 @@ func test_its_button_tells_how_it_is(t: T) -> void:
 
 func test_when_the_mouse_is_kept_in(t: T) -> void:
 	var it := SCRIPT.new()
-	t.ok(not it.keeps_mouse(true), "a window lets it out in the menus")
-	it.steering = true
-	t.ok(it.keeps_mouse(true), "but not while its edge moves the camera")
-	it.steering = false
-	it.on = true
-	t.ok(it.keeps_mouse(true), "full screen keeps it everywhere")
-	t.ok(not it.keeps_mouse(false), "until the player goes to another program")
+	for filled: bool in [false, true]:
+		it.on = filled
+		it.playing = false
+		t.ok(not it.keeps_mouse(true, false), "the menus and the lobby let it out")
+		it.playing = true
+		t.ok(it.keeps_mouse(true, false), "a match keeps it")
+		t.ok(not it.keeps_mouse(true, true), "unless it is paused")
+		t.ok(not it.keeps_mouse(false, false), "or the player goes to another program")
+	it.free()
+
+
+func test_when_the_mouse_is_taken_hold_of_again(t: T) -> void:
+	# Windows forgets that the mouse is kept in whenever another program comes to the front, and says nothing.
+	var it := SCRIPT.new()
+	var window := Rect2i(0, 0, 1920, 1080)
+	var inside := Vector2i(900, 500)
+	t.ok(not it.slips(inside, window, 0.05), "not all the time")
+	t.ok(not it.slips(inside, window, 0.05), "nor just after")
+	t.ok(it.slips(inside, window, 0.15), "but several times a second")
+	t.ok(not it.slips(inside, window, 0.05), "and then it waits again")
+	t.ok(it.slips(Vector2i(2500, 500), window, 0.01), "at once when it is out")
+	t.ok(it.slips(Vector2i(2600, 500), window, 0.01), "for as long as it is")
 	it.free()

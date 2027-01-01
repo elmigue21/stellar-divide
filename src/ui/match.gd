@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 		if view.is_gone():
 			view.queue_free()
 	_dying = _dying.filter(func(view: EntityView) -> bool: return not view.is_gone())
-	rig.hold_mouse = not hud.menu_open()
+	rig.at_play = not hud.menu_open()
 	_move_ghost()
 	_look_under_mouse(delta)
 	for ripple in _ripples:

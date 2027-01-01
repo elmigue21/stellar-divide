@@ -5,14 +5,18 @@ extends Node
 ## With what its button says now.
 signal changed(text: String)
 
+## How often to take hold of the mouse again during a match, in seconds.
+const RENEW := 0.2
+
 var file := "user://window.cfg"
 var on := false
-## Whether the edges of the window move the camera right now, so that the mouse has to stop there.
-var steering := false
+## Whether a match is on the screen. The edges of the window move its camera, so the mouse has to stop there.
+var playing := false
 ## Checks and tools bring their own windows, whose size is nobody's choice.
 var _follows := OS.get_cmdline_user_args().is_empty()
 ## What it was before the button filled the screen: a window, or a maximized one.
 var _before := Window.MODE_WINDOWED
+var _since := 0.0
 var _window: Window = Engine.get_main_loop().root
 
 
@@ -22,17 +26,29 @@ func _ready() -> void:
 		restore()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _follows:
 		saw(_window.mode)
-	var mode := Input.MOUSE_MODE_CONFINED if keeps_mouse(DisplayServer.window_is_focused()) else Input.MOUSE_MODE_VISIBLE
+	var mode := Input.MOUSE_MODE_CONFINED if keeps_mouse(DisplayServer.window_is_focused(), get_tree().paused) else Input.MOUSE_MODE_VISIBLE
+	if mode == Input.MOUSE_MODE_CONFINED and slips(DisplayServer.mouse_get_position(), Rect2i(_window.position, _window.size), delta):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # Godot does nothing when it thinks the mouse is kept in already.
 	if Input.mouse_mode != mode:
 		Input.mouse_mode = mode
 
 
-## Whether the mouse has to stay in the window: always in full screen, or it slips onto the next monitor.
-func keeps_mouse(focused: bool) -> bool:
-	return focused and (on or steering)
+## Whether the mouse has to stay in the window: all through a match, except while it is paused.
+func keeps_mouse(focused: bool, paused: bool) -> bool:
+	return focused and playing and not paused
+
+
+## Whether to take hold of the mouse again: every now and then, and at once when it is out. Windows lets go of it
+## whenever another program comes to the front, without telling.
+func slips(mouse: Vector2i, window: Rect2i, delta: float) -> bool:
+	_since += delta
+	if _since < RENEW and window.has_point(mouse):
+		return false
+	_since = 0.0
+	return true
 
 
 ## Takes note of how the window is.
