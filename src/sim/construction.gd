@@ -8,8 +8,8 @@ const CORE_INCOME := 2.5
 ## An extractor's owner is told each time it has brought in this much.
 const TOLD_GAIN := 5.0
 const DEVOUR_SPEED := 1.25
-const CONQUER_BONUS := 0.1
-const CONQUER_LIMIT := 0.5
+const CONQUER_BONUS := 0.05
+const CONQUER_LIMIT := 0.25
 const MOST_WORKERS := 5
 const START_HEALTH := 0.1
 const WORK_REACH := 1.2

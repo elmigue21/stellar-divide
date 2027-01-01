@@ -114,9 +114,9 @@ func _income(refineries: int) -> float:
 func test_income(t: T) -> void:
 	t.near(_income(0), 1.0, 0.01, "base")
 	t.near(_income(1), 6.0, 0.01, "one refinery")
-	t.near(_income(2), 12.0, 0.01, "two: 10 x 1.1 + 1")
-	t.near(_income(6), 46.0, 0.01, "six: 30 x 1.5 + 1")
-	t.near(_income(7), 53.5, 0.01, "seven: bonus stays at 50%")
+	t.near(_income(2), 11.5, 0.01, "two: 10 x 1.05 + 1")
+	t.near(_income(6), 38.5, 0.01, "six: 30 x 1.25 + 1")
+	t.near(_income(7), 44.75, 0.01, "seven: bonus stays at 25%")
 
 
 func test_deposit_runs_out(t: T) -> void:

@@ -19,7 +19,7 @@ const BUILD_ORDER := [["resource", 1, 0], ["melee", 1, 0], ["core", 1, 2], ["ran
 ## What it reckons an enemy has before it has seen any, and how much of what it saw it still counts on a think later.
 const GUESS := {"light": 4.0, "heavy": 2.0, "mech": 1.0, "building": 2.0}
 const RECALL := 0.997
-const WORKERS := {&"human": 8, &"elf": 7, &"dwarf": 7, &"orc": 7}
+const WORKERS := {&"human": 7, &"elf": 7, &"dwarf": 7, &"orc": 7}
 ## The better workers each race gets once it has an army of some size.
 const SPECIALISTS := {&"human": {&"human_engineer_drone": 1}, &"elf": {&"elf_grove_tender": 1},
 		&"dwarf": {&"dwarf_ore_mule": 2}, &"orc": {&"orc_grot_hauler": 2}}

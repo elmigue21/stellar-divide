@@ -77,7 +77,7 @@ func test_conquer_counts_both_kinds(t: T) -> void:
 	for at: Vector2 in [Vector2(16.5, 26.5), Vector2(26.5, 16.5)]:
 		sim.spawn(&"human_core_extractor", 0, sim.spawn_deposit(at, &"core_deposit").pos)
 	World.run(sim, 10.0)
-	t.near(sim.sides[0].corepower, 100.0 + 50.0 * 1.1, 0.05, "10% for the second")
+	t.near(sim.sides[0].corepower, 100.0 + 50.0 * 1.05, 0.05, "5% for the second")
 
 
 func test_things_cost_both(t: T) -> void:
