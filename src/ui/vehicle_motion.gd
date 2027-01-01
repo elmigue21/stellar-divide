@@ -77,6 +77,10 @@ func _along() -> Vector3:
 	return (_rest[_gun].basis * end.position).normalized() if end != null and end.position.length() > 0.01 else Vector3.RIGHT
 
 
+func gun_way() -> Vector3:
+	return (_model.transform.basis * _turret.transform.basis * _along()).normalized() if _gun != null else Vector3.RIGHT
+
+
 ## Notices each round as it leaves, and lets the hull feel it.
 func _count_rounds(delta: float) -> void:
 	_since_round += delta

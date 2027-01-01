@@ -195,3 +195,17 @@ func test_it_curls_up_when_it_dies(t: T) -> void:
 	t.ok(absf(_foot(view, "R2").z) < wide * 0.75, "its legs fold in")
 	t.ok(_at(view, "Body").y < 0.16, "over a body on the ground, %.2f" % _at(view, "Body").y)
 	view.free()
+
+
+func test_the_fire_hogs_flame_points_where_its_gun_does(t: T) -> void:
+	var view := EntityView.make(&"orc_fire_hog", Defs.load_all(), 0)
+	_run(view, 0.5)
+	var fires := view.blazes.filter(func(fire: Blaze) -> bool: return fire.steady)
+	t.eq(fires.size(), 1, "one pilot flame")
+	t.ok(view.motion.gun_way().x > 0.9, "forwards, %s" % view.motion.gun_way())
+	for i in 20:
+		view.animate(DT, PI / 2.0)
+	var gun := _part(view, "Turret").transform.basis * Vector3.RIGHT
+	t.ok(view.motion.gun_way().dot(gun) > 0.9, "and turns with what is on top")
+	t.ok(fires[0].position.x > 0.3, "it burns at the nozzle, %s" % fires[0].position)
+	view.free()

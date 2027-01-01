@@ -415,12 +415,12 @@ static func _tip_of(arm: MeshInstance3D) -> Vector3:
 	return _tips[arm.mesh]
 
 
-## Whether it has fallen and sunk away.
 ## Which way its gun points now, seen from the unit.
 func gun_way() -> Vector3:
 	return (_model.transform.basis * _arms[1].transform.basis * _rest[_arms[1]].basis.inverse() * _barrel).normalized()
 
 
+## Whether it has fallen and sunk away.
 func is_gone() -> bool:
 	return _death >= FALL + SINK
 
